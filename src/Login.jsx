@@ -16,7 +16,7 @@ export default function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
     try {
-      const response = await axios.post('http://127.0.0.1:8000/api/v1/auth/login', {
+      const response = await axios.post('https://noc-api-es41.onrender.com', {
         email,
         password,
       });
