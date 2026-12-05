@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Users, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X, 
+  CheckCircle, BarChart2, Building, FileText, Settings, History, TrendingUp } from 'lucide-react';
 
 export default function Layout({ children, role }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  
+
   // Theme State
   const [isDark, setIsDark] = useState(() => {
     return localStorage.getItem('theme') !== 'light';
@@ -16,10 +17,10 @@ export default function Layout({ children, role }) {
   useEffect(() => {
     if (isDark) {
       document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
+      document.documentElement.style.backgroundColor = '#111827'; // bg-gray-900
     } else {
       document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
+      document.documentElement.style.backgroundColor = '#f9fafb'; // bg-gray-50
     }
   }, [isDark]);
 
@@ -30,14 +31,22 @@ export default function Layout({ children, role }) {
 
   const navItems = role === 'admin' ? [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
-    { name: 'Engineers', path: '/admin', icon: <Users size={20} /> },
+    { name: 'Manage Engineers', path: '/admin', icon: <Users size={20} /> },
+    { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} /> },
+    { name: 'Analytics & Insights', path: '/analytics', icon: <BarChart2 size={20} /> },
+    { name: 'SLA Reports', path: '/sla', icon: <Clock size={20} /> },
+    { name: 'Customer Directory', path: '/customers', icon: <Building size={20} /> },
+    { name: 'System Logs', path: '/logs', icon: <FileText size={20} /> },
+    { name: 'Settings', path: '/settings', icon: <Settings size={20} /> },
   ] : [
     { name: 'My Jobs', path: '/engineer', icon: <Wrench size={20} /> },
+    { name: 'My History', path: '/engineer/history', icon: <History size={20} /> },
+    { name: 'My Performance', path: '/engineer/performance', icon: <TrendingUp size={20} /> },
   ];
 
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-      
+
       {/* MOBILE SIDEBAR OVERLAY */}
       {sidebarOpen && (
         <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
@@ -47,19 +56,18 @@ export default function Layout({ children, role }) {
       <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
         <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
           <h1 className="text-xl font-black tracking-wider text-blue-600 dark:text-blue-500">NOC PLATFORM</h1>
-          <button className="md:hidden" onClick={() => setSidebarOpen(false)}><X size={20}/></button>
+          <button className="md:hidden" onClick={() => setSidebarOpen(false)}><X size={20} /></button>
         </div>
-        
+
         <nav className="flex-1 p-4 space-y-2">
           {navItems.map((item) => (
             <button
               key={item.name}
               onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors font-medium ${
-                location.pathname === item.path 
-                  ? 'bg-blue-600 text-white shadow-md' 
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors font-medium ${location.pathname === item.path
+                  ? 'bg-blue-600 text-white shadow-md'
                   : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-              }`}
+                }`}
             >
               {item.icon}
               <span>{item.name}</span>
@@ -80,11 +88,11 @@ export default function Layout({ children, role }) {
               {role === 'admin' ? 'Administrator' : 'Field Engineer'} Workspace
             </div>
           </div>
-          
+
           <div className="flex items-center gap-4">
             {/* THEME TOGGLE */}
-            <button 
-              onClick={() => setIsDark(!isDark)} 
+            <button
+              onClick={() => setIsDark(!isDark)}
               className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}
             >
               {isDark ? <Sun size={20} /> : <Moon size={20} />}
@@ -92,7 +100,7 @@ export default function Layout({ children, role }) {
 
             {/* PROFILE DROPDOWN */}
             <div className="relative">
-              <button 
+              <button
                 onClick={() => setShowProfileMenu(!showProfileMenu)}
                 className="flex items-center gap-2 focus:outline-none"
               >
