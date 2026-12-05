@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, UserPlus, Search, CheckCircle } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, CheckCircle, Trash2, Power, PowerOff } from 'lucide-react';
 
 export default function AdminSettings() {
   const [name, setName] = useState('');
@@ -37,22 +37,42 @@ export default function AdminSettings() {
     setMessage('');
     try {
       await axios.post(`${API_URL}/technicians/`, 
-        { 
-          name, email, region, 
-          primary_phone: primaryPhone, 
-          secondary_phone: secondaryPhone, 
-          specialty 
-        },
+        { name, email, region, primary_phone: primaryPhone, secondary_phone: secondaryPhone, specialty },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setMessage(`Successfully added ${name}!`);
       setName(''); setEmail(''); setPrimaryPhone(''); setSecondaryPhone('');
-      fetchEngineers(); // Refresh list
+      fetchEngineers();
     } catch (err) {
       setMessage('Failed to add engineer. Check console.');
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleStatus = async (id, currentStatus) => {
+    const newStatus = currentStatus === 'offline' ? 'available' : 'offline';
+    try {
+      await axios.put(`${API_URL}/technicians/${id}/status`, 
+        { status: newStatus },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      fetchEngineers();
+    } catch (err) {
+      alert("Failed to update status");
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure? This will permanently delete this engineer.")) return;
+    try {
+      await axios.delete(`${API_URL}/technicians/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchEngineers();
+    } catch (err) {
+      alert("Failed to delete engineer. They may have assigned tickets.");
     }
   };
 
@@ -152,7 +172,8 @@ export default function AdminSettings() {
                     <th className="px-6 py-3">Engineer</th>
                     <th className="px-6 py-3">Contact & Region</th>
                     <th className="px-6 py-3">Specialty</th>
-                    <th className="px-6 py-3">Tickets Closed</th>
+                    <th className="px-6 py-3">Status</th>
+                    <th className="px-6 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-700">
@@ -171,15 +192,33 @@ export default function AdminSettings() {
                           {eng.specialty}
                         </span>
                       </td>
-                      <td className="px-6 py-4 font-bold text-green-400">
-                        0 {/* This will be updated dynamically later */}
+                      <td className="px-6 py-4">
+                        <span className={`px-2 py-1 rounded text-xs font-bold ${eng.status === 'available' ? 'bg-green-900 text-green-200' : 'bg-red-900 text-red-200'}`}>
+                          {eng.status === 'available' ? 'ACTIVE' : 'SUSPENDED'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 flex justify-end gap-2">
+                        <button 
+                          onClick={() => handleToggleStatus(eng.id, eng.status)}
+                          title={eng.status === 'available' ? 'Suspend Engineer' : 'Activate Engineer'}
+                          className={`p-1.5 rounded border transition-colors ${eng.status === 'available' ? 'border-orange-500/50 text-orange-400 hover:bg-orange-500/10' : 'border-green-500/50 text-green-400 hover:bg-green-500/10'}`}
+                        >
+                          {eng.status === 'available' ? <PowerOff size={16} /> : <Power size={16} />}
+                        </button>
+                        <button 
+                          onClick={() => handleDelete(eng.id)}
+                          title="Delete Engineer"
+                          className="p-1.5 rounded border border-red-500/50 text-red-400 hover:bg-red-500/10 transition-colors"
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </td>
                     </tr>
                   ))}
                   {filteredEngineers.length === 0 && (
                     <tr>
-                      <td colSpan="4" className="text-center py-12 text-gray-500">
-                        No engineers found. Add one or adjust your search.
+                      <td colSpan="5" className="text-center py-12 text-gray-500">
+                        No engineers found.
                       </td>
                     </tr>
                   )}
