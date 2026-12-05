@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './Login';
 import Dashboard from './Dashboard';
+import AdminSettings from './AdminSettings'; 
 
 function App() {
   const isAuthenticated = !!localStorage.getItem('token');
@@ -9,11 +10,14 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
-        {/* ADD key="dashboard" here to force re-evaluation */}
         <Route 
           key="dashboard" 
           path="/dashboard" 
           element={isAuthenticated ? <Dashboard /> : <Navigate to="/" />} 
+        />
+        <Route 
+          path="/admin" 
+          element={isAuthenticated ? <AdminSettings /> : <Navigate to="/" />} 
         />
       </Routes>
     </BrowserRouter>

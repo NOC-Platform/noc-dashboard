@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { MapPin, Clock, Bell, BellOff } from 'lucide-react';
+import { MapPin, Clock, Bell, BellOff, UserPlus } from 'lucide-react';
 
 export default function Dashboard() {
   const [tickets, setTickets] = useState([]);
+  const [technicians, setTechnicians] = useState([]); // NEW: Store engineers
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -13,8 +14,6 @@ export default function Dashboard() {
   const previousTicketCount = useRef(0);
 
   const navigate = useNavigate();
-  // Hardcoded techId for now. Sprint 2 will replace this with a dropdown.
-  const [techId] = useState('e61025c2-7ff8-4bfc-ae1d-187bea0abdc5');
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
   const playAlarm = () => {
@@ -58,15 +57,32 @@ export default function Dashboard() {
     }
   };
 
+  // NEW: Fetch the list of engineers
+  const fetchTechnicians = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`${API_URL}/technicians/`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setTechnicians(response.data);
+    } catch (err) {
+      console.error("Failed to load engineers", err);
+    }
+  };
+
   useEffect(() => {
     fetchTickets(true);
+    fetchTechnicians(); // Load engineers on mount
+    
     const interval = setInterval(() => {
       fetchTickets(false);
     }, 5000); 
     return () => clearInterval(interval);
   }, [soundEnabled]); 
 
-  const handleAssign = async (ticketId) => {
+  // NEW: Handle assignment using the selected engineer from the dropdown
+  const handleAssign = async (ticketId, techId) => {
+    if (!techId) return;
     try {
       const token = localStorage.getItem('token');
       await axios.post(
@@ -116,6 +132,13 @@ export default function Dashboard() {
         </div>
         
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          <button 
+            onClick={() => navigate('/admin')}
+            className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm transition-colors border border-indigo-500 flex items-center gap-2"
+          >
+            <UserPlus size={16} /> Manage Engineers
+          </button>
+
           <button 
             onClick={() => setSoundEnabled(!soundEnabled)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors border flex items-center gap-2 ${soundEnabled ? 'bg-green-900/50 border-green-500 text-green-400' : 'bg-gray-800 border-gray-600 text-gray-400'}`}
@@ -195,12 +218,16 @@ export default function Dashboard() {
                         {ticket.assigned_technician_id ? (
                           <span className="text-green-400 font-medium">Assigned </span>
                         ) : (
-                          <button 
-                            onClick={() => handleAssign(ticket.id)}
-                            className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1 rounded text-xs font-medium transition-colors"
+                          <select 
+                            onChange={(e) => handleAssign(ticket.id, e.target.value)}
+                            defaultValue=""
+                            className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer w-32 focus:outline-none"
                           >
-                            Assign Tech
-                          </button>
+                            <option value="" disabled>Assign Tech...</option>
+                            {technicians.map(tech => (
+                              <option key={tech.id} value={tech.id}>{tech.name}</option>
+                            ))}
+                          </select>
                         )}
                       </td>
                     </tr>
@@ -211,37 +238,39 @@ export default function Dashboard() {
           </div>
 
           <div className="md:hidden flex flex-col gap-4">
-            {tickets.length === 0 ? (
-              <div className="text-center text-gray-500 py-8 bg-gray-800 rounded-lg border border-gray-700">
-                No tickets found. Send a Zabbix webhook to create one!
-              </div>
-            ) : (
-              tickets.map((ticket) => (
-                <div key={ticket.id} className="bg-gray-800 rounded-lg p-5 border border-gray-700 shadow-lg" onClick={() => setSelectedTicket(ticket)}>
-                  <div className="flex justify-between items-start mb-3">
-                    <span className={`px-2 py-1 rounded text-xs font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
-                      {ticket.severity}
-                    </span>
-                    <span className="px-2 py-1 rounded text-xs font-bold bg-gray-700 text-gray-200 uppercase">
-                      {ticket.status}
-                    </span>
-                  </div>
-                  {ticket.sla_breached && (
-                    <div className="mb-3 bg-red-900/30 border border-red-700/50 text-red-400 text-xs font-bold px-3 py-2 rounded flex items-center gap-2">
-                      <Clock size={14} /> SLA BREACHED
-                    </div>
-                  )}
-                  <div className="mb-4">
-                    <h3 className="font-bold text-lg text-white leading-tight">{ticket.title}</h3>
-                    <p className="text-gray-400 text-sm mt-1 truncate">{ticket.description}</p>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-400 mb-4 bg-gray-900/50 p-2 rounded">
-                    <Clock size={16} />
-                    <span>{ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleString() : 'No Deadline'}</span>
-                  </div>
+            {tickets.map((ticket) => (
+              <div key={ticket.id} className="bg-gray-800 rounded-lg p-5 border border-gray-700 shadow-lg">
+                <div className="flex justify-between items-start mb-3 cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
+                  <span className={`px-2 py-1 rounded text-xs font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
+                    {ticket.severity}
+                  </span>
+                  <span className="px-2 py-1 rounded text-xs font-bold bg-gray-700 text-gray-200 uppercase">
+                    {ticket.status}
+                  </span>
                 </div>
-              ))
-            )}
+                <div className="mb-4 cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
+                  <h3 className="font-bold text-lg text-white leading-tight">{ticket.title}</h3>
+                  <p className="text-gray-400 text-sm mt-1 truncate">{ticket.description}</p>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-400 mb-4 bg-gray-900/50 p-2 rounded cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
+                  <Clock size={16} />
+                  <span>{ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleString() : 'No Deadline'}</span>
+                </div>
+                {/* Mobile Assign Dropdown */}
+                {!ticket.assigned_technician_id && (
+                  <select 
+                    onChange={(e) => handleAssign(ticket.id, e.target.value)}
+                    defaultValue=""
+                    className="w-full bg-blue-600 hover:bg-blue-500 text-white px-3 py-2 rounded text-sm font-medium transition-colors cursor-pointer"
+                  >
+                    <option value="" disabled>Assign Technician...</option>
+                    {technicians.map(tech => (
+                      <option key={tech.id} value={tech.id}>{tech.name} ({tech.specialty})</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            ))}
           </div>
         </>
       )}
