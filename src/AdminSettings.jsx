@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, UserPlus, Search, CheckCircle, Trash2, Power, PowerOff } from 'lucide-react';
+import Layout from './Layout'; // <-- IMPORT LAYOUT
 
 export default function AdminSettings() {
   const [name, setName] = useState('');
@@ -19,6 +20,7 @@ export default function AdminSettings() {
   const navigate = useNavigate();
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
+  const isDark = document.documentElement.classList.contains('dark');
 
   const fetchEngineers = async () => {
     try {
@@ -83,23 +85,21 @@ export default function AdminSettings() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white p-4 md:p-8">
+    <Layout role="admin"> {/* <-- WRAPPED IN LAYOUT */}
       <div className="max-w-7xl mx-auto">
-        <button onClick={() => navigate('/dashboard')} className="flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition-colors">
-          <ArrowLeft size={16} /> Back to Dashboard
-        </button>
-
+        
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <div>
-            <h1 className="text-3xl font-bold">Manage Engineers</h1>
-            <p className="text-gray-400">Add, search, and manage your field operations team.</p>
+            <h1 className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Manage Engineers</h1>
+            <p className={isDark ? 'text-gray-400' : 'text-gray-500'}>Add, search, and manage your field operations team.</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          
           {/* LEFT: ADD ENGINEER FORM */}
-          <div className="lg:col-span-1 bg-gray-800 p-6 rounded-lg border border-gray-700 h-fit shadow-lg">
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><UserPlus size={20} /> Add New Engineer</h2>
+          <div className={`lg:col-span-1 p-6 rounded-lg border h-fit shadow-lg ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+            <h2 className={`text-xl font-bold mb-4 flex items-center gap-2 ${isDark ? 'text-white' : 'text-gray-900'}`}><UserPlus size={20} /> Add New Engineer</h2>
 
             {message && (
               <div className={`p-3 rounded mb-4 text-sm flex items-center gap-2 ${message.includes('Success') ? 'bg-green-900/50 text-green-200 border border-green-500' : 'bg-red-900/50 text-red-200 border border-red-500'}`}>
@@ -109,16 +109,16 @@ export default function AdminSettings() {
 
             <form onSubmit={handleAddEngineer} className="space-y-4">
               <div>
-                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Full Name</label>
-                <input type="text" required placeholder="e.g. Kojo Mensah" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none" />
+                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Full Name</label>
+                <input type="text" required placeholder="e.g. Kojo Mensah" value={name} onChange={(e) => setName(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`} />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Email Address</label>
-                <input type="email" required placeholder="kojo@isp.com" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none" />
+                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Email Address</label>
+                <input type="email" required placeholder="kojo@isp.com" value={email} onChange={(e) => setEmail(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`} />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Region</label>
-                <select value={region} onChange={(e) => setRegion(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none">
+                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Region</label>
+                <select value={region} onChange={(e) => setRegion(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
                   <option value="Ahafo">Ahafo</option>
                   <option value="Ashanti">Ashanti</option>
                   <option value="Bono">Bono</option>
@@ -138,16 +138,16 @@ export default function AdminSettings() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Primary Phone</label>
-                <input type="text" required placeholder="+233 24 000 0000" value={primaryPhone} onChange={(e) => setPrimaryPhone(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none" />
+                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Primary Phone</label>
+                <input type="text" required placeholder="+233 24 000 0000" value={primaryPhone} onChange={(e) => setPrimaryPhone(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`} />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Secondary Phone (Optional)</label>
-                <input type="text" placeholder="+233 20 000 0000" value={secondaryPhone} onChange={(e) => setSecondaryPhone(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none" />
+                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Secondary Phone (Optional)</label>
+                <input type="text" placeholder="+233 20 000 0000" value={secondaryPhone} onChange={(e) => setSecondaryPhone(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`} />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Specialty</label>
-                <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none">
+                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Specialty</label>
+                <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
                   <option value="fiber">Fiber & FTTH</option>
                   <option value="routing">Routing & Switching</option>
                   <option value="wireless">Wireless & WISP</option>
@@ -160,16 +160,16 @@ export default function AdminSettings() {
                   <option value="noc">NOC & Monitoring</option>
                 </select>
               </div>
-              <button type="submit" disabled={loading} className="w-full bg-blue-600 hover:bg-blue-500 py-2 rounded font-bold transition-colors disabled:opacity-50 mt-2">
+              <button type="submit" disabled={loading} className="w-full bg-blue-600 hover:bg-blue-500 text-white py-2 rounded font-bold transition-colors disabled:opacity-50 mt-2">
                 {loading ? 'Saving...' : 'Save Engineer'}
               </button>
             </form>
           </div>
 
           {/* RIGHT: ENGINEER DIRECTORY */}
-          <div className="lg:col-span-2 bg-gray-800 rounded-lg border border-gray-700 shadow-lg overflow-hidden flex flex-col">
-            <div className="p-6 border-b border-gray-700 flex flex-col md:flex-row justify-between items-center gap-4">
-              <h2 className="text-xl font-bold">Engineer Directory ({engineers.length})</h2>
+          <div className={`lg:col-span-2 rounded-lg border shadow-lg overflow-hidden flex flex-col ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+            <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex flex-col md:flex-row justify-between items-center gap-4">
+              <h2 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Engineer Directory ({engineers.length})</h2>
               <div className="relative w-full md:w-64">
                 <Search className="absolute left-3 top-2.5 text-gray-500" size={16} />
                 <input
@@ -177,14 +177,14 @@ export default function AdminSettings() {
                   placeholder="Search name, email, region..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full bg-gray-900 border border-gray-600 rounded pl-10 pr-4 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                  className={`w-full border rounded pl-10 pr-4 py-2 text-sm outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}
                 />
               </div>
             </div>
 
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left text-sm">
-                <thead className="bg-gray-900 text-gray-400 uppercase text-xs sticky top-0">
+                <thead className={`uppercase text-xs ${isDark ? 'bg-gray-900 text-gray-400' : 'bg-gray-50 text-gray-500'}`}>
                   <tr>
                     <th className="px-6 py-3">Engineer</th>
                     <th className="px-6 py-3">Contact & Region</th>
@@ -193,19 +193,19 @@ export default function AdminSettings() {
                     <th className="px-6 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-700">
+                <tbody className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-200'}`}>
                   {filteredEngineers.map(eng => (
-                    <tr key={eng.id} className="hover:bg-gray-750 transition-colors">
+                    <tr key={eng.id} className={isDark ? 'hover:bg-gray-750' : 'hover:bg-gray-50'}>
                       <td className="px-6 py-4">
-                        <div className="font-bold text-white">{eng.name}</div>
-                        <div className="text-gray-400 text-xs">{eng.email}</div>
+                        <div className={`font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{eng.name}</div>
+                        <div className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{eng.email}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-white">{eng.primary_phone} {eng.secondary_phone && <span className="text-gray-500">/ {eng.secondary_phone}</span>}</div>
-                        <div className="text-gray-400 text-xs">{eng.region}</div>
+                        <div className={isDark ? 'text-white' : 'text-gray-900'}>{eng.primary_phone} {eng.secondary_phone && <span className="text-gray-500">/ {eng.secondary_phone}</span>}</div>
+                        <div className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{eng.region}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="px-2 py-1 rounded text-xs font-bold bg-gray-700 text-gray-200 uppercase">
+                        <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${isDark ? 'bg-gray-700 text-gray-200' : 'bg-gray-200 text-gray-700'}`}>
                           {eng.specialty}
                         </span>
                       </td>
@@ -245,6 +245,6 @@ export default function AdminSettings() {
           </div>
         </div>
       </div>
-    </div>
+    </Layout>
   );
 }

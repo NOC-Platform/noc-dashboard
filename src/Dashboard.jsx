@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { MapPin, Clock, Bell, BellOff, UserPlus } from 'lucide-react';
+import { MapPin, Clock, Bell, BellOff } from 'lucide-react'; // REMOVED UserPlus
 import Layout from './Layout';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
@@ -124,7 +124,6 @@ export default function Dashboard() {
     }
   };
 
-  // Analytics: Group tickets by region
   const regionData = tickets.reduce((acc, ticket) => {
     const region = ticket.region || 'Unassigned';
     const existing = acc.find(item => item.name === region);
@@ -152,7 +151,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* ANALYTICS CHART */}
       <div className={`p-6 rounded-xl border mb-8 shadow-sm ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
         <h2 className="text-lg font-bold mb-4">Alerts by Region</h2>
         <div className="h-64 w-full">
