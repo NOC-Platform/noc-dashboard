@@ -1,37 +1,33 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { MapPin, Clock, Bell, BellOff } from 'lucide-react'; // Added Bell and BellOff
+import { MapPin, Clock, Bell, BellOff } from 'lucide-react';
 
 export default function Dashboard() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [selectedTicket, setSelectedTicket] = useState(null); // Needed for the Modal
+  const [selectedTicket, setSelectedTicket] = useState(null);
   
-  // Alarm State
   const [soundEnabled, setSoundEnabled] = useState(false);
   const previousTicketCount = useRef(0);
 
   const navigate = useNavigate();
-  const [techId, setTechId] = useState('e61025c2-7ff8-4bfc-ae1d-187bea0abdc5');
+  // Hardcoded techId for now. Sprint 2 will replace this with a dropdown.
+  const [techId] = useState('e61025c2-7ff8-4bfc-ae1d-187bea0abdc5');
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
-  // Web Audio API beep (No files needed)
   const playAlarm = () => {
     if (!soundEnabled) return;
     try {
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const oscillator = audioCtx.createOscillator();
       const gainNode = audioCtx.createGain();
-      
       oscillator.type = 'square';
       oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
       gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
-      
       oscillator.connect(gainNode);
       gainNode.connect(audioCtx.destination);
-      
       oscillator.start();
       oscillator.stop(audioCtx.currentTime + 0.3); 
     } catch (e) {
@@ -48,8 +44,6 @@ export default function Dashboard() {
       });
       
       const newTickets = response.data;
-      
-      // If ticket count increased, play alarm
       if (!isInitial && newTickets.length > previousTicketCount.current) {
         playAlarm();
       }
@@ -66,12 +60,9 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchTickets(true);
-    
-    // Auto-refresh every 5 seconds
     const interval = setInterval(() => {
       fetchTickets(false);
     }, 5000); 
-    
     return () => clearInterval(interval);
   }, [soundEnabled]); 
 
@@ -152,7 +143,6 @@ export default function Dashboard() {
         <p className="text-gray-400 animate-pulse">Loading tickets from Database...</p>
       ) : (
         <>
-          {/* 1. DESKTOP VIEW (Table - Hidden on Mobile) */}
           <div className="hidden md:block bg-gray-800 rounded-lg shadow-xl border border-gray-700 overflow-hidden">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-900 border-b border-gray-700 text-gray-400 uppercase text-xs">
@@ -220,7 +210,6 @@ export default function Dashboard() {
             </table>
           </div>
 
-          {/* 2. MOBILE VIEW (Cards - Hidden on Desktop) */}
           <div className="md:hidden flex flex-col gap-4">
             {tickets.length === 0 ? (
               <div className="text-center text-gray-500 py-8 bg-gray-800 rounded-lg border border-gray-700">
@@ -237,18 +226,15 @@ export default function Dashboard() {
                       {ticket.status}
                     </span>
                   </div>
-
                   {ticket.sla_breached && (
                     <div className="mb-3 bg-red-900/30 border border-red-700/50 text-red-400 text-xs font-bold px-3 py-2 rounded flex items-center gap-2">
                       <Clock size={14} /> SLA BREACHED
                     </div>
                   )}
-
                   <div className="mb-4">
                     <h3 className="font-bold text-lg text-white leading-tight">{ticket.title}</h3>
                     <p className="text-gray-400 text-sm mt-1 truncate">{ticket.description}</p>
                   </div>
-
                   <div className="flex items-center gap-2 text-sm text-gray-400 mb-4 bg-gray-900/50 p-2 rounded">
                     <Clock size={16} />
                     <span>{ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleString() : 'No Deadline'}</span>
@@ -260,7 +246,6 @@ export default function Dashboard() {
         </>
       )}
 
-      {/* ALERT DETAILS MODAL */}
       {selectedTicket && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
           <div className="bg-gray-800 rounded-lg p-6 max-w-3xl w-full border border-gray-600 shadow-2xl overflow-y-auto max-h-[90vh]">
