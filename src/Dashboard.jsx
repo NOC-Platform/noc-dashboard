@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { MapPin, Clock, Bell, BellOff, UserPlus } from 'lucide-react';
+import Layout from './Layout';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 export default function Dashboard() {
   const [tickets, setTickets] = useState([]);
-  const [technicians, setTechnicians] = useState([]); // NEW: Store engineers
+  const [technicians, setTechnicians] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -15,6 +17,7 @@ export default function Dashboard() {
 
   const navigate = useNavigate();
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const isDark = document.documentElement.classList.contains('dark');
 
   const playAlarm = () => {
     if (!soundEnabled) return;
@@ -57,7 +60,6 @@ export default function Dashboard() {
     }
   };
 
-  // NEW: Fetch the list of engineers
   const fetchTechnicians = async () => {
     try {
       const token = localStorage.getItem('token');
@@ -72,7 +74,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchTickets(true);
-    fetchTechnicians(); // Load engineers on mount
+    fetchTechnicians();
 
     const interval = setInterval(() => {
       fetchTickets(false);
@@ -80,7 +82,6 @@ export default function Dashboard() {
     return () => clearInterval(interval);
   }, [soundEnabled]);
 
-  // NEW: Handle assignment using the selected engineer from the dropdown
   const handleAssign = async (ticketId, techId) => {
     if (!techId) return;
     try {
@@ -123,42 +124,49 @@ export default function Dashboard() {
     }
   };
 
+  // Analytics: Group tickets by region
+  const regionData = tickets.reduce((acc, ticket) => {
+    const region = ticket.region || 'Unassigned';
+    const existing = acc.find(item => item.name === region);
+    if (existing) { existing.tickets += 1; } 
+    else { acc.push({ name: region, tickets: 1 }); }
+    return acc;
+  }, []);
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white p-4 md:p-8">
-      <header className="mb-8 border-b border-gray-800 pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <Layout role="admin">
+      <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">NOC Dispatcher Dashboard</h1>
-          <p className="text-gray-400 text-sm md:text-base mt-1">Monitor alerts, dispatch technicians, track SLAs.</p>
+          <h1 className="text-3xl font-bold tracking-tight">NOC Operations Dashboard</h1>
+          <p className="text-gray-500 text-sm mt-1">Real-time overview of network alerts and dispatches.</p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <button
-            onClick={() => navigate('/admin')}
-            className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm transition-colors border border-indigo-500 flex items-center gap-2"
-          >
-            <UserPlus size={16} /> Manage Engineers
-          </button>
-
+        
+        <div className="flex items-center gap-3">
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors border flex items-center gap-2 ${soundEnabled ? 'bg-green-900/50 border-green-500 text-green-400' : 'bg-gray-800 border-gray-600 text-gray-400'}`}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors border flex items-center gap-2 ${soundEnabled ? 'bg-green-900/50 border-green-500 text-green-400' : 'bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500'}`}
           >
             {soundEnabled ? <Bell size={16} /> : <BellOff size={16} />}
             {soundEnabled ? 'Alarms On' : 'Alarms Off'}
           </button>
-
-          <div className="bg-gray-800 px-4 py-2 rounded-lg border border-gray-700 flex-1 md:flex-none text-center">
-            <span className="text-xs md:text-sm text-gray-400 block md:inline">Total Tickets</span>
-            <span className="md:ml-2 text-lg md:text-xl font-bold">{tickets.length}</span>
-          </div>
-          <button
-            onClick={() => { localStorage.removeItem('token'); navigate('/'); }}
-            className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm transition-colors border border-gray-600"
-          >
-            Logout
-          </button>
         </div>
-      </header>
+      </div>
+
+      {/* ANALYTICS CHART */}
+      <div className={`p-6 rounded-xl border mb-8 shadow-sm ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <h2 className="text-lg font-bold mb-4">Alerts by Region</h2>
+        <div className="h-64 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={regionData}>
+              <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#374151" : "#e5e7eb"} />
+              <XAxis dataKey="name" stroke={isDark ? "#9ca3af" : "#4b5563"} />
+              <YAxis stroke={isDark ? "#9ca3af" : "#4b5563"} allowDecimals={false} />
+              <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff', borderColor: isDark ? '#374151' : '#e5e7eb', color: isDark ? '#fff' : '#000' }} />
+              <Bar dataKey="tickets" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
 
       {error && <div className="bg-red-900/50 border border-red-500 text-red-200 p-4 rounded mb-4">{error}</div>}
 
@@ -166,9 +174,9 @@ export default function Dashboard() {
         <p className="text-gray-400 animate-pulse">Loading tickets from Database...</p>
       ) : (
         <>
-          <div className="hidden md:block bg-gray-800 rounded-lg shadow-xl border border-gray-700 overflow-hidden">
+          <div className={`hidden md:block rounded-lg shadow-xl border overflow-hidden ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-900 border-b border-gray-700 text-gray-400 uppercase text-xs">
+              <thead className={`border-b uppercase text-xs ${isDark ? 'bg-gray-900 border-gray-700 text-gray-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>
                 <tr>
                   <th className="px-6 py-4 font-semibold">Status</th>
                   <th className="px-6 py-4 font-semibold">Severity</th>
@@ -177,7 +185,7 @@ export default function Dashboard() {
                   <th className="px-6 py-4 font-semibold">Assigned To</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-700">
+              <tbody className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-200'}`}>
                 {tickets.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="px-6 py-8 text-center text-gray-500">
@@ -186,9 +194,9 @@ export default function Dashboard() {
                   </tr>
                 ) : (
                   tickets.map((ticket) => (
-                    <tr key={ticket.id} className="hover:bg-gray-750 transition-colors">
+                    <tr key={ticket.id} className={`transition-colors ${isDark ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}`}>
                       <td className="px-6 py-4">
-                        <span className="px-2 py-1 rounded text-xs font-bold bg-gray-700 text-gray-200 uppercase">
+                        <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${isDark ? 'bg-gray-700 text-gray-200' : 'bg-gray-200 text-gray-700'}`}>
                           {ticket.status}
                         </span>
                         {ticket.sla_breached && (
@@ -207,20 +215,19 @@ export default function Dashboard() {
                           {ticket.severity}
                         </span>
                       </td>
-                      <td className="px-6 py-4 cursor-pointer hover:bg-gray-700" onClick={() => setSelectedTicket(ticket)}>
-                        <div className="font-medium text-white hover:underline">{ticket.title}</div>
-                        <div className="text-gray-400 text-xs mt-1 truncate max-w-xs">{ticket.description}</div>
+                      <td className="px-6 py-4 cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
+                        <div className="font-medium hover:underline">{ticket.title}</div>
+                        <div className="text-xs mt-1 truncate max-w-xs opacity-70">{ticket.description}</div>
                       </td>
-                      <td className="px-6 py-4 text-gray-400">
+                      <td className="px-6 py-4 opacity-70">
                         {ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleString() : 'N/A'}
                       </td>
-                      <td className="px-6 py-4 text-gray-400">
+                      <td className="px-6 py-4">
                         {ticket.assigned_technician_id ? (
                           <div className="flex items-center gap-2">
-                            <span className="text-green-400 font-medium text-xs">Assigned</span>
+                            <span className="text-green-500 font-medium text-xs">Assigned</span>
                             <button
                               onClick={async () => {
-                                // Call unassign API (We'll add this endpoint later, for now just refresh)
                                 const token = localStorage.getItem('token');
                                 await axios.post(`${API_URL}/tickets/${ticket.id}/unassign`, {}, { headers: { Authorization: `Bearer ${token}` } });
                                 fetchTickets(false);
@@ -252,24 +259,23 @@ export default function Dashboard() {
 
           <div className="md:hidden flex flex-col gap-4">
             {tickets.map((ticket) => (
-              <div key={ticket.id} className="bg-gray-800 rounded-lg p-5 border border-gray-700 shadow-lg">
+              <div key={ticket.id} className={`rounded-lg p-5 border shadow-lg ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
                 <div className="flex justify-between items-start mb-3 cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
                   <span className={`px-2 py-1 rounded text-xs font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
                     {ticket.severity}
                   </span>
-                  <span className="px-2 py-1 rounded text-xs font-bold bg-gray-700 text-gray-200 uppercase">
+                  <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${isDark ? 'bg-gray-700 text-gray-200' : 'bg-gray-200 text-gray-700'}`}>
                     {ticket.status}
                   </span>
                 </div>
                 <div className="mb-4 cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
-                  <h3 className="font-bold text-lg text-white leading-tight">{ticket.title}</h3>
-                  <p className="text-gray-400 text-sm mt-1 truncate">{ticket.description}</p>
+                  <h3 className="font-bold text-lg leading-tight">{ticket.title}</h3>
+                  <p className="text-sm mt-1 truncate opacity-70">{ticket.description}</p>
                 </div>
-                <div className="flex items-center gap-2 text-sm text-gray-400 mb-4 bg-gray-900/50 p-2 rounded cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
+                <div className={`flex items-center gap-2 text-sm mb-4 p-2 rounded cursor-pointer ${isDark ? 'bg-gray-900/50' : 'bg-gray-50'}`} onClick={() => setSelectedTicket(ticket)}>
                   <Clock size={16} />
-                  <span>{ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleString() : 'No Deadline'}</span>
+                  <span className="opacity-70">{ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleString() : 'No Deadline'}</span>
                 </div>
-                {/* Mobile Assign Dropdown */}
                 {!ticket.assigned_technician_id && (
                   <select
                     onChange={(e) => handleAssign(ticket.id, e.target.value)}
@@ -290,39 +296,39 @@ export default function Dashboard() {
 
       {selectedTicket && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
-          <div className="bg-gray-800 rounded-lg p-6 max-w-3xl w-full border border-gray-600 shadow-2xl overflow-y-auto max-h-[90vh]">
+          <div className={`rounded-lg p-6 max-w-3xl w-full border shadow-2xl overflow-y-auto max-h-[90vh] ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-white border-gray-200'}`}>
             <div className="flex justify-between items-start mb-4">
-              <h2 className="text-2xl font-bold text-white">{selectedTicket.title}</h2>
-              <button onClick={() => setSelectedTicket(null)} className="text-gray-400 hover:text-white text-2xl font-bold">&times;</button>
+              <h2 className="text-2xl font-bold">{selectedTicket.title}</h2>
+              <button onClick={() => setSelectedTicket(null)} className="text-gray-400 hover:text-gray-900 dark:hover:text-white text-2xl font-bold">&times;</button>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 text-sm bg-gray-900 p-4 rounded-lg border border-gray-700">
+            <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 text-sm p-4 rounded-lg border ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-gray-50 border-gray-200'}`}>
               <div>
-                <span className="text-gray-500 block text-xs uppercase mb-1">Status</span>
+                <span className="opacity-50 block text-xs uppercase mb-1">Status</span>
                 <span className="font-bold">{selectedTicket.status}</span>
               </div>
               <div>
-                <span className="text-gray-500 block text-xs uppercase mb-1">Severity</span>
+                <span className="opacity-50 block text-xs uppercase mb-1">Severity</span>
                 <span className={`font-bold uppercase ${getSeverityColor(selectedTicket.severity).split(' ')[1]}`}>{selectedTicket.severity}</span>
               </div>
               <div>
-                <span className="text-gray-500 block text-xs uppercase mb-1">Region</span>
+                <span className="opacity-50 block text-xs uppercase mb-1">Region</span>
                 <span className="flex items-center gap-1"><MapPin size={14} /> {selectedTicket.region || 'Unassigned'}</span>
               </div>
               <div>
-                <span className="text-gray-500 block text-xs uppercase mb-1">SLA Deadline</span>
+                <span className="opacity-50 block text-xs uppercase mb-1">SLA Deadline</span>
                 <span className="flex items-center gap-1"><Clock size={14} /> {selectedTicket.sla_deadline ? new Date(selectedTicket.sla_deadline).toLocaleString() : 'N/A'}</span>
               </div>
             </div>
 
             <div className="mb-6">
-              <span className="text-gray-400 block mb-2 font-semibold">Raw Zabbix / Device Payload (Details)</span>
-              <pre className="bg-black/50 p-4 rounded-lg text-sm text-green-400 overflow-x-auto whitespace-pre-wrap font-mono border border-gray-700">
+              <span className="opacity-50 block mb-2 font-semibold">Raw Zabbix / Device Payload (Details)</span>
+              <pre className={`p-4 rounded-lg text-sm overflow-x-auto whitespace-pre-wrap font-mono border ${isDark ? 'bg-black/50 text-green-400 border-gray-700' : 'bg-gray-100 text-green-700 border-gray-200'}`}>
                 {selectedTicket.description}
               </pre>
             </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-gray-700">
+            <div className={`flex justify-end gap-3 pt-4 border-t ${isDark ? 'border-gray-700' : 'border-gray-200'}`}>
               <button
                 onClick={() => handleEscalate(selectedTicket.id)}
                 className="bg-orange-600 hover:bg-orange-500 text-white px-6 py-2 rounded font-medium flex items-center gap-2 transition-colors"
@@ -331,7 +337,7 @@ export default function Dashboard() {
               </button>
               <button
                 onClick={() => setSelectedTicket(null)}
-                className="bg-gray-600 hover:bg-gray-500 text-white px-6 py-2 rounded font-medium transition-colors"
+                className={`px-6 py-2 rounded font-medium transition-colors ${isDark ? 'bg-gray-600 hover:bg-gray-500 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-800'}`}
               >
                 Close
               </button>
@@ -339,6 +345,6 @@ export default function Dashboard() {
           </div>
         </div>
       )}
-    </div>
+    </Layout>
   );
 }
