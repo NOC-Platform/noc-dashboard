@@ -1,8 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './Login';
 import Dashboard from './Dashboard';
-import AdminSettings from './AdminSettings'; 
-import EngineerDashboard from './EngineerDashboard';
+import AdminSettings from './AdminSettings';
+import EngineerDashboard from './EngineerDashboard'; 
 
 function App() {
   const isAuthenticated = !!localStorage.getItem('token');
@@ -20,7 +20,11 @@ function App() {
           path="/admin" 
           element={isAuthenticated ? <AdminSettings /> : <Navigate to="/" />} 
         />
-        <Route path="/engineer" element={isAuthenticated ? <EngineerDashboard /> : <Navigate to="/" />} />
+        
+        <Route 
+          path="/engineer" 
+          element={isAuthenticated ? <EngineerDashboard /> : <Navigate to="/" />} 
+        />
       </Routes>
     </BrowserRouter>
   );
