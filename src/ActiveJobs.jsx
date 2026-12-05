@@ -1,0 +1,158 @@
+import { useState, useEffect } from 'react';
+import axios from 'axios';
+import { Clock, Filter } from 'lucide-react';
+import Layout from './Layout';
+
+export default function ActiveJobs() {
+  const [tickets, setTickets] = useState([]);
+  const [technicians, setTechnicians] = useState([]);
+  const [regionFilter, setRegionFilter] = useState('all');
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  
+  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const token = localStorage.getItem('token');
+  const isDark = document.documentElement.classList.contains('dark');
+
+  const fetchData = async () => {
+    const ticketsRes = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${token}` } });
+    const techRes = await axios.get(`${API_URL}/technicians/`, { headers: { Authorization: `Bearer ${token}` } });
+    
+    // Only active tickets
+    setTickets(ticketsRes.data.filter(t => t.status !== 'resolved' && t.status !== 'closed'));
+    setTechnicians(techRes.data);
+  };
+
+  useEffect(() => {
+    fetchData();
+    const interval = setInterval(fetchData, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleAssign = async (ticketId, techId) => {
+    if (!techId) return;
+    await axios.post(`${API_URL}/tickets/${ticketId}/assign`, { technician_id: techId }, { headers: { Authorization: `Bearer ${token}` } });
+    fetchData();
+  };
+
+  const handleUnassign = async (ticketId) => {
+    await axios.post(`${API_URL}/tickets/${ticketId}/unassign`, {}, { headers: { Authorization: `Bearer ${token}` } });
+    fetchData();
+  };
+
+  const getSeverityColor = (severity) => {
+    switch (severity?.toUpperCase()) {
+      case 'DISASTER': return 'bg-red-500/20 text-red-500 border-red-500/50';
+      case 'HIGH': return 'bg-orange-500/20 text-orange-500 border-orange-500/50';
+      case 'AVERAGE': return 'bg-yellow-500/20 text-yellow-500 border-yellow-500/50';
+      default: return 'bg-blue-500/20 text-blue-400 border-blue-500/50';
+    }
+  };
+
+  // TIME ELAPSED CALCULATION
+  const getTimeElapsed = (createdAt) => {
+    const diffMs = Date.now() - new Date(createdAt).getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 60) return `${mins} mins ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} hours ago`;
+    return `${Math.floor(hours / 24)} days ago`;
+  };
+
+  const filteredTickets = regionFilter === 'all' ? tickets : tickets.filter(t => t.region === regionFilter);
+
+  return (
+    <Layout role="admin">
+      <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 className={`text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-gray-900'}`}>Active Jobs</h1>
+          <p className="text-gray-500 text-sm mt-1">Manage open tickets, alerts, and assignments.</p>
+        </div>
+        
+        <div className="flex items-center gap-3">
+          <Filter size={20} className="text-gray-500" />
+          <select 
+            value={regionFilter} 
+            onChange={(e) => setRegionFilter(e.target.value)}
+            className={`px-4 py-2 rounded-lg border outline-none ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+          >
+            <option value="all">All Regions</option>
+                  <option value="Ahafo">Ahafo</option>
+                  <option value="Ashanti">Ashanti</option>
+                  <option value="Bono">Bono</option>
+                  <option value="Bono East">Bono East</option>
+                  <option value="Central">Central</option>
+                  <option value="Eastern">Eastern</option>
+                  <option value="Greater Accra">Greater Accra</option>
+                  <option value="North East">North East</option>
+                  <option value="Northern">Northern</option>
+                  <option value="Oti">Oti</option>
+                  <option value="Savannah">Savannah</option>
+                  <option value="Upper East">Upper East</option>
+                  <option value="Upper West">Upper West</option>
+                  <option value="Volta">Volta</option>
+                  <option value="Western">Western</option>
+                  <option value="Western North">Western North</option>
+          </select>
+        </div>
+      </div>
+
+      <div className={`rounded-lg shadow-sm border overflow-hidden ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <table className="w-full text-left text-sm">
+          <thead className={`border-b uppercase text-xs ${isDark ? 'bg-gray-900 border-gray-700 text-gray-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>
+            <tr>
+              <th className="px-6 py-4 font-semibold">Status & Age</th>
+              <th className="px-6 py-4 font-semibold">Severity</th>
+              <th className="px-6 py-4 font-semibold">Alert Details</th>
+              <th className="px-6 py-4 font-semibold">Region</th>
+              <th className="px-6 py-4 font-semibold">Assigned To</th>
+            </tr>
+          </thead>
+          <tbody className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-200'}`}>
+            {filteredTickets.map((ticket) => (
+              <tr key={ticket.id} className={isDark ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}>
+                <td className="px-6 py-4">
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${isDark ? 'bg-gray-700 text-gray-200' : 'bg-gray-200 text-gray-700'}`}>
+                      {ticket.status}
+                    </span>
+                    <span className="text-xs text-gray-500 flex items-center gap-1"><Clock size={12}/> {getTimeElapsed(ticket.created_at)}</span>
+                  </div>
+                  {ticket.sla_breached && (
+                    <span className="mt-1 inline-block px-2 py-0.5 rounded text-xs font-bold bg-red-900 text-red-200 border border-red-700">SLA BREACHED</span>
+                  )}
+                </td>
+                <td className="px-6 py-4">
+                  <span className={`px-2 py-1 rounded text-xs font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
+                    {ticket.severity}
+                  </span>
+                </td>
+                <td className="px-6 py-4 cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
+                  <div className="font-medium hover:underline">{ticket.title}</div>
+                  <div className="text-xs mt-1 truncate max-w-xs opacity-70">{ticket.description}</div>
+                </td>
+                <td className="px-6 py-4 text-gray-500">{ticket.region}</td>
+                <td className="px-6 py-4">
+                  {ticket.assigned_technician_id ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-green-500 font-medium text-xs">Assigned</span>
+                      <button onClick={() => handleUnassign(ticket.id)} className="bg-red-900/50 hover:bg-red-800 border border-red-500 text-red-200 px-2 py-1 rounded text-xs">Unassign</button>
+                    </div>
+                  ) : (
+                    <select
+                      onChange={(e) => handleAssign(ticket.id, e.target.value)}
+                      defaultValue=""
+                      className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-xs w-32 outline-none"
+                    >
+                      <option value="" disabled>Assign Tech...</option>
+                      {technicians.map(tech => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
+                    </select>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Layout>
+  );
+}

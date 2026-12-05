@@ -27,8 +27,9 @@ export default function Layout({ children, role }) {
     navigate('/');
   };
 
-  const navItems = role === 'admin' ? [
+const navItems = role === 'admin' ? [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
+    { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
     { name: 'Engineers', path: '/admin', icon: <Users size={20} /> },
     { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} /> },
     { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} /> },
@@ -39,7 +40,6 @@ export default function Layout({ children, role }) {
   ] : [
     { name: 'My Jobs', path: '/engineer', icon: <Wrench size={20} /> },
     { name: 'My History', path: '/engineer/history', icon: <History size={20} /> },
-    { name: 'My Performance', path: '/engineer/performance', icon: <TrendingUp size={20} /> },
   ];
 
   return (

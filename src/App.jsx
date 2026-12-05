@@ -2,8 +2,14 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './Login';
 import Dashboard from './Dashboard';
 import AdminSettings from './AdminSettings';
-import EngineerDashboard from './EngineerDashboard'; 
-import ClosedJobs from './ClosedJobs';
+import EngineerDashboard from './EngineerDashboard';
+import ActiveJobs from './ActiveJobs';
+import Analytics from './Analytics';
+import SLAPage from './SLAPage';
+import Customers from './Customers';
+import SystemLogs from './SystemLogs';
+import Settings from './Settings';
+import ClosedJobs from './ClosedJobs'; 
 import EngineerHistory from './EngineerHistory';
 
 function App() {
@@ -13,21 +19,17 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
-        <Route 
-          key="dashboard" 
-          path="/dashboard" 
-          element={isAuthenticated ? <Dashboard /> : <Navigate to="/" />} 
-        />
-        <Route 
-          path="/admin" 
-          element={isAuthenticated ? <AdminSettings /> : <Navigate to="/" />} 
-        />
-        
-        <Route 
-          path="/engineer" 
-          element={isAuthenticated ? <EngineerDashboard /> : <Navigate to="/" />} 
-        />
+        <Route path="/dashboard" element={isAuthenticated ? <Dashboard /> : <Navigate to="/" />} />
+        <Route path="/jobs" element={isAuthenticated ? <ActiveJobs /> : <Navigate to="/" />} />
+        <Route path="/admin" element={isAuthenticated ? <AdminSettings /> : <Navigate to="/" />} />
         <Route path="/closed-jobs" element={isAuthenticated ? <ClosedJobs /> : <Navigate to="/" />} />
+        <Route path="/analytics" element={isAuthenticated ? <Analytics /> : <Navigate to="/" />} />
+        <Route path="/sla" element={isAuthenticated ? <SLAPage /> : <Navigate to="/" />} />
+        <Route path="/customers" element={isAuthenticated ? <Customers /> : <Navigate to="/" />} />
+        <Route path="/logs" element={isAuthenticated ? <SystemLogs /> : <Navigate to="/" />} />
+        <Route path="/settings" element={isAuthenticated ? <Settings /> : <Navigate to="/" />} />
+        <Route path="/profile" element={isAuthenticated ? <Settings /> : <Navigate to="/" />} />
+        <Route path="/engineer" element={isAuthenticated ? <EngineerDashboard /> : <Navigate to="/" />} />
         <Route path="/engineer/history" element={isAuthenticated ? <EngineerHistory /> : <Navigate to="/" />} />
       </Routes>
     </BrowserRouter>

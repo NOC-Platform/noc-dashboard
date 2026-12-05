@@ -1,0 +1,89 @@
+import { useState, useEffect } from 'react';
+import axios from 'axios';
+import Layout from './Layout';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, CartesianGrid } from 'recharts';
+
+export default function Analytics() {
+  const [tickets, setTickets] = useState([]);
+  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const isDark = document.documentElement.classList.contains('dark');
+
+  useEffect(() => {
+    const fetch = async () => {
+      const res = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+      setTickets(res.data);
+    };
+    fetch();
+  }, []);
+
+  const regionData = tickets.reduce((acc, t) => {
+    const r = t.region || 'Unknown';
+    const existing = acc.find(item => item.name === r);
+    if (existing) existing.value += 1; else acc.push({ name: r, value: 1 });
+    return acc;
+  }, []).sort((a,b) => b.value - a.value);
+
+  const trendData = tickets.reduce((acc, t) => {
+    const date = new Date(t.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const existing = acc.find(item => item.date === date);
+    if (existing) existing.alerts += 1; else acc.push({ date, alerts: 1 });
+    return acc;
+  }, []);
+
+  return (
+    <Layout role="admin">
+      <div className="mb-8">
+        <h1 className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Analytics Insights</h1>
+        <p className="text-gray-500">Full network breakdown and Ghana regional heatmap.</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+        <div className={`p-6 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+          <h2 className="text-lg font-bold mb-4">Alarm Trends</h2>
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={trendData}>
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#374151" : "#e5e7eb"} />
+                <XAxis dataKey="date" stroke={isDark ? "#9ca3af" : "#4b5563"} />
+                <YAxis stroke={isDark ? "#9ca3af" : "#4b5563"} />
+                <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff' }} />
+                <Line type="monotone" dataKey="alerts" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className={`p-6 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+          <h2 className="text-lg font-bold mb-4">Regional Alarm Density</h2>
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={regionData} layout="vertical" margin={{ left: 30 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={isDark ? "#374151" : "#e5e7eb"} />
+                <XAxis type="number" stroke={isDark ? "#9ca3af" : "#4b5563"} />
+                <YAxis dataKey="name" type="category" stroke={isDark ? "#9ca3af" : "#4b5563"} width={100} tick={{fontSize: 12}} />
+                <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff' }} />
+                <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0]} barSize={20} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* GHANA HEATMAP SIMULATION */}
+      <div className={`p-6 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <h2 className="text-lg font-bold mb-6">Ghana Heatmap</h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {regionData.map(r => {
+            const intensity = r.value >= 3 ? 'bg-red-500' : r.value === 2 ? 'bg-orange-500' : 'bg-blue-500';
+            return (
+              <div key={r.name} className={`${intensity} rounded-lg p-4 flex flex-col items-center justify-center text-white shadow-md`}>
+                <span className="text-sm font-semibold text-center">{r.name}</span>
+                <span className="text-3xl font-black">{r.value}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Layout>
+  );
+}
