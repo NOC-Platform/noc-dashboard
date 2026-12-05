@@ -15,7 +15,7 @@ export default function Dashboard() {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-      const response = await axios.get('https://noc-api-es41.onrender.com', {
+      const response = await axios.get('https://noc-api-es41.onrender.com/api/v1/tickets/', {
         headers: { Authorization: `Bearer ${token}` }
       });
       setTickets(response.data);
@@ -34,7 +34,7 @@ export default function Dashboard() {
     try {
       const token = localStorage.getItem('token');
       await axios.post(
-        `https://noc-api-es41.onrender.com`, 
+       `https://noc-api-es41.onrender.com/api/v1/tickets/${ticketId}/assign`, 
         { technician_id: techId },
         { headers: { Authorization: `Bearer ${token}` } }
       );
