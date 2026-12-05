@@ -152,6 +152,12 @@ export default function AdminSettings() {
                   <option value="routing">Routing & Switching</option>
                   <option value="wireless">Wireless & WISP</option>
                   <option value="general">General Support</option>
+                  <option value="security">Network Security & Firewalls</option>
+                  <option value="datacenter">Data Center Operations</option>
+                  <option value="power">Power & Backup Systems</option>
+                  <option value="transmission">Transmission & Microwave</option>
+                  <option value="customer_premises">Customer Premises (CPE)</option>
+                  <option value="noc">NOC & Monitoring</option>
                 </select>
               </div>
               <button type="submit" disabled={loading} className="w-full bg-blue-600 hover:bg-blue-500 py-2 rounded font-bold transition-colors disabled:opacity-50 mt-2">
