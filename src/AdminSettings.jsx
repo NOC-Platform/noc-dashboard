@@ -1,63 +1,193 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, UserPlus, Search, CheckCircle } from 'lucide-react';
 
 export default function AdminSettings() {
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [specialty, setSpecialty] = useState('Fiber');
-  const [message, setMessage] = useState('');
-  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [region, setRegion] = useState('Greater Accra');
+  const [primaryPhone, setPrimaryPhone] = useState('');
+  const [secondaryPhone, setSecondaryPhone] = useState('');
+  const [specialty, setSpecialty] = useState('fiber'); 
   
+  const [engineers, setEngineers] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  
+  const navigate = useNavigate();
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const token = localStorage.getItem('token');
 
-  const handleAddEngineer = async (e) => {
-    e.preventDefault();
+  const fetchEngineers = async () => {
     try {
-      const token = localStorage.getItem('token');
-      await axios.post(`${API_URL}/technicians/`, 
-        { name, phone, specialty },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      setMessage(`Successfully added ${name}!`);
-      setName(''); setPhone(''); // Clear form
+      const res = await axios.get(`${API_URL}/technicians/`, { headers: { Authorization: `Bearer ${token}` } });
+      setEngineers(res.data);
     } catch (err) {
-      setMessage('Failed to add engineer.');
+      console.error(err);
     }
   };
 
+  useEffect(() => { fetchEngineers(); }, []);
+
+  const handleAddEngineer = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage('');
+    try {
+      await axios.post(`${API_URL}/technicians/`, 
+        { 
+          name, email, region, 
+          primary_phone: primaryPhone, 
+          secondary_phone: secondaryPhone, 
+          specialty 
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setMessage(`Successfully added ${name}!`);
+      setName(''); setEmail(''); setPrimaryPhone(''); setSecondaryPhone('');
+      fetchEngineers(); // Refresh list
+    } catch (err) {
+      setMessage('Failed to add engineer. Check console.');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredEngineers = engineers.filter(eng => 
+    eng.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    eng.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    eng.region.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white p-8">
-      <div className="max-w-xl mx-auto bg-gray-800 p-6 rounded-lg border border-gray-700 shadow-xl">
-        <h1 className="text-2xl font-bold mb-6">Admin: Manage Engineers</h1>
-        
-        {message && <div className="bg-blue-900/50 border border-blue-500 text-blue-200 p-3 rounded mb-4">{message}</div>}
-
-        <form onSubmit={handleAddEngineer} className="space-y-4">
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">Engineer Name</label>
-            <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-3 text-white focus:outline-none focus:border-blue-500" placeholder="e.g. Kojo Mensah" />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">Phone Number</label>
-            <input type="text" required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-3 text-white focus:outline-none focus:border-blue-500" placeholder="e.g. +233 24 000 0000" />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-400 mb-1">Specialty</label>
-            <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-3 text-white focus:outline-none focus:border-blue-500">
-              <option value="Fiber">Fiber & FTTH</option>
-              <option value="Routing">Routing & Switching</option>
-              <option value="Wireless">Wireless & WISP</option>
-            </select>
-          </div>
-          <button type="submit" className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded transition-colors">
-            Save Engineer
-          </button>
-        </form>
-
-        <button onClick={() => navigate('/dashboard')} className="mt-6 text-gray-400 hover:text-white w-full text-center transition-colors">
-          &larr; Back to Dashboard
+    <div className="min-h-screen bg-gray-900 text-white p-4 md:p-8">
+      <div className="max-w-7xl mx-auto">
+        <button onClick={() => navigate('/dashboard')} className="flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition-colors">
+          <ArrowLeft size={16} /> Back to Dashboard
         </button>
+
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+          <div>
+            <h1 className="text-3xl font-bold">Manage Engineers</h1>
+            <p className="text-gray-400">Add, search, and manage your field operations team.</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* LEFT: ADD ENGINEER FORM */}
+          <div className="lg:col-span-1 bg-gray-800 p-6 rounded-lg border border-gray-700 h-fit shadow-lg">
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><UserPlus size={20}/> Add New Engineer</h2>
+            
+            {message && (
+              <div className={`p-3 rounded mb-4 text-sm flex items-center gap-2 ${message.includes('Success') ? 'bg-green-900/50 text-green-200 border border-green-500' : 'bg-red-900/50 text-red-200 border border-red-500'}`}>
+                {message.includes('Success') && <CheckCircle size={16} />} {message}
+              </div>
+            )}
+            
+            <form onSubmit={handleAddEngineer} className="space-y-4">
+              <div>
+                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Full Name</label>
+                <input type="text" required placeholder="e.g. Kojo Mensah" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Email Address</label>
+                <input type="email" required placeholder="kojo@isp.com" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Region</label>
+                <select value={region} onChange={(e) => setRegion(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none">
+                  <option value="Greater Accra">Greater Accra</option>
+                  <option value="Ashanti Region">Ashanti Region</option>
+                  <option value="Western Region">Western Region</option>
+                  <option value="Northern Region">Northern Region</option>
+                  <option value="Central Region">Central Region</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Primary Phone</label>
+                <input type="text" required placeholder="+233 24 000 0000" value={primaryPhone} onChange={(e) => setPrimaryPhone(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Secondary Phone (Optional)</label>
+                <input type="text" placeholder="+233 20 000 0000" value={secondaryPhone} onChange={(e) => setSecondaryPhone(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Specialty</label>
+                <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none">
+                  <option value="fiber">Fiber & FTTH</option>
+                  <option value="routing">Routing & Switching</option>
+                  <option value="wireless">Wireless & WISP</option>
+                  <option value="general">General Support</option>
+                </select>
+              </div>
+              <button type="submit" disabled={loading} className="w-full bg-blue-600 hover:bg-blue-500 py-2 rounded font-bold transition-colors disabled:opacity-50 mt-2">
+                {loading ? 'Saving...' : 'Save Engineer'}
+              </button>
+            </form>
+          </div>
+
+          {/* RIGHT: ENGINEER DIRECTORY */}
+          <div className="lg:col-span-2 bg-gray-800 rounded-lg border border-gray-700 shadow-lg overflow-hidden flex flex-col">
+            <div className="p-6 border-b border-gray-700 flex flex-col md:flex-row justify-between items-center gap-4">
+              <h2 className="text-xl font-bold">Engineer Directory ({engineers.length})</h2>
+              <div className="relative w-full md:w-64">
+                <Search className="absolute left-3 top-2.5 text-gray-500" size={16} />
+                <input 
+                  type="text" 
+                  placeholder="Search name, email, region..." 
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full bg-gray-900 border border-gray-600 rounded pl-10 pr-4 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+            </div>
+            
+            <div className="overflow-x-auto flex-1">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-gray-900 text-gray-400 uppercase text-xs sticky top-0">
+                  <tr>
+                    <th className="px-6 py-3">Engineer</th>
+                    <th className="px-6 py-3">Contact & Region</th>
+                    <th className="px-6 py-3">Specialty</th>
+                    <th className="px-6 py-3">Tickets Closed</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-700">
+                  {filteredEngineers.map(eng => (
+                    <tr key={eng.id} className="hover:bg-gray-750 transition-colors">
+                      <td className="px-6 py-4">
+                        <div className="font-bold text-white">{eng.name}</div>
+                        <div className="text-gray-400 text-xs">{eng.email}</div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="text-white">{eng.primary_phone} {eng.secondary_phone && <span className="text-gray-500">/ {eng.secondary_phone}</span>}</div>
+                        <div className="text-gray-400 text-xs">{eng.region}</div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="px-2 py-1 rounded text-xs font-bold bg-gray-700 text-gray-200 uppercase">
+                          {eng.specialty}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 font-bold text-green-400">
+                        0 {/* This will be updated dynamically later */}
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredEngineers.length === 0 && (
+                    <tr>
+                      <td colSpan="4" className="text-center py-12 text-gray-500">
+                        No engineers found. Add one or adjust your search.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
