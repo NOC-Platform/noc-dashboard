@@ -9,13 +9,13 @@ export default function AdminSettings() {
   const [region, setRegion] = useState('Greater Accra');
   const [primaryPhone, setPrimaryPhone] = useState('');
   const [secondaryPhone, setSecondaryPhone] = useState('');
-  const [specialty, setSpecialty] = useState('fiber'); 
-  
+  const [specialty, setSpecialty] = useState('fiber');
+
   const [engineers, setEngineers] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  
+
   const navigate = useNavigate();
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
@@ -36,7 +36,7 @@ export default function AdminSettings() {
     setLoading(true);
     setMessage('');
     try {
-      await axios.post(`${API_URL}/technicians/`, 
+      await axios.post(`${API_URL}/technicians/`,
         { name, email, region, primary_phone: primaryPhone, secondary_phone: secondaryPhone, specialty },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -54,7 +54,7 @@ export default function AdminSettings() {
   const handleToggleStatus = async (id, currentStatus) => {
     const newStatus = currentStatus === 'offline' ? 'available' : 'offline';
     try {
-      await axios.put(`${API_URL}/technicians/${id}/status`, 
+      await axios.put(`${API_URL}/technicians/${id}/status`,
         { status: newStatus },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -76,8 +76,8 @@ export default function AdminSettings() {
     }
   };
 
-  const filteredEngineers = engineers.filter(eng => 
-    eng.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+  const filteredEngineers = engineers.filter(eng =>
+    eng.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     eng.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
     eng.region.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -99,14 +99,14 @@ export default function AdminSettings() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* LEFT: ADD ENGINEER FORM */}
           <div className="lg:col-span-1 bg-gray-800 p-6 rounded-lg border border-gray-700 h-fit shadow-lg">
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><UserPlus size={20}/> Add New Engineer</h2>
-            
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><UserPlus size={20} /> Add New Engineer</h2>
+
             {message && (
               <div className={`p-3 rounded mb-4 text-sm flex items-center gap-2 ${message.includes('Success') ? 'bg-green-900/50 text-green-200 border border-green-500' : 'bg-red-900/50 text-red-200 border border-red-500'}`}>
                 {message.includes('Success') && <CheckCircle size={16} />} {message}
               </div>
             )}
-            
+
             <form onSubmit={handleAddEngineer} className="space-y-4">
               <div>
                 <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Full Name</label>
@@ -119,11 +119,22 @@ export default function AdminSettings() {
               <div>
                 <label className="block text-xs text-gray-400 mb-1 uppercase tracking-wide">Region</label>
                 <select value={region} onChange={(e) => setRegion(e.target.value)} className="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-blue-500 focus:outline-none">
+                  <option value="Ahafo">Ahafo</option>
+                  <option value="Ashanti">Ashanti</option>
+                  <option value="Bono">Bono</option>
+                  <option value="Bono East">Bono East</option>
+                  <option value="Central">Central</option>
+                  <option value="Eastern">Eastern</option>
                   <option value="Greater Accra">Greater Accra</option>
-                  <option value="Ashanti Region">Ashanti Region</option>
-                  <option value="Western Region">Western Region</option>
-                  <option value="Northern Region">Northern Region</option>
-                  <option value="Central Region">Central Region</option>
+                  <option value="North East">North East</option>
+                  <option value="Northern">Northern</option>
+                  <option value="Oti">Oti</option>
+                  <option value="Savannah">Savannah</option>
+                  <option value="Upper East">Upper East</option>
+                  <option value="Upper West">Upper West</option>
+                  <option value="Volta">Volta</option>
+                  <option value="Western">Western</option>
+                  <option value="Western North">Western North</option>
                 </select>
               </div>
               <div>
@@ -155,16 +166,16 @@ export default function AdminSettings() {
               <h2 className="text-xl font-bold">Engineer Directory ({engineers.length})</h2>
               <div className="relative w-full md:w-64">
                 <Search className="absolute left-3 top-2.5 text-gray-500" size={16} />
-                <input 
-                  type="text" 
-                  placeholder="Search name, email, region..." 
+                <input
+                  type="text"
+                  placeholder="Search name, email, region..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full bg-gray-900 border border-gray-600 rounded pl-10 pr-4 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
                 />
               </div>
             </div>
-            
+
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left text-sm">
                 <thead className="bg-gray-900 text-gray-400 uppercase text-xs sticky top-0">
@@ -198,14 +209,14 @@ export default function AdminSettings() {
                         </span>
                       </td>
                       <td className="px-6 py-4 flex justify-end gap-2">
-                        <button 
+                        <button
                           onClick={() => handleToggleStatus(eng.id, eng.status)}
                           title={eng.status === 'available' ? 'Suspend Engineer' : 'Activate Engineer'}
                           className={`p-1.5 rounded border transition-colors ${eng.status === 'available' ? 'border-orange-500/50 text-orange-400 hover:bg-orange-500/10' : 'border-green-500/50 text-green-400 hover:bg-green-500/10'}`}
                         >
                           {eng.status === 'available' ? <PowerOff size={16} /> : <Power size={16} />}
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleDelete(eng.id)}
                           title="Delete Engineer"
                           className="p-1.5 rounded border border-red-500/50 text-red-400 hover:bg-red-500/10 transition-colors"
