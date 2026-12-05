@@ -9,7 +9,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
-  
+
   const [soundEnabled, setSoundEnabled] = useState(false);
   const previousTicketCount = useRef(0);
 
@@ -28,7 +28,7 @@ export default function Dashboard() {
       oscillator.connect(gainNode);
       gainNode.connect(audioCtx.destination);
       oscillator.start();
-      oscillator.stop(audioCtx.currentTime + 0.3); 
+      oscillator.stop(audioCtx.currentTime + 0.3);
     } catch (e) {
       console.error("Audio playback failed", e);
     }
@@ -41,13 +41,13 @@ export default function Dashboard() {
       const response = await axios.get(`${API_URL}/tickets/`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      
+
       const newTickets = response.data;
       if (!isInitial && newTickets.length > previousTicketCount.current) {
         playAlarm();
       }
       previousTicketCount.current = newTickets.length;
-      
+
       setTickets(newTickets);
       setError(null);
     } catch (err) {
@@ -73,12 +73,12 @@ export default function Dashboard() {
   useEffect(() => {
     fetchTickets(true);
     fetchTechnicians(); // Load engineers on mount
-    
+
     const interval = setInterval(() => {
       fetchTickets(false);
-    }, 5000); 
+    }, 5000);
     return () => clearInterval(interval);
-  }, [soundEnabled]); 
+  }, [soundEnabled]);
 
   // NEW: Handle assignment using the selected engineer from the dropdown
   const handleAssign = async (ticketId, techId) => {
@@ -86,11 +86,11 @@ export default function Dashboard() {
     try {
       const token = localStorage.getItem('token');
       await axios.post(
-       `${API_URL}/tickets/${ticketId}/assign`, 
+        `${API_URL}/tickets/${ticketId}/assign`,
         { technician_id: techId },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      await fetchTickets(false); 
+      await fetchTickets(false);
     } catch (err) {
       alert("Failed to assign ticket. Check console.");
       console.error(err);
@@ -101,11 +101,11 @@ export default function Dashboard() {
     try {
       const token = localStorage.getItem('token');
       await axios.post(
-       `${API_URL}/tickets/${ticketId}/escalate`, 
+        `${API_URL}/tickets/${ticketId}/escalate`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      setSelectedTicket(null); 
+      setSelectedTicket(null);
       await fetchTickets(false);
     } catch (err) {
       alert("Failed to escalate ticket.");
@@ -130,16 +130,16 @@ export default function Dashboard() {
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">NOC Dispatcher Dashboard</h1>
           <p className="text-gray-400 text-sm md:text-base mt-1">Monitor alerts, dispatch technicians, track SLAs.</p>
         </div>
-        
+
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <button 
+          <button
             onClick={() => navigate('/admin')}
             className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm transition-colors border border-indigo-500 flex items-center gap-2"
           >
             <UserPlus size={16} /> Manage Engineers
           </button>
 
-          <button 
+          <button
             onClick={() => setSoundEnabled(!soundEnabled)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors border flex items-center gap-2 ${soundEnabled ? 'bg-green-900/50 border-green-500 text-green-400' : 'bg-gray-800 border-gray-600 text-gray-400'}`}
           >
@@ -151,7 +151,7 @@ export default function Dashboard() {
             <span className="text-xs md:text-sm text-gray-400 block md:inline">Total Tickets</span>
             <span className="md:ml-2 text-lg md:text-xl font-bold">{tickets.length}</span>
           </div>
-          <button 
+          <button
             onClick={() => { localStorage.removeItem('token'); navigate('/'); }}
             className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm transition-colors border border-gray-600"
           >
@@ -216,9 +216,22 @@ export default function Dashboard() {
                       </td>
                       <td className="px-6 py-4 text-gray-400">
                         {ticket.assigned_technician_id ? (
-                          <span className="text-green-400 font-medium">Assigned </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-green-400 font-medium text-xs">Assigned</span>
+                            <button
+                              onClick={async () => {
+                                // Call unassign API (We'll add this endpoint later, for now just refresh)
+                                const token = localStorage.getItem('token');
+                                await axios.post(`${API_URL}/tickets/${ticket.id}/unassign`, {}, { headers: { Authorization: `Bearer ${token}` } });
+                                fetchTickets(false);
+                              }}
+                              className="bg-red-900/50 hover:bg-red-800 border border-red-500 text-red-200 px-2 py-1 rounded text-xs transition-colors"
+                            >
+                              Unassign
+                            </button>
+                          </div>
                         ) : (
-                          <select 
+                          <select
                             onChange={(e) => handleAssign(ticket.id, e.target.value)}
                             defaultValue=""
                             className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer w-32 focus:outline-none"
@@ -258,7 +271,7 @@ export default function Dashboard() {
                 </div>
                 {/* Mobile Assign Dropdown */}
                 {!ticket.assigned_technician_id && (
-                  <select 
+                  <select
                     onChange={(e) => handleAssign(ticket.id, e.target.value)}
                     defaultValue=""
                     className="w-full bg-blue-600 hover:bg-blue-500 text-white px-3 py-2 rounded text-sm font-medium transition-colors cursor-pointer"
@@ -282,7 +295,7 @@ export default function Dashboard() {
               <h2 className="text-2xl font-bold text-white">{selectedTicket.title}</h2>
               <button onClick={() => setSelectedTicket(null)} className="text-gray-400 hover:text-white text-2xl font-bold">&times;</button>
             </div>
-            
+
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 text-sm bg-gray-900 p-4 rounded-lg border border-gray-700">
               <div>
                 <span className="text-gray-500 block text-xs uppercase mb-1">Status</span>
@@ -310,13 +323,13 @@ export default function Dashboard() {
             </div>
 
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-700">
-              <button 
+              <button
                 onClick={() => handleEscalate(selectedTicket.id)}
                 className="bg-orange-600 hover:bg-orange-500 text-white px-6 py-2 rounded font-medium flex items-center gap-2 transition-colors"
               >
                 <Bell size={16} /> Escalate to CTO
               </button>
-              <button 
+              <button
                 onClick={() => setSelectedTicket(null)}
                 className="bg-gray-600 hover:bg-gray-500 text-white px-6 py-2 rounded font-medium transition-colors"
               >
