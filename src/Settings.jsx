@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import Layout from './Layout';
-import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key } from 'lucide-react';
+import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key, Camera } from 'lucide-react';
 
 export default function Settings() {
   // ─── PROFILE STATE ───
@@ -10,6 +10,7 @@ export default function Settings() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
 
   // ─── BRANDING STATE ───
   const [companyName, setCompanyName] = useState('');
@@ -75,6 +76,25 @@ export default function Settings() {
   const flash = (type, text) => {
     setMessage({ type, text });
     setTimeout(() => setMessage({ type: '', text: '' }), 4000);
+  };
+
+  // ─── AVATAR UPLOAD ───
+  const handleAvatarUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) {
+      flash('error', 'Profile picture must be smaller than 500KB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const dataUrl = reader.result;
+      setAvatar(dataUrl);
+      localStorage.setItem('avatar', dataUrl);
+      window.dispatchEvent(new Event('storage'));
+      flash('success', 'Profile picture updated!');
+    };
+    reader.readAsDataURL(file);
   };
 
   // ─── PROFILE SAVE ───
@@ -143,7 +163,6 @@ export default function Settings() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      // Update cache so Layout picks up changes instantly
       localStorage.setItem('tenant_branding', JSON.stringify({
         company_name: companyName,
         logo_url: logoUrl,
@@ -219,6 +238,42 @@ export default function Settings() {
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <User size={20} /> Profile
           </h2>
+
+          {/* FIX #3: Profile Picture Upload */}
+          <div className="flex items-center gap-4 pb-4 mb-4 border-b border-gray-200 dark:border-gray-700">
+            <div className="relative">
+              {avatar ? (
+                <img
+                  src={avatar}
+                  alt="Profile"
+                  className="w-20 h-20 rounded-full object-cover border-4 border-blue-500 shadow-lg"
+                />
+              ) : (
+                <div className="w-20 h-20 rounded-full bg-blue-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+                  {fullName ? fullName.charAt(0).toUpperCase() : 'U'}
+                </div>
+              )}
+              <label
+                htmlFor="avatar-upload"
+                className="absolute bottom-0 right-0 w-7 h-7 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 shadow-md"
+              >
+                <Camera size={14} className="text-gray-700 dark:text-gray-300" />
+                <input
+                  id="avatar-upload"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="font-bold text-gray-900 dark:text-white truncate">{fullName || 'User'}</h3>
+              <p className="text-sm text-gray-500 truncate">{role || ''}</p>
+              <p className="text-xs text-gray-400 mt-1">Click the camera icon to change photo</p>
+            </div>
+          </div>
+
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Full Name</label>

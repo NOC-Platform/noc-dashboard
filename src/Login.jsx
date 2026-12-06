@@ -29,6 +29,13 @@ export default function Login() {
     }
   }, [isDark]);
 
+  // FIX #2: Auto-dismiss error after 10 seconds
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => setError(''), 10000);
+    return () => clearTimeout(timer);
+  }, [error]);
+
   // Fetch tenant branding
   useEffect(() => {
     const fetchTenant = async () => {
@@ -153,7 +160,7 @@ export default function Login() {
 
       {/* RIGHT PANEL */}
       <div className={`flex-1 flex items-center justify-center p-6 lg:p-12 relative ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-        {/* THEME TOGGLE - Top right */}
+        {/* THEME TOGGLE */}
         <button
           onClick={() => setIsDark(!isDark)}
           className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}
@@ -190,11 +197,10 @@ export default function Login() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="new-email"
-                className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                  isDark 
-                    ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500' 
+                className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                    ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                     : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                }`}
+                  }`}
                 placeholder="you@company.com"
               />
             </div>
@@ -213,11 +219,10 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="new-password"
-                  className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                    isDark 
-                      ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500' 
+                  className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                      ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                       : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                  }`}
+                    }`}
                   placeholder="Enter your password"
                 />
                 <button
@@ -230,8 +235,12 @@ export default function Login() {
               </div>
             </div>
 
+            {/* FIX #1: Theme-aware error message */}
             {error && (
-              <div className="flex items-start gap-2 bg-red-900/20 border border-red-500/50 text-red-300 text-sm p-3 rounded-lg">
+              <div className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${isDark
+                  ? 'bg-red-900/20 border-red-500/50 text-red-300'
+                  : 'bg-red-50 border-red-300 text-red-700'
+                }`}>
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
