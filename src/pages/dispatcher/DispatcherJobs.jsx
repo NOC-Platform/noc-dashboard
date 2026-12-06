@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import DispatcherLayout from '../../layouts/DispatcherLayout';
-import { Filter, Clock, CheckCircle } from 'lucide-react';
+import { Filter, Clock } from 'lucide-react';
 
 export default function DispatcherJobs() {
   const [tickets, setTickets] = useState([]);
@@ -102,11 +101,11 @@ export default function DispatcherJobs() {
   });
 
   if (loading) {
-    return <DispatcherLayout><p className="text-gray-500">Loading jobs...</p></DispatcherLayout>;
+    return <p className="text-gray-500">Loading jobs...</p>;
   }
 
   return (
-    <DispatcherLayout>
+    <div>
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Active Jobs</h1>
@@ -216,6 +215,6 @@ export default function DispatcherJobs() {
           </table>
         </div>
       </div>
-    </DispatcherLayout>
+    </div>
   );
 }

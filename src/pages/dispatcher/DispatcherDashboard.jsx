@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import DispatcherLayout from '../../layouts/DispatcherLayout';
 import { useTheme } from '../../ThemeContext';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   PieChart, Pie, Cell, Legend
 } from 'recharts';
-import { AlertTriangle, CheckCircle, Users, Clock, Inbox, UserX, Activity } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Users, Clock, Inbox, Activity } from 'lucide-react';
 
 export default function DispatcherDashboard() {
   const { isDark } = useTheme();
@@ -41,15 +40,12 @@ export default function DispatcherDashboard() {
 
   if (loading) {
     return (
-      <DispatcherLayout>
-        <div className="flex items-center justify-center h-full">
-          <p className="text-gray-500">Loading Dispatcher Dashboard...</p>
-        </div>
-      </DispatcherLayout>
+      <div className="flex items-center justify-center h-full">
+        <p className="text-gray-500">Loading Dispatcher Dashboard...</p>
+      </div>
     );
   }
 
-  // Dispatcher-specific stats
   const unassigned = tickets.filter(t => !t.assigned_technician_id && t.status !== 'resolved' && t.status !== 'closed');
   const inProgress = tickets.filter(t => t.assigned_technician_id && t.status !== 'resolved' && t.status !== 'closed');
   const slaBreaches = tickets.filter(t => t.sla_breached && t.status !== 'resolved');
@@ -71,13 +67,13 @@ export default function DispatcherDashboard() {
   ].filter(item => item.value > 0);
 
   return (
-    <DispatcherLayout>
+    <div>
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Dispatcher Dashboard</h1>
         <p className="text-gray-500 dark:text-gray-400">Real-time operations overview.</p>
       </div>
 
-      {/* STAT CARDS - Dispatcher Focus */}
+      {/* STAT CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mb-6">
         <div className="p-3 md:p-4 rounded-xl border shadow-sm flex items-center gap-2 md:gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600 dark:text-orange-400 shrink-0">
@@ -175,6 +171,6 @@ export default function DispatcherDashboard() {
           </div>
         )}
       </div>
-    </DispatcherLayout>
+    </div>
   );
 }

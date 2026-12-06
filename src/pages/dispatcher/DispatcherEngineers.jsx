@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import DispatcherLayout from '../../layouts/DispatcherLayout';
 import { Search } from 'lucide-react';
 
 export default function DispatcherEngineers() {
@@ -31,7 +30,7 @@ export default function DispatcherEngineers() {
   );
 
   return (
-    <DispatcherLayout>
+    <div>
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Engineer Directory</h1>
         <p className="text-gray-500 dark:text-gray-400">View all field engineers in your team.</p>
@@ -91,6 +90,6 @@ export default function DispatcherEngineers() {
           </tbody>
         </table>
       </div>
-    </DispatcherLayout>
+    </div>
   );
 }

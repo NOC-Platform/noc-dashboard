@@ -27,7 +27,6 @@ export default function DispatcherLayout({ children }) {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // Fetch tenant branding
   useEffect(() => {
     const fetchTenant = async () => {
       try {
@@ -48,7 +47,6 @@ export default function DispatcherLayout({ children }) {
     if (token) fetchTenant();
   }, [token]);
 
-  // Fetch profile + avatar
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -74,7 +72,6 @@ export default function DispatcherLayout({ children }) {
     if (token) fetchProfile();
   }, [location.pathname, token]);
 
-  // Re-read avatar
   useEffect(() => {
     const handler = () => setAvatar(localStorage.getItem('avatar'));
     window.addEventListener('storage', handler);
@@ -104,16 +101,16 @@ export default function DispatcherLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // DISPATCHER NAV - no Settings, no direct user management
+  // ALL SHARED PAGES USE /dispatcher/* PREFIX
   const dispatcherNav = [
     { name: 'Dashboard', path: '/dispatcher', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/dispatcher/jobs', icon: <Wrench size={20} /> },
     { name: 'Engineers', path: '/dispatcher/engineers', icon: <Users size={20} /> },
-    { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} /> },
-    { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} /> },
-    { name: 'SLA Reports', path: '/sla', icon: <Clock size={20} /> },
-    { name: 'Customers', path: '/customers', icon: <Building size={20} /> },
-    { name: 'System Logs', path: '/logs', icon: <FileText size={20} /> },
+    { name: 'Closed Jobs', path: '/dispatcher/closed-jobs', icon: <CheckCircle size={20} /> },
+    { name: 'Analytics', path: '/dispatcher/analytics', icon: <BarChart2 size={20} /> },
+    { name: 'SLA Reports', path: '/dispatcher/sla', icon: <Clock size={20} /> },
+    { name: 'Customers', path: '/dispatcher/customers', icon: <Building size={20} /> },
+    { name: 'System Logs', path: '/dispatcher/logs', icon: <FileText size={20} /> },
   ];
 
   return (

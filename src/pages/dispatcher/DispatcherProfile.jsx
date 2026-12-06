@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import DispatcherLayout from '../../layouts/DispatcherLayout';
 import { Mail, Phone, User as UserIcon, Camera } from 'lucide-react';
 
 export default function DispatcherProfile() {
@@ -61,10 +60,10 @@ export default function DispatcherProfile() {
     reader.readAsDataURL(file);
   };
 
-  if (loading) return <DispatcherLayout><p className="text-gray-500">Loading profile...</p></DispatcherLayout>;
+  if (loading) return <p className="text-gray-500">Loading profile...</p>;
 
   return (
-    <DispatcherLayout>
+    <div>
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">My Profile</h1>
         <p className="text-gray-500 dark:text-gray-400">Your dispatcher account details.</p>
@@ -114,6 +113,6 @@ export default function DispatcherProfile() {
           </div>
         </div>
       </div>
-    </DispatcherLayout>
+    </div>
   );
 }
