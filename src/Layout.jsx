@@ -15,14 +15,22 @@ export default function Layout({ children, role }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
-  const [tenant, setTenant] = useState({ company_name: 'NOC Platform', logo_url: null });
+
+  // FIX #1: Read cached branding synchronously to prevent flash
+  const [tenant, setTenant] = useState(() => {
+    try {
+      const cached = localStorage.getItem('tenant_branding');
+      if (cached) return JSON.parse(cached);
+    } catch (e) {}
+    return { company_name: 'NOC Platform', logo_url: null };
+  });
 
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // Fetch tenant branding
+  // FIX #1: Fetch fresh branding and cache it
   useEffect(() => {
     const fetchTenant = async () => {
       try {
@@ -31,10 +39,12 @@ export default function Layout({ children, role }) {
         });
         if (res.ok) {
           const data = await res.json();
-          setTenant({
+          const newTenant = {
             company_name: data.company_name || 'NOC Platform',
             logo_url: data.logo_url || null,
-          });
+          };
+          setTenant(newTenant);
+          localStorage.setItem('tenant_branding', JSON.stringify(newTenant));
         }
       } catch (err) {
         console.error('Failed to load tenant branding:', err);
@@ -90,9 +100,11 @@ export default function Layout({ children, role }) {
     }
   }, [isDark]);
 
-  // Wrap handleLogout in useCallback so useAutoLogout doesn't re-run on every render
+  // FIX #1: Clear cached branding on logout
   const handleLogout = useCallback(() => {
     localStorage.removeItem('token');
+    localStorage.removeItem('tenant_branding');
+    localStorage.removeItem('avatar');
     navigate('/');
   }, [navigate]);
 
@@ -183,25 +195,9 @@ export default function Layout({ children, role }) {
               <button className="md:hidden" onClick={() => setSidebarOpen(true)}>
                 <Menu size={24} />
               </button>
-              <div className="flex items-center gap-2">
-                <div className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden md:block">
-                  {role === 'admin' ? 'Administrator' : 'Field Engineer'} Workspace
-                </div>
-                {tenant.logo_url && (
-                  <>
-                    <span className="hidden md:inline text-gray-300 dark:text-gray-600">·</span>
-                    <div className="hidden md:flex items-center gap-2">
-                      <img
-                        src={tenant.logo_url}
-                        alt={tenant.company_name}
-                        className="w-5 h-5 rounded object-contain"
-                      />
-                      <span className="text-sm font-bold text-gray-700 dark:text-gray-300 truncate max-w-[150px]">
-                        {tenant.company_name}
-                      </span>
-                    </div>
-                  </>
-                )}
+              {/* FIX #2: Static header text - no company name/logo */}
+              <div className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden md:block">
+                Network Operations Platform
               </div>
               <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden">
                 {role === 'admin' ? 'Admin' : 'Engineer'}
