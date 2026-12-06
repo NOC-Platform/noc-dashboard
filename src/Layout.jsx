@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Wrench, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
-  FileText, Settings, History, TrendingUp, Clock, Home, ListTodo
+  FileText, Settings, History, TrendingUp, Clock, Home, ListTodo, AlertTriangle
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
+import { useAutoLogout } from './useAutoLogout';
 
 export default function Layout({ children, role }) {
   const navigate = useNavigate();
@@ -20,7 +21,7 @@ export default function Layout({ children, role }) {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // Fetch profile on role change AND on pathname change (ensures fresh data)
+  // Fetch profile on role change AND on pathname change
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -67,10 +68,13 @@ export default function Layout({ children, role }) {
     }
   }, [isDark]);
 
-  const handleLogout = () => {
+  // Wrap handleLogout in useCallback so useAutoLogout doesn't re-run on every render
+  const handleLogout = useCallback(() => {
     localStorage.removeItem('token');
     navigate('/');
-  };
+  }, [navigate]);
+
+  const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
   const adminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
@@ -119,11 +123,10 @@ export default function Layout({ children, role }) {
               <button
                 key={item.name}
                 onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
-                  location.pathname === item.path
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
                     ? 'bg-blue-600 text-white shadow-md'
                     : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                }`}
+                  }`}
               >
                 {item.icon}
                 <span>{item.name}</span>
@@ -198,9 +201,8 @@ export default function Layout({ children, role }) {
                   <button
                     key={item.name}
                     onClick={() => navigate(item.path)}
-                    className={`flex flex-col items-center justify-center gap-1 flex-1 h-full ${
-                      isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'
-                    }`}
+                    className={`flex flex-col items-center justify-center gap-1 flex-1 h-full ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'
+                      }`}
                   >
                     {item.icon}
                     <span className="text-[10px] font-medium">{item.name}</span>
@@ -211,6 +213,39 @@ export default function Layout({ children, role }) {
           )}
         </div>
       </div>
+
+      {/* AUTO-LOGOUT WARNING MODAL */}
+      {showWarning && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 max-w-md w-full border border-gray-200 dark:border-gray-700">
+            <div className="text-center">
+              <div className="w-16 h-16 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center mx-auto mb-4">
+                <AlertTriangle className="w-8 h-8 text-orange-500" />
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Session Expiring</h3>
+              <p className="text-gray-600 dark:text-gray-400 mb-6">
+                You'll be logged out automatically in{' '}
+                <span className="font-bold text-orange-500">{countdown}</span>{' '}
+                {countdown === 1 ? 'second' : 'seconds'} due to inactivity.
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={abortLogout}
+                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg font-bold transition"
+                >
+                  Stay Logged In
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="flex-1 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold transition"
+                >
+                  Log Out Now
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </ThemeContext.Provider>
   );
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun } from 'lucide-react';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -10,15 +10,26 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [tenant, setTenant] = useState(null);
+  const [isDark, setIsDark] = useState(() => {
+    return localStorage.getItem('theme') !== 'light';
+  });
   const navigate = useNavigate();
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-  
-  // Your tenant ID — used to fetch branding
-  // In production, this could be detected from the domain (e.g., ecoband.nocplatform.com → ecoband tenant)
   const TENANT_ID = '64787c45-2667-4b59-97d7-973b0e03a629';
 
-  // Fetch tenant branding on load
+  // Apply theme on load
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+    }
+  }, [isDark]);
+
+  // Fetch tenant branding
   useEffect(() => {
     const fetchTenant = async () => {
       try {
@@ -26,7 +37,6 @@ export default function Login() {
         setTenant(res.data);
       } catch (err) {
         console.error('Could not load tenant branding', err);
-        // Fallback — use platform branding
         setTenant({ company_name: 'NOC Platform', logo_url: null });
       }
     };
@@ -35,27 +45,21 @@ export default function Login() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    if (loading) return; // Prevent double-submit
-    
+    if (loading) return;
+
     setError('');
     setLoading(true);
 
     try {
-      // 1. Login
       const loginRes = await axios.post(`${API_URL}/auth/login`, { email, password });
       const token = loginRes.data.access_token;
-
-      // 2. Set token BEFORE anything else
       localStorage.setItem('token', token);
 
-      // 3. Fetch role
       const meRes = await axios.get(`${API_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const role = meRes.data.role;
 
-      // 4. Navigate after a small delay to ensure localStorage flush
-      // Use replace:true so browser back doesn't return to login
       setTimeout(() => {
         if (role === 'technician') {
           navigate('/engineer', { replace: true });
@@ -76,10 +80,9 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex bg-gray-950">
-      {/* LEFT PANEL - Branding */}
+    <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
+      {/* LEFT PANEL */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700">
-        {/* Animated background nodes */}
         <div className="absolute inset-0 opacity-20">
           <svg width="100%" height="100%">
             <circle cx="15%" cy="20%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3s' }} />
@@ -88,37 +91,29 @@ export default function Login() {
             <circle cx="70%" cy="80%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3.5s' }} />
             <line x1="15%" y1="20%" x2="80%" y2="30%" stroke="white" strokeWidth="0.5" opacity="0.4" />
             <line x1="25%" y1="70%" x2="70%" y2="80%" stroke="white" strokeWidth="0.5" opacity="0.4" />
-            <line x1="80%" y1="30%" x2="70%" y2="80%" stroke="white" strokeWidth="0.5" opacity="0.4" />
           </svg>
         </div>
 
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
-          {/* Logo top-left */}
           <div className="flex items-center gap-3">
             {tenant?.logo_url ? (
-              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-cover bg-white p-1" />
+              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain bg-white p-1" />
             ) : (
               <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-lg">
                 <Shield className="w-7 h-7 text-blue-600" />
               </div>
             )}
             <div>
-              <p className="text-white font-bold text-lg leading-tight">
-                {tenant?.company_name || 'NOC Platform'}
-              </p>
+              <p className="text-white font-bold text-lg leading-tight">{tenant?.company_name || 'NOC Platform'}</p>
               <p className="text-blue-100 text-xs">Network Operations Center</p>
             </div>
           </div>
 
-          {/* Center content */}
           <div className="max-w-md">
-            <h1 className="text-5xl font-black text-white mb-6 leading-tight">
-              Welcome back.
-            </h1>
+            <h1 className="text-5xl font-black text-white mb-6 leading-tight">Welcome back.</h1>
             <p className="text-blue-100 text-lg mb-8">
               Sign in to manage alerts, dispatch engineers, and track SLAs across your network.
             </p>
-
             <div className="space-y-4">
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
@@ -150,52 +145,64 @@ export default function Login() {
             </div>
           </div>
 
-          {/* Footer */}
           <div className="text-blue-100 text-xs">
             © {new Date().getFullYear()} {tenant?.company_name || 'NOC Platform'} · All rights reserved
           </div>
         </div>
       </div>
 
-      {/* RIGHT PANEL - Login Form */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12 bg-gray-950">
+      {/* RIGHT PANEL */}
+      <div className={`flex-1 flex items-center justify-center p-6 lg:p-12 relative ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
+        {/* THEME TOGGLE - Top right */}
+        <button
+          onClick={() => setIsDark(!isDark)}
+          className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}
+          aria-label="Toggle theme"
+        >
+          {isDark ? <Sun size={20} /> : <Moon size={20} />}
+        </button>
+
         <div className="w-full max-w-md">
-          {/* Mobile logo */}
           <div className="lg:hidden flex items-center justify-center gap-3 mb-8">
             {tenant?.logo_url ? (
-              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-cover" />
+              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" />
             ) : (
               <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center">
                 <Shield className="w-7 h-7 text-white" />
               </div>
             )}
-            <p className="text-white font-bold text-xl">{tenant?.company_name || 'NOC Platform'}</p>
+            <p className={`font-bold text-xl ${isDark ? 'text-white' : 'text-gray-900'}`}>{tenant?.company_name || 'NOC Platform'}</p>
           </div>
 
           <div className="mb-8">
-            <h2 className="text-3xl font-bold text-white mb-2">Welcome back</h2>
-            <p className="text-gray-400 text-sm">
+            <h2 className={`text-3xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>Welcome back</h2>
+            <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
               Sign in to your {tenant?.company_name || 'NOC Platform'} account
             </p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-5">
+          <form onSubmit={handleLogin} className="space-y-5" autoComplete="off">
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">Email</label>
+              <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Email</label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition"
+                autoComplete="new-email"
+                className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
+                  isDark 
+                    ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500' 
+                    : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                }`}
                 placeholder="you@company.com"
               />
             </div>
 
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label className="block text-sm font-medium text-gray-300">Password</label>
-                <button type="button" className="text-xs text-blue-400 hover:text-blue-300">
+                <label className={`block text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Password</label>
+                <button type="button" className={`text-xs ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}>
                   Forgot password?
                 </button>
               </div>
@@ -205,13 +212,18 @@ export default function Login() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 pr-12 text-white placeholder-gray-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition"
+                  autoComplete="new-password"
+                  className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
+                    isDark 
+                      ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500' 
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                  }`}
                   placeholder="Enter your password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                  className={`absolute right-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'}`}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -244,7 +256,7 @@ export default function Login() {
             </button>
           </form>
 
-          <p className="text-center text-xs text-gray-500 mt-8">
+          <p className={`text-center text-xs mt-8 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
             Secure enterprise access · AES-256 encrypted
           </p>
         </div>
