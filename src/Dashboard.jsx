@@ -1,14 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import Layout from './Layout';
+import { useTheme } from './ThemeContext'; // Import Theme Hook
 import { 
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, 
   LineChart, Line, PieChart, Pie, Cell, Legend 
 } from 'recharts';
 import { AlertTriangle, CheckCircle, Users, Clock } from 'lucide-react';
 
-export default function Dashboard({ isDark }) { // <-- RECEIVE PROP
+export default function Dashboard() { // Removed the isDark prop
+  const { isDark } = useTheme(); // Get theme from Context
+  
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -47,10 +50,10 @@ export default function Dashboard({ isDark }) { // <-- RECEIVE PROP
   }, []).sort((a,b) => b.value - a.value).slice(0, 5);
 
   const severityData = [
-    { name: 'Disaster', value: tickets.filter(t => t.severity.toLowerCase() === 'disaster').length, color: '#ef4444' },
-    { name: 'High', value: tickets.filter(t => t.severity.toLowerCase() === 'high').length, color: '#f97316' },
-    { name: 'Average', value: tickets.filter(t => t.severity.toLowerCase() === 'average').length, color: '#eab308' },
-    { name: 'Warning', value: tickets.filter(t => t.severity.toLowerCase() === 'warning').length, color: '#3b82f6' },
+    { name: 'Disaster', value: tickets.filter(t => t.severity?.toLowerCase() === 'disaster').length, color: '#ef4444' },
+    { name: 'High', value: tickets.filter(t => t.severity?.toLowerCase() === 'high').length, color: '#f97316' },
+    { name: 'Average', value: tickets.filter(t => t.severity?.toLowerCase() === 'average').length, color: '#eab308' },
+    { name: 'Warning', value: tickets.filter(t => t.severity?.toLowerCase() === 'warning').length, color: '#3b82f6' },
   ].filter(item => item.value > 0);
 
   const trendData = tickets.reduce((acc, t) => {
@@ -165,7 +168,6 @@ export default function Dashboard({ isDark }) { // <-- RECEIVE PROP
           </div>
         </div>
 
-        {/* INNER SCROLL ADDED HERE */}
         <div className={`p-4 rounded-xl border shadow-sm flex flex-col ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="flex justify-between items-center mb-2">
             <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Recent Activity</h2>
