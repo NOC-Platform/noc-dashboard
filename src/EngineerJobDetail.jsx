@@ -2,11 +2,9 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
 import Layout from './Layout';
-import { useTheme } from './ThemeContext';
 import { ArrowLeft, Clock, AlertTriangle, MessageSquare, MapPin } from 'lucide-react';
 
 export default function EngineerJobDetail() {
-  const { isDark } = useTheme();
   const { id } = useParams();
   const navigate = useNavigate();
   const [ticket, setTicket] = useState(null);
@@ -14,6 +12,7 @@ export default function EngineerJobDetail() {
   const [comment, setComment] = useState('');
   const [status, setStatus] = useState('in_progress');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -22,16 +21,21 @@ export default function EngineerJobDetail() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await axios.get(`${API_URL}/engineer/tickets/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+        console.log("Fetching ticket ID:", id);
+        const res = await axios.get(`${API_URL}/engineer/tickets/${id}`, { 
+          headers: { Authorization: `Bearer ${token}` } 
+        });
+        console.log("Ticket response:", res.data);
         setTicket(res.data.ticket);
         setHistory(res.data.comments || []);
       } catch (err) {
-        console.error(err);
+        console.error("Error fetching ticket:", err.response?.data || err.message);
+        setError(err.response?.data?.detail || "Could not load ticket");
       } finally {
         setLoading(false);
       }
     };
-    fetchData();
+    if (id) fetchData();
   }, [id]);
 
   const handleUpdate = async (e) => {
@@ -39,10 +43,13 @@ export default function EngineerJobDetail() {
     if (!comment.trim()) { alert("Please add a comment"); return; }
     setSubmitting(true);
     try {
-      await axios.put(`${API_URL}/engineer/tickets/${id}/status`, { status, comment }, { headers: { Authorization: `Bearer ${token}` } });
+      await axios.put(`${API_URL}/engineer/tickets/${id}/status`, 
+        { status, comment }, 
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
       navigate('/engineer/jobs');
     } catch (err) {
-      alert("Failed to update");
+      alert("Failed to update ticket");
     } finally {
       setSubmitting(false);
     }
@@ -57,8 +64,27 @@ export default function EngineerJobDetail() {
     }
   };
 
-  if (loading) return <Layout role="engineer"><p className="text-gray-500">Loading...</p></Layout>;
-  if (!ticket) return <Layout role="engineer"><p className="text-red-500">Ticket not found</p></Layout>;
+  if (loading) return <Layout role="engineer"><p className="text-gray-500 p-6">Loading ticket...</p></Layout>;
+
+  if (error) return (
+    <Layout role="engineer">
+      <div className="p-6">
+        <button onClick={() => navigate('/engineer/jobs')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 dark:hover:text-white mb-4 font-medium text-sm">
+          <ArrowLeft size={16} /> Back to Jobs
+        </button>
+        <div className="p-6 rounded-xl border border-red-500/50 bg-red-50 dark:bg-red-900/20">
+          <h2 className="text-lg font-bold text-red-600 dark:text-red-400 mb-2">Could not load ticket</h2>
+          <p className="text-sm text-red-500 mb-4">{error}</p>
+          <p className="text-xs text-gray-500 mb-4">
+            Ticket ID: <code className="bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">{id}</code>
+          </p>
+          <p className="text-xs text-gray-500">
+            This might happen if the ticket is not assigned to you, or the ID is invalid.
+          </p>
+        </div>
+      </div>
+    </Layout>
+  );
 
   return (
     <Layout role="engineer">
@@ -66,7 +92,6 @@ export default function EngineerJobDetail() {
         <ArrowLeft size={16} /> Back to Jobs
       </button>
 
-      {/* Ticket Header */}
       <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 mb-4">
         <div className="flex flex-wrap gap-2 mb-3">
           <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
@@ -85,7 +110,6 @@ export default function EngineerJobDetail() {
         </pre>
       </div>
 
-      {/* Update Form */}
       <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 mb-4">
         <h2 className="font-bold text-sm md:text-base mb-3 flex items-center gap-2 text-gray-900 dark:text-white">
           <MessageSquare size={16} /> Update Ticket
@@ -116,7 +140,6 @@ export default function EngineerJobDetail() {
         </form>
       </div>
 
-      {/* History Timeline */}
       <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
         <h2 className="font-bold text-sm md:text-base mb-4 text-gray-900 dark:text-white">History & Comments</h2>
         {history.length === 0 ? (
