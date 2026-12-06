@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import Layout from './Layout';
-import { User, Mail, Phone, MapPin, Briefcase } from 'lucide-react';
+import { User, Mail, Phone, MapPin, Briefcase, Camera } from 'lucide-react';
 
 export default function EngineerProfile() {
   const [profile, setProfile] = useState(null);
+  const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar') || null);
   const [loading, setLoading] = useState(true);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -13,7 +14,6 @@ export default function EngineerProfile() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        // Reuse the engineers endpoint and find current user
         const res = await axios.get(`${API_URL}/engineer/me`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
         if (res?.data) setProfile(res.data);
       } catch (err) {
@@ -25,6 +25,17 @@ export default function EngineerProfile() {
     fetchProfile();
   }, []);
 
+  const handleAvatarUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setAvatar(reader.result);
+      localStorage.setItem('avatar', reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
   return (
     <Layout role="engineer">
       <div className="mb-4 md:mb-6">
@@ -33,9 +44,19 @@ export default function EngineerProfile() {
       </div>
 
       <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
-        {/* Avatar */}
+        {/* Avatar with Upload */}
         <div className="flex items-center gap-4 mb-6 pb-6 border-b border-gray-200 dark:border-gray-700">
-          <div className="w-16 h-16 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-2xl shadow-lg">E</div>
+          <div className="relative">
+            {avatar ? (
+              <img src={avatar} alt="Profile" className="w-20 h-20 rounded-full object-cover shadow-lg" />
+            ) : (
+              <div className="w-20 h-20 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-2xl shadow-lg">E</div>
+            )}
+            <label htmlFor="avatar-upload" className="absolute bottom-0 right-0 w-7 h-7 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600">
+              <Camera size={14} className="text-gray-700 dark:text-gray-300" />
+              <input id="avatar-upload" type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+            </label>
+          </div>
           <div>
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">{profile?.name || 'Field Engineer'}</h2>
             <p className="text-sm text-gray-500 capitalize">{profile?.specialty || 'NOC Engineer'}</p>

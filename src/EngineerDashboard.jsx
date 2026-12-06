@@ -65,7 +65,7 @@ export default function EngineerDashboard() {
         <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Here's your workload for today.</p>
       </div>
 
-      {/* STAT CARDS - 2 columns on mobile */}
+      {/* STAT CARDS - 2x2 Grid on mobile, 4-column on desktop */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
         <div className="p-3 md:p-4 rounded-xl border shadow-sm bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="flex items-center gap-2 mb-1 text-blue-500">
@@ -96,13 +96,13 @@ export default function EngineerDashboard() {
             {tickets.filter(t => {
               if (!t.sla_deadline) return false;
               const timeLeft = new Date(t.sla_deadline) - Date.now();
-              return timeLeft > 0 && timeLeft < 3600000; // less than 1hr
+              return timeLeft > 0 && timeLeft < 3600000;
             }).length}
           </p>
         </div>
       </div>
 
-      {/* ACTIVE JOBS PREVIEW */}
+      {/* ASSIGNED JOBS - 2x2 grid on desktop, 1 column mobile, inner scroll */}
       <div className="flex justify-between items-center mb-3">
         <h2 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white">Assigned to You</h2>
         <button onClick={() => navigate('/engineer/jobs')} className="text-xs md:text-sm text-blue-500 hover:underline">
@@ -117,31 +117,33 @@ export default function EngineerDashboard() {
           <p className="text-sm text-gray-500">No pending jobs assigned to you.</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {tickets.slice(0, 3).map(ticket => (
-            <div
-              key={ticket.id}
-              onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
-              className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
-            >
-              <div className="flex justify-between items-start mb-2">
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
-                  {ticket.severity}
-                </span>
-                <span className="text-[10px] text-gray-500 flex items-center gap-1">
-                  <Clock size={10} /> {getTimeElapsed(ticket.created_at)}
-                </span>
+        <div className="max-h-[calc(100vh-420px)] md:max-h-[calc(100vh-380px)] overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {tickets.map(ticket => (
+              <div
+                key={ticket.id}
+                onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
+                className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
+              >
+                <div className="flex justify-between items-start mb-2">
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
+                    {ticket.severity}
+                  </span>
+                  <span className="text-[10px] text-gray-500 flex items-center gap-1">
+                    <Clock size={10} /> {getTimeElapsed(ticket.created_at)}
+                  </span>
+                </div>
+                <h3 className="font-bold text-sm text-gray-900 dark:text-white mb-1 truncate">{ticket.title}</h3>
+                <p className="text-xs text-gray-500 line-clamp-2 mb-2">{ticket.description}</p>
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                    {ticket.status.replace('_', ' ')}
+                  </span>
+                  <ChevronRight size={16} className="text-gray-400" />
+                </div>
               </div>
-              <h3 className="font-bold text-sm text-gray-900 dark:text-white mb-1 truncate">{ticket.title}</h3>
-              <p className="text-xs text-gray-500 line-clamp-2 mb-2">{ticket.description}</p>
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                  {ticket.status.replace('_', ' ')}
-                </span>
-                <ChevronRight size={16} className="text-gray-400" />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </Layout>

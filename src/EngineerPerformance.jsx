@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import Layout from './Layout';
-import { CheckCircle, Clock, TrendingUp } from 'lucide-react';
+import { CheckCircle, Clock, TrendingUp, Calendar } from 'lucide-react';
 
 export default function EngineerPerformance() {
   const [history, setHistory] = useState([]);
@@ -15,6 +15,8 @@ export default function EngineerPerformance() {
       try {
         const res = await axios.get(`${API_URL}/engineer/tickets/history`, { headers: { Authorization: `Bearer ${token}` } });
         setHistory(res.data || []);
+      } catch (err) {
+        console.error(err);
       } finally {
         setLoading(false);
       }
@@ -26,7 +28,6 @@ export default function EngineerPerformance() {
   const week = history.filter(t => t.resolved_at && (Date.now() - new Date(t.resolved_at)) < 7 * 24 * 60 * 60 * 1000).length;
   const month = history.filter(t => t.resolved_at && (Date.now() - new Date(t.resolved_at)) < 30 * 24 * 60 * 60 * 1000).length;
 
-  // Average resolution time
   const avgResolution = history.length > 0
     ? Math.round(history.reduce((sum, t) => {
         if (!t.resolved_at) return sum;

@@ -48,31 +48,33 @@ export default function EngineerJobs() {
           <p className="text-sm text-gray-500">No jobs assigned to you.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-          {tickets.map(ticket => (
-            <div
-              key={ticket.id}
-              onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
-              className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
-            >
-              <div className="flex justify-between items-start mb-2">
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
-                  {ticket.severity}
-                </span>
-                <span className="text-[10px] text-gray-500 flex items-center gap-1">
-                  <Clock size={10} /> SLA: {ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleString() : 'N/A'}
-                </span>
+        <div className="h-[calc(100vh-260px)] md:h-[calc(100vh-240px)] overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+            {tickets.map(ticket => (
+              <div
+                key={ticket.id}
+                onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
+                className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
+              >
+                <div className="flex justify-between items-start mb-2">
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
+                    {ticket.severity}
+                  </span>
+                  <span className="text-[10px] text-gray-500 flex items-center gap-1">
+                    <Clock size={10} /> SLA: {ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleString() : 'N/A'}
+                  </span>
+                </div>
+                <h3 className="font-bold text-sm text-gray-900 dark:text-white mb-1">{ticket.title}</h3>
+                <p className="text-xs text-gray-500 line-clamp-2 mb-3">{ticket.description}</p>
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                    {ticket.status.replace('_', ' ')}
+                  </span>
+                  <ChevronRight size={16} className="text-gray-400" />
+                </div>
               </div>
-              <h3 className="font-bold text-sm text-gray-900 dark:text-white mb-1">{ticket.title}</h3>
-              <p className="text-xs text-gray-500 line-clamp-2 mb-3">{ticket.description}</p>
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                  {ticket.status.replace('_', ' ')}
-                </span>
-                <ChevronRight size={16} className="text-gray-400" />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </Layout>
