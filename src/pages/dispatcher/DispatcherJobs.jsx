@@ -2,6 +2,12 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Filter, Clock } from 'lucide-react';
 
+const ALL_REGIONS = [
+  'Ahafo', 'Ashanti', 'Bono', 'Bono East', 'Central', 'Eastern',
+  'Greater Accra', 'North East', 'Northern', 'Oti', 'Savannah',
+  'Upper East', 'Upper West', 'Volta', 'Western', 'Western North'
+];
+
 export default function DispatcherJobs() {
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
@@ -96,6 +102,7 @@ export default function DispatcherJobs() {
     if (regionFilter !== 'all' && t.region !== regionFilter) return false;
     if (statusFilter === 'unassigned' && t.assigned_technician_id) return false;
     if (statusFilter === 'assigned' && !t.assigned_technician_id) return false;
+    // FIX: use t.sla_breached, not a filter on a nonexistent field
     if (statusFilter === 'breached' && !t.sla_breached) return false;
     return true;
   });
@@ -105,8 +112,8 @@ export default function DispatcherJobs() {
   }
 
   return (
-    <div>
-      <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div className="flex flex-col h-[calc(100vh-130px)]">
+      <div className="mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Active Jobs</h1>
           <p className="text-gray-500 dark:text-gray-400">Manage and dispatch open tickets.</p>
@@ -131,18 +138,13 @@ export default function DispatcherJobs() {
             className="px-3 py-2 rounded-lg border bg-white border-gray-300 text-gray-900 dark:bg-gray-800 dark:border-gray-700 dark:text-white text-sm outline-none"
           >
             <option value="all">All Regions</option>
-            <option value="Greater Accra">Greater Accra</option>
-            <option value="Ashanti">Ashanti</option>
-            <option value="Western">Western</option>
-            <option value="Northern">Northern</option>
-            <option value="Central">Central</option>
-            <option value="Volta">Volta</option>
+            {ALL_REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
           </select>
         </div>
       </div>
 
-      <div className="rounded-lg border overflow-hidden bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
-        <div className="overflow-y-auto max-h-[calc(100vh-260px)]">
+      <div className="rounded-lg border overflow-hidden bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex-1 min-h-0">
+        <div className="overflow-auto h-full">
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 z-10 border-b uppercase text-xs bg-gray-50 border-gray-200 text-gray-500 dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400">
               <tr>

@@ -43,7 +43,7 @@ export default function Analytics() {
     <div>
       <div className="mb-4 md:mb-8">
         <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">Analytics Insights</h1>
-        <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Full network breakdown and Ghana regional heatmap.</p>
+        <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Full network breakdown and regional heatmap.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8 mb-6 md:mb-8">
@@ -75,21 +75,6 @@ export default function Analytics() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
-      </div>
-
-      <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-        <h2 className="text-base md:text-lg font-bold mb-4 md:mb-6 text-gray-900 dark:text-white">Ghana Heatmap</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 md:gap-4">
-          {regionData.map(r => {
-            const intensity = r.value >= 3 ? 'bg-red-500' : r.value === 2 ? 'bg-orange-500' : 'bg-blue-500';
-            return (
-              <div key={r.name} className={`${intensity} rounded-lg p-3 md:p-4 flex flex-col items-center justify-center text-white shadow-md`}>
-                <span className="text-xs md:text-sm font-semibold text-center truncate w-full">{r.name}</span>
-                <span className="text-2xl md:text-3xl font-black">{r.value}</span>
-              </div>
-            );
-          })}
         </div>
       </div>
     </div>
