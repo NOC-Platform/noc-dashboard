@@ -11,7 +11,7 @@ import { AlertTriangle, CheckCircle, Users, Clock } from 'lucide-react';
 
 export default function Dashboard() {
   const theme = useTheme();
-  const isDark = theme && theme.isDark !== undefined ? theme.isDark : true; 
+  const isDark = theme?.isDark ?? true; 
   
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
@@ -41,7 +41,7 @@ export default function Dashboard() {
     return (
       <Layout role="admin">
         <div className="flex items-center justify-center h-full">
-          <p className={`text-lg font-medium ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Loading Dashboard...</p>
+          <p className="text-gray-500 font-medium">Loading Dashboard...</p>
         </div>
       </Layout>
     );
@@ -52,7 +52,6 @@ export default function Dashboard() {
   const slaBreaches = tickets.filter(t => t.sla_breached && t.status !== 'resolved');
   const availableEngineers = technicians.filter(t => t.status === 'available');
 
-  // NOW SLICING TO TOP 8 REGIONS
   const regionData = tickets.reduce((acc, t) => {
     const r = t.region || 'Unassigned';
     const existing = acc.find(item => item.name === r);
@@ -81,57 +80,57 @@ export default function Dashboard() {
   return (
     <Layout role="admin">
       <div className="mb-6">
-        <h1 className={`text-2xl md:text-3xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Executive Dashboard</h1>
-        <p className={isDark ? 'text-gray-400' : 'text-gray-500'}>Real-time snapshot of your network operations.</p>
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Executive Dashboard</h1>
+        <p className="text-gray-500 dark:text-gray-400">Real-time snapshot of your network operations.</p>
       </div>
 
       {/* TOP STAT CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <div className="p-4 rounded-xl border shadow-sm flex items-center gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
             <AlertTriangle size={20} />
           </div>
           <div className="min-w-0">
             <p className="text-xs text-gray-500 font-medium truncate">Active Tickets</p>
-            <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{activeTickets.length}</h3>
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{activeTickets.length}</h3>
           </div>
         </div>
 
-        <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <div className="p-4 rounded-xl border shadow-sm flex items-center gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 shrink-0">
             <CheckCircle size={20} />
           </div>
           <div className="min-w-0">
             <p className="text-xs text-gray-500 font-medium truncate">Resolved</p>
-            <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{resolvedTickets.length}</h3>
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{resolvedTickets.length}</h3>
           </div>
         </div>
 
-        <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <div className="p-4 rounded-xl border shadow-sm flex items-center gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600 dark:text-orange-400 shrink-0">
             <Users size={20} />
           </div>
           <div className="min-w-0">
             <p className="text-xs text-gray-500 font-medium truncate">Engineers Available</p>
-            <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{availableEngineers.length} / {technicians.length}</h3>
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{availableEngineers.length} / {technicians.length}</h3>
           </div>
         </div>
 
-        <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <div className="p-4 rounded-xl border shadow-sm flex items-center gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
             <Clock size={20} />
           </div>
           <div className="min-w-0">
             <p className="text-xs text-gray-500 font-medium truncate">SLA Breaches</p>
-            <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{slaBreaches.length}</h3>
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{slaBreaches.length}</h3>
           </div>
         </div>
       </div>
 
       {/* MIDDLE CHARTS */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        <div className={`lg:col-span-2 p-4 rounded-xl border shadow-sm ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-          <h2 className={`text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>Top 8 Regions</h2>
+        <div className="lg:col-span-2 p-4 rounded-xl border shadow-sm bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+          <h2 className="text-lg font-bold mb-2 text-gray-900 dark:text-white">Top 8 Regions</h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={regionData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -145,8 +144,8 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className={`p-4 rounded-xl border shadow-sm ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-          <h2 className={`text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>Severity</h2>
+        <div className="p-4 rounded-xl border shadow-sm bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+          <h2 className="text-lg font-bold mb-2 text-gray-900 dark:text-white">Severity</h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -163,8 +162,8 @@ export default function Dashboard() {
 
       {/* BOTTOM ROW */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className={`lg:col-span-2 p-4 rounded-xl border shadow-sm ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-          <h2 className={`text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>Ticket Trends</h2>
+        <div className="lg:col-span-2 p-4 rounded-xl border shadow-sm bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+          <h2 className="text-lg font-bold mb-2 text-gray-900 dark:text-white">Ticket Trends</h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -178,21 +177,21 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className={`p-4 rounded-xl border shadow-sm flex flex-col ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        <div className="p-4 rounded-xl border shadow-sm flex flex-col bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="flex justify-between items-center mb-2">
-            <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Recent Activity</h2>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white">Recent Activity</h2>
             <button onClick={() => navigate('/jobs')} className="text-xs text-blue-500 hover:underline">View All</button>
           </div>
           
           <div className="overflow-y-auto max-h-[220px] pr-2 space-y-3">
             {recentActivity.map(t => (
-              <div key={t.id} className={`flex flex-col gap-1 pb-3 border-b last:border-0 ${isDark ? 'border-gray-700' : 'border-gray-100'}`}>
+              <div key={t.id} className="flex flex-col gap-1 pb-3 border-b border-gray-100 dark:border-gray-700 last:border-0">
                 <div className="flex justify-between items-start">
-                  <span className={`text-sm font-bold truncate max-w-[150px] ${isDark ? 'text-gray-200' : 'text-gray-800'}`}>{t.title}</span>
+                  <span className="text-sm font-bold truncate max-w-[150px] text-gray-800 dark:text-gray-200">{t.title}</span>
                   <span className="text-xs text-gray-500 whitespace-nowrap">{new Date(t.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${isDark ? 'bg-gray-700 text-gray-300' : 'bg-gray-200 text-gray-600'}`}>{t.status}</span>
+                   <span className="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{t.status}</span>
                    <span className="text-xs text-gray-500">{t.region}</span>
                 </div>
               </div>
