@@ -22,7 +22,7 @@ export default function Layout({ children, role }) {
       document.documentElement.classList.add('dark');
       localStorage.setItem('theme', 'dark');
     } else {
-      document.documentElement.classList.remove('dark'); 
+      document.documentElement.classList.remove('dark');
       localStorage.setItem('theme', 'light');
     }
   }, [isDark]);
@@ -67,11 +67,10 @@ export default function Layout({ children, role }) {
               <button
                 key={item.name}
                 onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
-                  location.pathname === item.path
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
                     ? 'bg-blue-600 text-white shadow-md'
                     : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                }`}
+                  }`}
               >
                 {item.icon}
                 <span>{item.name}</span>
@@ -129,7 +128,7 @@ export default function Layout({ children, role }) {
           </header>
 
           {/* THIS IS THE FIX - internal scroll */}
-          <main className="flex-1 p-4 md:p-6 overflow-y-auto bg-gray-100 dark:bg-gray-900">
+          <main className="flex-1 p-4 md:p-6 overflow-hidden bg-gray-100 dark:bg-gray-900 h-full">
             {children}
           </main>
         </div>
