@@ -1,7 +1,9 @@
+@import "tailwindcss";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Remove any hardcoded body backgrounds here, let Tailwind handle it */
 body {
   margin: 0;
   padding: 0;
