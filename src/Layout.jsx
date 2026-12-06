@@ -12,10 +12,22 @@ export default function Layout({ children, role }) {
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
 
   const [isDark, setIsDark] = useState(() => {
     return localStorage.getItem('theme') !== 'light';
   });
+
+  // Re-read avatar when it changes (storage event + polling fallback)
+  useEffect(() => {
+    const handler = () => setAvatar(localStorage.getItem('avatar'));
+    window.addEventListener('storage', handler);
+    const interval = setInterval(() => setAvatar(localStorage.getItem('avatar')), 500);
+    return () => {
+      window.removeEventListener('storage', handler);
+      clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     if (isDark) {
@@ -32,7 +44,6 @@ export default function Layout({ children, role }) {
     navigate('/');
   };
 
-  // ADMIN NAV
   const adminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
@@ -45,7 +56,6 @@ export default function Layout({ children, role }) {
     { name: 'Settings', path: '/settings', icon: <Settings size={20} /> },
   ];
 
-  // ENGINEER NAV - Full enterprise menu
   const engineerNav = [
     { name: 'Dashboard', path: '/engineer', icon: <Home size={20} /> },
     { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} /> },
@@ -54,7 +64,6 @@ export default function Layout({ children, role }) {
     { name: 'Profile', path: '/engineer/profile', icon: <UserCircle size={20} /> },
   ];
 
-  // BOTTOM NAV for mobile (engineer only, top 4 items)
   const engineerMobileNav = [
     { name: 'Home', path: '/engineer', icon: <Home size={22} /> },
     { name: 'Jobs', path: '/engineer/jobs', icon: <ListTodo size={22} /> },
@@ -68,12 +77,10 @@ export default function Layout({ children, role }) {
     <ThemeContext.Provider value={{ isDark }}>
       <div className="h-screen flex overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white">
 
-        {/* MOBILE SIDEBAR OVERLAY */}
         {sidebarOpen && (
           <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
         )}
 
-        {/* SIDEBAR (Desktop) */}
         <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700`}>
           <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
             <h1 className="text-xl font-black tracking-wider text-blue-600 dark:text-blue-500">NOC PLATFORM</h1>
@@ -98,7 +105,6 @@ export default function Layout({ children, role }) {
           </nav>
         </aside>
 
-        {/* MAIN CONTENT */}
         <div className="flex-1 flex flex-col min-w-0 h-full">
           <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
             <div className="flex items-center gap-4">
@@ -108,7 +114,6 @@ export default function Layout({ children, role }) {
               <div className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden md:block">
                 {role === 'admin' ? 'Administrator' : 'Field Engineer'} Workspace
               </div>
-              {/* Mobile-only small title */}
               <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden">
                 {role === 'admin' ? 'Admin' : 'Engineer'}
               </div>
@@ -127,9 +132,13 @@ export default function Layout({ children, role }) {
                   onClick={() => setShowProfileMenu(!showProfileMenu)}
                   className="flex items-center gap-2 focus:outline-none"
                 >
-                  <div className="w-9 h-9 md:w-10 md:h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
-                    {role === 'admin' ? 'A' : 'E'}
-                  </div>
+                  {avatar ? (
+                    <img src={avatar} alt="Profile" className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover shadow-lg border-2 border-blue-500" />
+                  ) : (
+                    <div className="w-9 h-9 md:w-10 md:h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                      {role === 'admin' ? 'A' : 'E'}
+                    </div>
+                  )}
                 </button>
 
                 {showProfileMenu && (
@@ -150,12 +159,10 @@ export default function Layout({ children, role }) {
             </div>
           </header>
 
-          {/* PAGE CONTENT - add bottom padding on mobile to avoid bottom nav overlap */}
           <main className={`flex-1 p-4 md:p-6 overflow-y-auto bg-gray-100 dark:bg-gray-900 ${role === 'engineer' ? 'pb-24 md:pb-6' : ''}`}>
             {children}
           </main>
 
-          {/* BOTTOM NAV - Mobile only, engineer only */}
           {role === 'engineer' && (
             <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex justify-around items-center h-16 z-30">
               {engineerMobileNav.map((item) => {

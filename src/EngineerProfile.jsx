@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import Layout from './Layout';
-import { User, Mail, Phone, MapPin, Briefcase, Camera } from 'lucide-react';
+import { Mail, Phone, MapPin, Briefcase, Camera } from 'lucide-react';
 
 export default function EngineerProfile() {
   const [profile, setProfile] = useState(null);
@@ -32,6 +32,8 @@ export default function EngineerProfile() {
     reader.onloadend = () => {
       setAvatar(reader.result);
       localStorage.setItem('avatar', reader.result);
+      // Fire event so Layout picks it up instantly
+      window.dispatchEvent(new Event('storage'));
     };
     reader.readAsDataURL(file);
   };
@@ -48,7 +50,7 @@ export default function EngineerProfile() {
         <div className="flex items-center gap-4 mb-6 pb-6 border-b border-gray-200 dark:border-gray-700">
           <div className="relative">
             {avatar ? (
-              <img src={avatar} alt="Profile" className="w-20 h-20 rounded-full object-cover shadow-lg" />
+              <img src={avatar} alt="Profile" className="w-20 h-20 rounded-full object-cover shadow-lg border-2 border-blue-500" />
             ) : (
               <div className="w-20 h-20 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-2xl shadow-lg">E</div>
             )}

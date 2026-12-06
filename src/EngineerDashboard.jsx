@@ -2,28 +2,36 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import Layout from './Layout';
-import { useTheme } from './ThemeContext';
 import { Clock, AlertTriangle, ChevronRight, CheckCircle, TrendingUp, ListTodo } from 'lucide-react';
 
 export default function EngineerDashboard() {
-  const { isDark } = useTheme();
   const [tickets, setTickets] = useState([]);
   const [history, setHistory] = useState([]);
+  const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(new Date());
   const navigate = useNavigate();
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
+  // Real-time clock
+  useEffect(() => {
+    const interval = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [ticketsRes, historyRes] = await Promise.all([
+        const [ticketsRes, historyRes, profileRes] = await Promise.all([
           axios.get(`${API_URL}/engineer/tickets/`, { headers: { Authorization: `Bearer ${token}` } }),
-          axios.get(`${API_URL}/engineer/tickets/history`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: [] }))
+          axios.get(`${API_URL}/engineer/tickets/history`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: [] })),
+          axios.get(`${API_URL}/engineer/me`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: null }))
         ]);
         setTickets(ticketsRes.data || []);
         setHistory(historyRes.data || []);
+        setProfile(profileRes.data);
       } catch (err) {
         console.error(err);
       } finally {
@@ -51,21 +59,45 @@ export default function EngineerDashboard() {
     return `${Math.floor(hours / 24)}d ago`;
   };
 
+  const getGreeting = () => {
+    const hour = now.getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const firstName = profile?.name?.split(' ')[0] || 'Engineer';
+
   const resolvedToday = history.filter(t => {
     if (!t.resolved_at) return false;
-    return new Date(t.resolved_at).toDateString() === new Date().toDateString();
+    return new Date(t.resolved_at).toDateString() === now.toDateString();
   }).length;
 
   if (loading) return <Layout role="engineer"><p className="text-gray-500">Loading...</p></Layout>;
 
   return (
     <Layout role="engineer">
-      <div className="mb-4 md:mb-6">
-        <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">Welcome Back</h1>
-        <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Here's your workload for today.</p>
+      {/* GREETING + CLOCK */}
+      <div className="mb-4 md:mb-6 flex flex-col md:flex-row md:justify-between md:items-center gap-2">
+        <div>
+          <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">
+            {getGreeting()}, {firstName}! 👋
+          </h1>
+          <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">
+            Here's your workload for today.
+          </p>
+        </div>
+        <div className="text-left md:text-right">
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+          </p>
+          <p className="text-lg md:text-2xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+            {now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          </p>
+        </div>
       </div>
 
-      {/* STAT CARDS - 2x2 Grid on mobile, 4-column on desktop */}
+      {/* STAT CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
         <div className="p-3 md:p-4 rounded-xl border shadow-sm bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="flex items-center gap-2 mb-1 text-blue-500">
@@ -102,7 +134,7 @@ export default function EngineerDashboard() {
         </div>
       </div>
 
-      {/* ASSIGNED JOBS - 2x2 grid on desktop, 1 column mobile, inner scroll */}
+      {/* ASSIGNED JOBS */}
       <div className="flex justify-between items-center mb-3">
         <h2 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white">Assigned to You</h2>
         <button onClick={() => navigate('/engineer/jobs')} className="text-xs md:text-sm text-blue-500 hover:underline">
