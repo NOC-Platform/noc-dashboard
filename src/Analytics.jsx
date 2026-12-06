@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import Layout from './Layout';
+import { useTheme } from './ThemeContext';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, CartesianGrid } from 'recharts';
 
 export default function Analytics() {
+  const { isDark } = useTheme();
   const [tickets, setTickets] = useState([]);
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-  const isDark = document.documentElement.classList.contains('dark');
 
   useEffect(() => {
     const fetch = async () => {
@@ -33,35 +34,37 @@ export default function Analytics() {
   return (
     <Layout role="admin">
       <div className="mb-8">
-        <h1 className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Analytics Insights</h1>
-        <p className="text-gray-500">Full network breakdown and Ghana regional heatmap.</p>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Analytics Insights</h1>
+        <p className="text-gray-500 dark:text-gray-400">Full network breakdown and Ghana regional heatmap.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-          <h2 className="text-lg font-bold mb-4">Alarm Trends</h2>
+        {/* TREND CHART */}
+        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
+          <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">Alarm Trends</h2>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#374151" : "#e5e7eb"} />
                 <XAxis dataKey="date" stroke={isDark ? "#9ca3af" : "#4b5563"} />
                 <YAxis stroke={isDark ? "#9ca3af" : "#4b5563"} />
-                <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff' }} />
+                <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff', borderColor: isDark ? '#374151' : '#e5e7eb', color: isDark ? '#fff' : '#000' }} />
                 <Line type="monotone" dataKey="alerts" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-          <h2 className="text-lg font-bold mb-4">Regional Alarm Density</h2>
+        {/* REGIONAL BAR CHART */}
+        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
+          <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">Regional Alarm Density</h2>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={regionData} layout="vertical" margin={{ left: 30 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={isDark ? "#374151" : "#e5e7eb"} />
                 <XAxis type="number" stroke={isDark ? "#9ca3af" : "#4b5563"} />
                 <YAxis dataKey="name" type="category" stroke={isDark ? "#9ca3af" : "#4b5563"} width={100} tick={{fontSize: 12}} />
-                <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff' }} />
+                <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff', borderColor: isDark ? '#374151' : '#e5e7eb', color: isDark ? '#fff' : '#000' }} />
                 <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0]} barSize={20} />
               </BarChart>
             </ResponsiveContainer>
@@ -69,9 +72,9 @@ export default function Analytics() {
         </div>
       </div>
 
-      {/* GHANA HEATMAP SIMULATION */}
-      <div className={`p-6 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-        <h2 className="text-lg font-bold mb-6">Ghana Heatmap</h2>
+      {/* GHANA HEATMAP */}
+      <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
+        <h2 className="text-lg font-bold mb-6 text-gray-900 dark:text-white">Ghana Heatmap</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {regionData.map(r => {
             const intensity = r.value >= 3 ? 'bg-red-500' : r.value === 2 ? 'bg-orange-500' : 'bg-blue-500';
