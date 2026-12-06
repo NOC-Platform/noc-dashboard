@@ -11,7 +11,6 @@ import { AlertTriangle, CheckCircle, Users, Clock } from 'lucide-react';
 
 export default function Dashboard() {
   const theme = useTheme();
-  // Fallback to dark mode if context is undefined to prevent crash
   const isDark = theme && theme.isDark !== undefined ? theme.isDark : true; 
   
   const [tickets, setTickets] = useState([]);
@@ -38,7 +37,6 @@ export default function Dashboard() {
     fetchData();
   }, [token]);
 
-  // If loading, show a nice spinner inside the layout
   if (loading) {
     return (
       <Layout role="admin">
@@ -49,19 +47,19 @@ export default function Dashboard() {
     );
   }
 
-  // --- CALCULATIONS (WITH SAFE FALLBACKS) ---
   const activeTickets = tickets.filter(t => t.status !== 'resolved' && t.status !== 'closed');
   const resolvedTickets = tickets.filter(t => t.status === 'resolved' || t.status === 'closed');
   const slaBreaches = tickets.filter(t => t.sla_breached && t.status !== 'resolved');
   const availableEngineers = technicians.filter(t => t.status === 'available');
 
+  // NOW SLICING TO TOP 8 REGIONS
   const regionData = tickets.reduce((acc, t) => {
     const r = t.region || 'Unassigned';
     const existing = acc.find(item => item.name === r);
     if (existing) existing.value += 1; 
     else acc.push({ name: r, value: 1 });
     return acc;
-  }, []).sort((a,b) => b.value - a.value).slice(0, 5);
+  }, []).sort((a,b) => b.value - a.value).slice(0, 8);
 
   const severityData = [
     { name: 'Disaster', value: tickets.filter(t => t.severity?.toLowerCase() === 'disaster').length, color: '#ef4444' },
@@ -89,7 +87,6 @@ export default function Dashboard() {
 
       {/* TOP STAT CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {/* Card 1 */}
         <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
             <AlertTriangle size={20} />
@@ -100,7 +97,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Card 2 */}
         <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 shrink-0">
             <CheckCircle size={20} />
@@ -111,7 +107,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Card 3 */}
         <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="w-10 h-10 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600 dark:text-orange-400 shrink-0">
             <Users size={20} />
@@ -122,7 +117,6 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Card 4 */}
         <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
             <Clock size={20} />
@@ -137,15 +131,15 @@ export default function Dashboard() {
       {/* MIDDLE CHARTS */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         <div className={`lg:col-span-2 p-4 rounded-xl border shadow-sm ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-          <h2 className={`text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>Top 5 Regions</h2>
+          <h2 className={`text-lg font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>Top 8 Regions</h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={regionData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#374151" : "#e5e7eb"} vertical={false} />
-                <XAxis dataKey="name" stroke={isDark ? "#9ca3af" : "#4b5563"} tick={{fontSize: 12}} />
+                <XAxis dataKey="name" stroke={isDark ? "#9ca3af" : "#4b5563"} tick={{fontSize: 10}} angle={-15} textAnchor="end" height={50} />
                 <YAxis stroke={isDark ? "#9ca3af" : "#4b5563"} allowDecimals={false} tick={{fontSize: 12}} />
                 <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff', borderColor: isDark ? '#374151' : '#e5e7eb', color: isDark ? '#fff' : '#000' }} />
-                <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={40} />
+                <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={30} />
               </BarChart>
             </ResponsiveContainer>
           </div>
