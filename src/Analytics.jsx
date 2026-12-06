@@ -7,16 +7,26 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, 
 export default function Analytics() {
   const { isDark } = useTheme();
   const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
   useEffect(() => {
-    const fetch = async () => {
-      const res = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-      setTickets(res.data);
+    const fetchData = async () => {
+      try {
+        const res = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+        setTickets(res.data || []);
+      } catch (err) {
+        console.error("Failed to fetch tickets", err);
+      } finally {
+        setLoading(false);
+      }
     };
-    fetch();
+    fetchData();
   }, []);
 
+  if (loading) return <Layout role="admin"><p className="text-gray-500">Loading Analytics...</p></Layout>;
+
+  // Compute chart data from tickets (with safe fallbacks)
   const regionData = tickets.reduce((acc, t) => {
     const r = t.region || 'Unknown';
     const existing = acc.find(item => item.name === r);
