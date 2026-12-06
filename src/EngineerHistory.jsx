@@ -4,53 +4,56 @@ import Layout from './Layout';
 import { CheckCircle, Clock, Calendar } from 'lucide-react';
 
 export default function EngineerHistory() {
-  const [tickets, setTickets] = useState([]);
-  const [filter, setFilter] = useState('today'); // 'today', 'week', 'month'
-  
+  const [history, setHistory] = useState([]);
+  const [filter, setFilter] = useState('today');
+  const [loading, setLoading] = useState(true);
+
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
-  const isDark = document.documentElement.classList.contains('dark');
 
   useEffect(() => {
     const fetchHistory = async () => {
-      const res = await axios.get(`${API_URL}/engineer/tickets/history`, { headers: { Authorization: `Bearer ${token}` } });
-      setTickets(res.data);
+      try {
+        const res = await axios.get(`${API_URL}/engineer/tickets/history`, { headers: { Authorization: `Bearer ${token}` } });
+        setHistory(res.data || []);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
     };
     fetchHistory();
   }, []);
 
-  // Filter logic
-  const now = new Date();
-  const filteredData = tickets.filter(t => {
-    if (filter === 'today') return new Date(t.resolved_at).toDateString() === now.toDateString();
-    if (filter === 'week') {
-      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      return new Date(t.resolved_at) >= weekAgo;
-    }
-    if (filter === 'month') {
-      const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      return new Date(t.resolved_at) >= monthAgo;
-    }
+  const filtered = history.filter(t => {
+    if (!t.resolved_at) return false;
+    const date = new Date(t.resolved_at);
+    const now = new Date();
+    if (filter === 'today') return date.toDateString() === now.toDateString();
+    if (filter === 'week') return (now - date) < 7 * 24 * 60 * 60 * 1000;
+    if (filter === 'month') return (now - date) < 30 * 24 * 60 * 60 * 1000;
     return true;
   });
 
+  if (loading) return <Layout role="engineer"><p className="text-gray-500">Loading...</p></Layout>;
+
   return (
     <Layout role="engineer">
-      <div className="mb-8">
-        <h1 className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>My Performance</h1>
-        <p className={isDark ? 'text-gray-400' : 'text-gray-500'}>Track your resolved tickets and productivity.</p>
+      <div className="mb-4 md:mb-6">
+        <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">My History</h1>
+        <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">All your resolved jobs.</p>
       </div>
 
-      {/* FILTER BUTTONS */}
-      <div className="flex gap-2 mb-6">
+      {/* Filter Buttons */}
+      <div className="flex gap-2 mb-4">
         {['today', 'week', 'month'].map(f => (
-          <button 
-            key={f} 
+          <button
+            key={f}
             onClick={() => setFilter(f)}
-            className={`px-4 py-2 rounded-lg font-medium capitalize transition-colors ${
-              filter === f 
-                ? 'bg-blue-600 text-white' 
-                : (isDark ? 'bg-gray-800 text-gray-400' : 'bg-gray-200 text-gray-600')
+            className={`px-3 md:px-4 py-1.5 md:py-2 rounded-lg text-xs md:text-sm font-bold capitalize ${
+              filter === f
+                ? 'bg-blue-600 text-white'
+                : 'bg-white text-gray-600 border border-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700'
             }`}
           >
             {f === 'today' ? 'Today' : f === 'week' ? 'This Week' : 'This Month'}
@@ -58,43 +61,37 @@ export default function EngineerHistory() {
         ))}
       </div>
 
-      {/* STATS CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-          <div className="flex items-center gap-3 mb-2">
-            <CheckCircle className="text-green-500" size={20} />
-            <h3 className="text-sm font-semibold text-gray-500">Resolved Jobs</h3>
+      {/* Stats */}
+      <div className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 mb-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400">
+            <CheckCircle size={20} />
           </div>
-          <p className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{filteredData.length}</p>
+          <div>
+            <p className="text-xs text-gray-500">Resolved</p>
+            <p className="text-2xl font-bold text-gray-900 dark:text-white">{filtered.length}</p>
+          </div>
         </div>
       </div>
 
-      {/* LIST */}
-      <div className={`rounded-lg border overflow-hidden ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="font-bold">Resolved Tickets</h2>
+      {filtered.length === 0 ? (
+        <div className="text-center py-12 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+          <Calendar size={48} className="mx-auto mb-3 text-gray-400" />
+          <p className="text-sm text-gray-500">No jobs resolved in this period.</p>
         </div>
-        {filteredData.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">No jobs resolved in this period.</div>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <tbody className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-200'}`}>
-              {filteredData.map(t => (
-                <tr key={t.id} className={isDark ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}>
-                  <td className="px-6 py-4">
-                    <div className="font-medium">{t.title}</div>
-                    <div className="text-xs text-gray-500">{t.region}</div>
-                  </td>
-                  <td className="px-6 py-4 text-right text-gray-400">
-                    <Clock size={14} className="inline mr-1" />
-                    {new Date(t.resolved_at).toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      ) : (
+        <div className="space-y-2">
+          {filtered.map(t => (
+            <div key={t.id} className="p-3 md:p-4 rounded-lg border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+              <p className="font-bold text-sm text-gray-900 dark:text-white">{t.title}</p>
+              <div className="flex items-center gap-3 text-xs text-gray-500 mt-1">
+                <span>{t.region}</span>
+                <span className="flex items-center gap-1"><Clock size={10} /> {new Date(t.resolved_at).toLocaleString()}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </Layout>
   );
 }

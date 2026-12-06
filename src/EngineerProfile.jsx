@@ -1,0 +1,81 @@
+import { useState, useEffect } from 'react';
+import axios from 'axios';
+import Layout from './Layout';
+import { User, Mail, Phone, MapPin, Briefcase } from 'lucide-react';
+
+export default function EngineerProfile() {
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const token = localStorage.getItem('token');
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        // Reuse the engineers endpoint and find current user
+        const res = await axios.get(`${API_URL}/engineer/me`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+        if (res?.data) setProfile(res.data);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProfile();
+  }, []);
+
+  return (
+    <Layout role="engineer">
+      <div className="mb-4 md:mb-6">
+        <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">My Profile</h1>
+        <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Your account and work details.</p>
+      </div>
+
+      <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+        {/* Avatar */}
+        <div className="flex items-center gap-4 mb-6 pb-6 border-b border-gray-200 dark:border-gray-700">
+          <div className="w-16 h-16 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-2xl shadow-lg">E</div>
+          <div>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-white">{profile?.name || 'Field Engineer'}</h2>
+            <p className="text-sm text-gray-500 capitalize">{profile?.specialty || 'NOC Engineer'}</p>
+          </div>
+        </div>
+
+        {/* Details */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <Mail size={16} className="text-gray-400" />
+            <div>
+              <p className="text-[10px] text-gray-500 uppercase font-bold">Email</p>
+              <p className="text-sm text-gray-900 dark:text-white">{profile?.email || 'Not set'}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Phone size={16} className="text-gray-400" />
+            <div>
+              <p className="text-[10px] text-gray-500 uppercase font-bold">Phone</p>
+              <p className="text-sm text-gray-900 dark:text-white">{profile?.primary_phone || 'Not set'}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <MapPin size={16} className="text-gray-400" />
+            <div>
+              <p className="text-[10px] text-gray-500 uppercase font-bold">Region</p>
+              <p className="text-sm text-gray-900 dark:text-white">{profile?.region || 'Not set'}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Briefcase size={16} className="text-gray-400" />
+            <div>
+              <p className="text-[10px] text-gray-500 uppercase font-bold">Status</p>
+              <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                {profile?.status?.toUpperCase() || 'ACTIVE'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Layout>
+  );
+}

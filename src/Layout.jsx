@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Wrench, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
-  FileText, Settings, History, Clock
+  FileText, Settings, History, TrendingUp, Clock, Home, ListTodo
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 
@@ -32,7 +32,8 @@ export default function Layout({ children, role }) {
     navigate('/');
   };
 
-  const navItems = role === 'admin' ? [
+  // ADMIN NAV
+  const adminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
     { name: 'Engineers', path: '/admin', icon: <Users size={20} /> },
@@ -42,20 +43,37 @@ export default function Layout({ children, role }) {
     { name: 'Customers', path: '/customers', icon: <Building size={20} /> },
     { name: 'System Logs', path: '/logs', icon: <FileText size={20} /> },
     { name: 'Settings', path: '/settings', icon: <Settings size={20} /> },
-  ] : [
-    { name: 'My Jobs', path: '/engineer', icon: <Wrench size={20} /> },
-    { name: 'My History', path: '/engineer/history', icon: <History size={20} /> },
   ];
+
+  // ENGINEER NAV - Full enterprise menu
+  const engineerNav = [
+    { name: 'Dashboard', path: '/engineer', icon: <Home size={20} /> },
+    { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} /> },
+    { name: 'History', path: '/engineer/history', icon: <History size={20} /> },
+    { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} /> },
+    { name: 'Profile', path: '/engineer/profile', icon: <UserCircle size={20} /> },
+  ];
+
+  // BOTTOM NAV for mobile (engineer only, top 4 items)
+  const engineerMobileNav = [
+    { name: 'Home', path: '/engineer', icon: <Home size={22} /> },
+    { name: 'Jobs', path: '/engineer/jobs', icon: <ListTodo size={22} /> },
+    { name: 'History', path: '/engineer/history', icon: <History size={22} /> },
+    { name: 'Profile', path: '/engineer/profile', icon: <UserCircle size={22} /> },
+  ];
+
+  const navItems = role === 'admin' ? adminNav : engineerNav;
 
   return (
     <ThemeContext.Provider value={{ isDark }}>
       <div className="h-screen flex overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white">
 
+        {/* MOBILE SIDEBAR OVERLAY */}
         {sidebarOpen && (
           <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
         )}
 
-        {/* SIDEBAR */}
+        {/* SIDEBAR (Desktop) */}
         <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700`}>
           <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
             <h1 className="text-xl font-black tracking-wider text-blue-600 dark:text-blue-500">NOC PLATFORM</h1>
@@ -67,10 +85,11 @@ export default function Layout({ children, role }) {
               <button
                 key={item.name}
                 onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
+                  location.pathname === item.path
                     ? 'bg-blue-600 text-white shadow-md'
                     : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                  }`}
+                }`}
               >
                 {item.icon}
                 <span>{item.name}</span>
@@ -89,9 +108,13 @@ export default function Layout({ children, role }) {
               <div className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden md:block">
                 {role === 'admin' ? 'Administrator' : 'Field Engineer'} Workspace
               </div>
+              {/* Mobile-only small title */}
+              <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden">
+                {role === 'admin' ? 'Admin' : 'Engineer'}
+              </div>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 md:gap-4">
               <button
                 onClick={() => setIsDark(!isDark)}
                 className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}
@@ -104,7 +127,7 @@ export default function Layout({ children, role }) {
                   onClick={() => setShowProfileMenu(!showProfileMenu)}
                   className="flex items-center gap-2 focus:outline-none"
                 >
-                  <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                  <div className="w-9 h-9 md:w-10 md:h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
                     {role === 'admin' ? 'A' : 'E'}
                   </div>
                 </button>
@@ -115,8 +138,8 @@ export default function Layout({ children, role }) {
                       <p className="text-sm font-bold text-gray-900 dark:text-white">Test User</p>
                       <p className="text-xs text-gray-500">tech1@testisp.com</p>
                     </div>
-                    <button onClick={() => navigate('/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
-                      <UserCircle size={16} /> Profile Settings
+                    <button onClick={() => navigate(role === 'admin' ? '/profile' : '/engineer/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                      <UserCircle size={16} /> Profile
                     </button>
                     <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
                       <LogOut size={16} /> Logout
@@ -127,10 +150,31 @@ export default function Layout({ children, role }) {
             </div>
           </header>
 
-          {/* THIS IS THE FIX - internal scroll */}
-          <main className="flex-1 p-4 md:p-6 overflow-hidden bg-gray-100 dark:bg-gray-900 h-full">
+          {/* PAGE CONTENT - add bottom padding on mobile to avoid bottom nav overlap */}
+          <main className={`flex-1 p-4 md:p-6 overflow-y-auto bg-gray-100 dark:bg-gray-900 ${role === 'engineer' ? 'pb-24 md:pb-6' : ''}`}>
             {children}
           </main>
+
+          {/* BOTTOM NAV - Mobile only, engineer only */}
+          {role === 'engineer' && (
+            <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex justify-around items-center h-16 z-30">
+              {engineerMobileNav.map((item) => {
+                const isActive = location.pathname === item.path;
+                return (
+                  <button
+                    key={item.name}
+                    onClick={() => navigate(item.path)}
+                    className={`flex flex-col items-center justify-center gap-1 flex-1 h-full ${
+                      isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'
+                    }`}
+                  >
+                    {item.icon}
+                    <span className="text-[10px] font-medium">{item.name}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </div>
       </div>
     </ThemeContext.Provider>

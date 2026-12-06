@@ -9,8 +9,12 @@ import SLAPage from './SLAPage';
 import Customers from './Customers';
 import SystemLogs from './SystemLogs';
 import Settings from './Settings';
-import ClosedJobs from './ClosedJobs'; 
+import ClosedJobs from './ClosedJobs';
 import EngineerHistory from './EngineerHistory';
+import EngineerJobs from './EngineerJobs';
+import EngineerJobDetail from './EngineerJobDetail';
+import EngineerPerformance from './EngineerPerformance';
+import EngineerProfile from './EngineerProfile';
 
 function App() {
   const isAuthenticated = !!localStorage.getItem('token');
@@ -31,6 +35,11 @@ function App() {
         <Route path="/profile" element={isAuthenticated ? <Settings /> : <Navigate to="/" />} />
         <Route path="/engineer" element={isAuthenticated ? <EngineerDashboard /> : <Navigate to="/" />} />
         <Route path="/engineer/history" element={isAuthenticated ? <EngineerHistory /> : <Navigate to="/" />} />
+        <Route path="/engineer/jobs" element={isAuthenticated ? <EngineerJobs /> : <Navigate to="/" />} />
+        <Route path="/engineer/jobs/:id" element={isAuthenticated ? <EngineerJobDetail /> : <Navigate to="/" />} />
+        <Route path="/engineer/performance" element={isAuthenticated ? <EngineerPerformance /> : <Navigate to="/" />} />
+        <Route path="/engineer/profile" element={isAuthenticated ? <EngineerProfile /> : <Navigate to="/" />} />
+
       </Routes>
     </BrowserRouter>
   );
