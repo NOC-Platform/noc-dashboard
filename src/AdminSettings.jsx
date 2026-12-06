@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, UserPlus, Search, CheckCircle, Trash2, Power, PowerOff } from 'lucide-react';
-import Layout from './Layout'; // <-- IMPORT LAYOUT
+import Layout from './Layout';
 
 export default function AdminSettings() {
   const [name, setName] = useState('');
@@ -20,7 +20,6 @@ export default function AdminSettings() {
   const navigate = useNavigate();
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
-  const isDark = document.documentElement.classList.contains('dark');
 
   const fetchEngineers = async () => {
     try {
@@ -85,40 +84,49 @@ export default function AdminSettings() {
   );
 
   return (
-    <Layout role="admin"> {/* <-- WRAPPED IN LAYOUT */}
+    <Layout role="admin">
       <div className="max-w-7xl mx-auto">
-        
+        <button onClick={() => navigate('/dashboard')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white mb-6 transition-colors">
+          <ArrowLeft size={16} /> Back to Dashboard
+        </button>
+
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <div>
-            <h1 className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Manage Engineers</h1>
-            <p className={isDark ? 'text-gray-400' : 'text-gray-500'}>Add, search, and manage your field operations team.</p>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Manage Engineers</h1>
+            <p className="text-gray-500 dark:text-gray-400">Add, search, and manage your field operations team.</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          
+
           {/* LEFT: ADD ENGINEER FORM */}
-          <div className={`lg:col-span-1 p-6 rounded-lg border h-fit shadow-lg ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-            <h2 className={`text-xl font-bold mb-4 flex items-center gap-2 ${isDark ? 'text-white' : 'text-gray-900'}`}><UserPlus size={20} /> Add New Engineer</h2>
+          <div className="lg:col-span-1 p-6 rounded-lg border h-fit shadow-lg bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
+              <UserPlus size={20} /> Add New Engineer
+            </h2>
 
             {message && (
-              <div className={`p-3 rounded mb-4 text-sm flex items-center gap-2 ${message.includes('Success') ? 'bg-green-900/50 text-green-200 border border-green-500' : 'bg-red-900/50 text-red-200 border border-red-500'}`}>
+              <div className={`p-3 rounded mb-4 text-sm flex items-center gap-2 ${
+                message.includes('Success')
+                  ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700 dark:text-green-300'
+                  : 'bg-red-100 dark:bg-red-900/30 border border-red-500 text-red-700 dark:text-red-300'
+              }`}>
                 {message.includes('Success') && <CheckCircle size={16} />} {message}
               </div>
             )}
 
             <form onSubmit={handleAddEngineer} className="space-y-4">
               <div>
-                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Full Name</label>
-                <input type="text" required placeholder="e.g. Kojo Mensah" value={name} onChange={(e) => setName(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`} />
+                <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Full Name</label>
+                <input type="text" required placeholder="e.g. Kojo Mensah" value={name} onChange={(e) => setName(e.target.value)} className="w-full border rounded p-2 outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white focus:border-blue-500" />
               </div>
               <div>
-                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Email Address</label>
-                <input type="email" required placeholder="kojo@isp.com" value={email} onChange={(e) => setEmail(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`} />
+                <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Email Address</label>
+                <input type="email" required placeholder="kojo@isp.com" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border rounded p-2 outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white focus:border-blue-500" />
               </div>
               <div>
-                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Region</label>
-                <select value={region} onChange={(e) => setRegion(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
+                <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Region</label>
+                <select value={region} onChange={(e) => setRegion(e.target.value)} className="w-full border rounded p-2 outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white focus:border-blue-500">
                   <option value="Ahafo">Ahafo</option>
                   <option value="Ashanti">Ashanti</option>
                   <option value="Bono">Bono</option>
@@ -138,16 +146,16 @@ export default function AdminSettings() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Primary Phone</label>
-                <input type="text" required placeholder="+233 24 000 0000" value={primaryPhone} onChange={(e) => setPrimaryPhone(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`} />
+                <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Primary Phone</label>
+                <input type="text" required placeholder="+233 24 000 0000" value={primaryPhone} onChange={(e) => setPrimaryPhone(e.target.value)} className="w-full border rounded p-2 outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white focus:border-blue-500" />
               </div>
               <div>
-                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Secondary Phone (Optional)</label>
-                <input type="text" placeholder="+233 20 000 0000" value={secondaryPhone} onChange={(e) => setSecondaryPhone(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`} />
+                <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Secondary Phone (Optional)</label>
+                <input type="text" placeholder="+233 20 000 0000" value={secondaryPhone} onChange={(e) => setSecondaryPhone(e.target.value)} className="w-full border rounded p-2 outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white focus:border-blue-500" />
               </div>
               <div>
-                <label className="block text-xs mb-1 uppercase tracking-wide opacity-70">Specialty</label>
-                <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className={`w-full border rounded p-2 outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
+                <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Specialty</label>
+                <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="w-full border rounded p-2 outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white focus:border-blue-500">
                   <option value="fiber">Fiber & FTTH</option>
                   <option value="routing">Routing & Switching</option>
                   <option value="wireless">Wireless & WISP</option>
@@ -167,9 +175,9 @@ export default function AdminSettings() {
           </div>
 
           {/* RIGHT: ENGINEER DIRECTORY */}
-          <div className={`lg:col-span-2 rounded-lg border shadow-lg overflow-hidden flex flex-col ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+          <div className="lg:col-span-2 rounded-lg border shadow-lg overflow-hidden flex flex-col bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
             <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex flex-col md:flex-row justify-between items-center gap-4">
-              <h2 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>Engineer Directory ({engineers.length})</h2>
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">Engineer Directory ({engineers.length})</h2>
               <div className="relative w-full md:w-64">
                 <Search className="absolute left-3 top-2.5 text-gray-500" size={16} />
                 <input
@@ -177,14 +185,14 @@ export default function AdminSettings() {
                   placeholder="Search name, email, region..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className={`w-full border rounded pl-10 pr-4 py-2 text-sm outline-none ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}
+                  className="w-full border rounded pl-10 pr-4 py-2 text-sm outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white"
                 />
               </div>
             </div>
 
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left text-sm">
-                <thead className={`uppercase text-xs ${isDark ? 'bg-gray-900 text-gray-400' : 'bg-gray-50 text-gray-500'}`}>
+                <thead className="uppercase text-xs bg-gray-50 text-gray-500 dark:bg-gray-900 dark:text-gray-400">
                   <tr>
                     <th className="px-6 py-3">Engineer</th>
                     <th className="px-6 py-3">Contact & Region</th>
@@ -193,24 +201,24 @@ export default function AdminSettings() {
                     <th className="px-6 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-200'}`}>
+                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                   {filteredEngineers.map(eng => (
-                    <tr key={eng.id} className={isDark ? 'hover:bg-gray-750' : 'hover:bg-gray-50'}>
+                    <tr key={eng.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                       <td className="px-6 py-4">
-                        <div className={`font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{eng.name}</div>
-                        <div className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{eng.email}</div>
+                        <div className="font-bold text-gray-900 dark:text-white">{eng.name}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{eng.email}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className={isDark ? 'text-white' : 'text-gray-900'}>{eng.primary_phone} {eng.secondary_phone && <span className="text-gray-500">/ {eng.secondary_phone}</span>}</div>
-                        <div className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>{eng.region}</div>
+                        <div className="text-gray-900 dark:text-white">{eng.primary_phone} {eng.secondary_phone && <span className="text-gray-500">/ {eng.secondary_phone}</span>}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{eng.region}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${isDark ? 'bg-gray-700 text-gray-200' : 'bg-gray-200 text-gray-700'}`}>
+                        <span className="px-2 py-1 rounded text-xs font-bold uppercase bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                           {eng.specialty}
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`px-2 py-1 rounded text-xs font-bold ${eng.status === 'available' ? 'bg-green-900 text-green-200' : 'bg-red-900 text-red-200'}`}>
+                        <span className={`px-2 py-1 rounded text-xs font-bold ${eng.status === 'available' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
                           {eng.status === 'available' ? 'ACTIVE' : 'SUSPENDED'}
                         </span>
                       </td>
@@ -218,14 +226,14 @@ export default function AdminSettings() {
                         <button
                           onClick={() => handleToggleStatus(eng.id, eng.status)}
                           title={eng.status === 'available' ? 'Suspend Engineer' : 'Activate Engineer'}
-                          className={`p-1.5 rounded border transition-colors ${eng.status === 'available' ? 'border-orange-500/50 text-orange-400 hover:bg-orange-500/10' : 'border-green-500/50 text-green-400 hover:bg-green-500/10'}`}
+                          className={`p-1.5 rounded border transition-colors ${eng.status === 'available' ? 'border-orange-500/50 text-orange-500 hover:bg-orange-500/10' : 'border-green-500/50 text-green-500 hover:bg-green-500/10'}`}
                         >
                           {eng.status === 'available' ? <PowerOff size={16} /> : <Power size={16} />}
                         </button>
                         <button
                           onClick={() => handleDelete(eng.id)}
                           title="Delete Engineer"
-                          className="p-1.5 rounded border border-red-500/50 text-red-400 hover:bg-red-500/10 transition-colors"
+                          className="p-1.5 rounded border border-red-500/50 text-red-500 hover:bg-red-500/10 transition-colors"
                         >
                           <Trash2 size={16} />
                         </button>

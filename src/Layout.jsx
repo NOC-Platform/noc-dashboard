@@ -16,7 +16,6 @@ export default function Layout({ children, role }) {
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
 
-  // FIX #1: Read cached branding synchronously to prevent flash
   const [tenant, setTenant] = useState(() => {
     try {
       const cached = localStorage.getItem('tenant_branding');
@@ -30,7 +29,7 @@ export default function Layout({ children, role }) {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // FIX #1: Fetch fresh branding and cache it
+  // Fetch tenant branding
   useEffect(() => {
     const fetchTenant = async () => {
       try {
@@ -53,7 +52,7 @@ export default function Layout({ children, role }) {
     if (token) fetchTenant();
   }, [token]);
 
-  // Fetch profile on role change AND on pathname change
+  // Fetch profile + avatar from backend (SINGLE SOURCE OF TRUTH)
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -69,6 +68,15 @@ export default function Layout({ children, role }) {
             name: data.name || data.full_name || 'User',
             email: data.email || ''
           });
+
+          // Sync avatar from backend
+          if (data.avatar_url) {
+            setAvatar(data.avatar_url);
+            localStorage.setItem('avatar', data.avatar_url);
+          } else {
+            setAvatar(null);
+            localStorage.removeItem('avatar');
+          }
         } else {
           setUserInfo({ name: 'User', email: 'Not available' });
         }
@@ -79,7 +87,7 @@ export default function Layout({ children, role }) {
     if (token) fetchProfile();
   }, [role, location.pathname, token]);
 
-  // Re-read avatar
+  // Re-read avatar from localStorage (in case Settings updates it)
   useEffect(() => {
     const handler = () => setAvatar(localStorage.getItem('avatar'));
     window.addEventListener('storage', handler);
@@ -100,7 +108,6 @@ export default function Layout({ children, role }) {
     }
   }, [isDark]);
 
-  // FIX #1: Clear cached branding on logout
   const handleLogout = useCallback(() => {
     localStorage.removeItem('token');
     localStorage.removeItem('tenant_branding');
@@ -147,7 +154,6 @@ export default function Layout({ children, role }) {
         )}
 
         <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700`}>
-          {/* SIDEBAR HEADER - TENANT BRANDING */}
           <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
             <div className="flex items-center gap-3 min-w-0">
               {tenant.logo_url ? (
@@ -195,7 +201,6 @@ export default function Layout({ children, role }) {
               <button className="md:hidden" onClick={() => setSidebarOpen(true)}>
                 <Menu size={24} />
               </button>
-              {/* FIX #2: Static header text - no company name/logo */}
               <div className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden md:block">
                 Network Operations Platform
               </div>
@@ -269,7 +274,6 @@ export default function Layout({ children, role }) {
         </div>
       </div>
 
-      {/* AUTO-LOGOUT WARNING MODAL */}
       {showWarning && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] p-4">
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 max-w-md w-full border border-gray-200 dark:border-gray-700">

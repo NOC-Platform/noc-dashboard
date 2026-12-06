@@ -18,7 +18,6 @@ export default function Login() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const TENANT_ID = '64787c45-2667-4b59-97d7-973b0e03a629';
 
-  // Apply theme on load
   useEffect(() => {
     if (isDark) {
       document.documentElement.classList.add('dark');
@@ -29,14 +28,12 @@ export default function Login() {
     }
   }, [isDark]);
 
-  // FIX #2: Auto-dismiss error after 10 seconds
   useEffect(() => {
     if (!error) return;
     const timer = setTimeout(() => setError(''), 10000);
     return () => clearTimeout(timer);
   }, [error]);
 
-  // Fetch tenant branding
   useEffect(() => {
     const fetchTenant = async () => {
       try {
@@ -66,6 +63,26 @@ export default function Login() {
         headers: { Authorization: `Bearer ${token}` },
       });
       const role = meRes.data.role;
+
+      // Cache avatar for instant display on dashboard
+      if (meRes.data.avatar_url) {
+        localStorage.setItem('avatar', meRes.data.avatar_url);
+      } else {
+        localStorage.removeItem('avatar');
+      }
+
+      // Cache tenant branding for instant sidebar display
+      if (meRes.data.tenant_id) {
+        try {
+          const tenantRes = await axios.get(`${API_URL}/tenants/public/${meRes.data.tenant_id}`);
+          localStorage.setItem('tenant_branding', JSON.stringify({
+            company_name: tenantRes.data.company_name || 'NOC Platform',
+            logo_url: tenantRes.data.logo_url || null,
+          }));
+        } catch (e) {
+          console.error('Failed to cache tenant branding', e);
+        }
+      }
 
       setTimeout(() => {
         if (role === 'technician') {
@@ -160,7 +177,6 @@ export default function Login() {
 
       {/* RIGHT PANEL */}
       <div className={`flex-1 flex items-center justify-center p-6 lg:p-12 relative ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-        {/* THEME TOGGLE */}
         <button
           onClick={() => setIsDark(!isDark)}
           className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}
@@ -235,7 +251,6 @@ export default function Login() {
               </div>
             </div>
 
-            {/* FIX #1: Theme-aware error message */}
             {error && (
               <div className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${isDark
                   ? 'bg-red-900/20 border-red-500/50 text-red-300'
