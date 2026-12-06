@@ -13,12 +13,10 @@ export default function Layout({ children, role }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Initialize theme from localStorage
   const [isDark, setIsDark] = useState(() => {
     return localStorage.getItem('theme') !== 'light';
   });
 
-  // We need to apply theme to HTML tag
   useEffect(() => {
     if (isDark) {
       document.documentElement.classList.add('dark');
@@ -51,29 +49,29 @@ export default function Layout({ children, role }) {
 
   return (
     <ThemeContext.Provider value={{ isDark }}>
-      <div className={`min-h-screen flex ${isDark ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
+      <div className="h-screen flex overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white">
 
-        {/* MOBILE SIDEBAR OVERLAY */}
         {sidebarOpen && (
           <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
         )}
 
         {/* SIDEBAR */}
-        <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
+        <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700`}>
           <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
             <h1 className="text-xl font-black tracking-wider text-blue-600 dark:text-blue-500">NOC PLATFORM</h1>
             <button className="md:hidden" onClick={() => setSidebarOpen(false)}><X size={20} /></button>
           </div>
 
-          <nav className="flex-1 p-4 space-y-1 overflow-y-auto h-[calc(100vh-80px)]">
+          <nav className="p-4 space-y-1">
             {navItems.map((item) => (
               <button
                 key={item.name}
                 onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
+                  location.pathname === item.path
                     ? 'bg-blue-600 text-white shadow-md'
                     : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                  }`}
+                }`}
               >
                 {item.icon}
                 <span>{item.name}</span>
@@ -82,9 +80,9 @@ export default function Layout({ children, role }) {
           </nav>
         </aside>
 
-        {/* MAIN CONTENT AREA */}
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className={`h-16 border-b flex items-center justify-between px-4 md:px-8 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+        {/* MAIN CONTENT */}
+        <div className="flex-1 flex flex-col min-w-0 h-full">
+          <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
             <div className="flex items-center gap-4">
               <button className="md:hidden" onClick={() => setSidebarOpen(true)}>
                 <Menu size={24} />
@@ -95,7 +93,6 @@ export default function Layout({ children, role }) {
             </div>
 
             <div className="flex items-center gap-4">
-              {/* THEME TOGGLE */}
               <button
                 onClick={() => setIsDark(!isDark)}
                 className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}
@@ -103,7 +100,6 @@ export default function Layout({ children, role }) {
                 {isDark ? <Sun size={20} /> : <Moon size={20} />}
               </button>
 
-              {/* PROFILE DROPDOWN */}
               <div className="relative">
                 <button
                   onClick={() => setShowProfileMenu(!showProfileMenu)}
@@ -115,9 +111,9 @@ export default function Layout({ children, role }) {
                 </button>
 
                 {showProfileMenu && (
-                  <div className={`absolute right-0 mt-2 w-48 rounded-lg shadow-xl z-50 overflow-hidden border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+                  <div className="absolute right-0 mt-2 w-48 rounded-lg shadow-xl z-50 overflow-hidden border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
                     <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-                      <p className="text-sm font-bold">Test User</p>
+                      <p className="text-sm font-bold text-gray-900 dark:text-white">Test User</p>
                       <p className="text-xs text-gray-500">tech1@testisp.com</p>
                     </div>
                     <button onClick={() => navigate('/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
@@ -132,7 +128,8 @@ export default function Layout({ children, role }) {
             </div>
           </header>
 
-          <main className={`flex-1 p-4 md:p-6 overflow-y-auto ${isDark ? 'bg-gray-900' : 'bg-gray-100'}`}>
+          {/* THIS IS THE FIX - internal scroll */}
+          <main className="flex-1 p-4 md:p-6 overflow-y-auto bg-gray-100 dark:bg-gray-900">
             {children}
           </main>
         </div>
