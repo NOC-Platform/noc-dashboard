@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  LayoutDashboard, Users, Wrench, LogOut, Moon, Sun, 
-  UserCircle, Menu, X, CheckCircle, BarChart2, Building, 
-  FileText, Settings, History, Clock 
+import {
+  LayoutDashboard, Users, Wrench, LogOut, Moon, Sun,
+  UserCircle, Menu, X, CheckCircle, BarChart2, Building,
+  FileText, Settings, History, Clock
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 
@@ -12,19 +12,19 @@ export default function Layout({ children, role }) {
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  
+
   // Initialize theme from localStorage
   const [isDark, setIsDark] = useState(() => {
     return localStorage.getItem('theme') !== 'light';
   });
 
-  // Apply theme to HTML tag
+  // We need to apply theme to HTML tag
   useEffect(() => {
     if (isDark) {
       document.documentElement.classList.add('dark');
       localStorage.setItem('theme', 'dark');
     } else {
-      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.remove('dark'); 
       localStorage.setItem('theme', 'light');
     }
   }, [isDark]);
@@ -52,7 +52,7 @@ export default function Layout({ children, role }) {
   return (
     <ThemeContext.Provider value={{ isDark }}>
       <div className={`min-h-screen flex ${isDark ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-        
+
         {/* MOBILE SIDEBAR OVERLAY */}
         {sidebarOpen && (
           <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
@@ -62,19 +62,18 @@ export default function Layout({ children, role }) {
         <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
           <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
             <h1 className="text-xl font-black tracking-wider text-blue-600 dark:text-blue-500">NOC PLATFORM</h1>
-            <button className="md:hidden" onClick={() => setSidebarOpen(false)}><X size={20}/></button>
+            <button className="md:hidden" onClick={() => setSidebarOpen(false)}><X size={20} /></button>
           </div>
-          
+
           <nav className="flex-1 p-4 space-y-1 overflow-y-auto h-[calc(100vh-80px)]">
             {navItems.map((item) => (
               <button
                 key={item.name}
                 onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
-                  location.pathname === item.path 
-                    ? 'bg-blue-600 text-white shadow-md' 
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
+                    ? 'bg-blue-600 text-white shadow-md'
                     : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                }`}
+                  }`}
               >
                 {item.icon}
                 <span>{item.name}</span>
@@ -94,11 +93,11 @@ export default function Layout({ children, role }) {
                 {role === 'admin' ? 'Administrator' : 'Field Engineer'} Workspace
               </div>
             </div>
-            
+
             <div className="flex items-center gap-4">
               {/* THEME TOGGLE */}
-              <button 
-                onClick={() => setIsDark(!isDark)} 
+              <button
+                onClick={() => setIsDark(!isDark)}
                 className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}
               >
                 {isDark ? <Sun size={20} /> : <Moon size={20} />}
@@ -106,7 +105,7 @@ export default function Layout({ children, role }) {
 
               {/* PROFILE DROPDOWN */}
               <div className="relative">
-                <button 
+                <button
                   onClick={() => setShowProfileMenu(!showProfileMenu)}
                   className="flex items-center gap-2 focus:outline-none"
                 >
