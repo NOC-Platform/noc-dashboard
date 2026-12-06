@@ -4,48 +4,124 @@ import Layout from './Layout';
 import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key } from 'lucide-react';
 
 export default function Settings() {
+  // ─── PROFILE STATE ───
+  const [fullName, setFullName] = useState('');
+  const [originalFullName, setOriginalFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // ─── BRANDING STATE ───
   const [companyName, setCompanyName] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
+  const [originalCompanyName, setOriginalCompanyName] = useState('');
+  const [originalLogoUrl, setOriginalLogoUrl] = useState('');
   const [zabbixKey, setZabbixKey] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ type: '', text: '' });
+  const [savingBranding, setSavingBranding] = useState(false);
 
+  // ─── PASSWORD STATE ───
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  // ─── THEME & SESSION ───
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
-  const [autoLogoutTimeout, setAutoLogoutTimeout] = useState(() => {
-    return localStorage.getItem('autoLogoutTimeout') || '60';
-  });
-  const [savedTimeout, setSavedTimeout] = useState(() => {
-    return localStorage.getItem('autoLogoutTimeout') || '60';
-  });
+  const [autoLogoutTimeout, setAutoLogoutTimeout] = useState(
+    () => localStorage.getItem('autoLogoutTimeout') || '60'
+  );
+  const [savedTimeout, setSavedTimeout] = useState(
+    () => localStorage.getItem('autoLogoutTimeout') || '60'
+  );
+
+  // ─── GLOBAL ───
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState({ type: '', text: '' });
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
+  // ─── LOAD ALL DATA ───
   useEffect(() => {
-    const fetchTenant = async () => {
+    const fetchAll = async () => {
       try {
-        const res = await axios.get(`${API_URL}/tenants/me`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        setCompanyName(res.data.company_name || '');
-        setLogoUrl(res.data.logo_url || '');
-        setZabbixKey(res.data.zabbix_api_key || '');
+        const [meRes, tenantRes] = await Promise.all([
+          axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } }),
+          axios.get(`${API_URL}/tenants/me`, { headers: { Authorization: `Bearer ${token}` } }),
+        ]);
+
+        // Profile
+        setFullName(meRes.data.full_name || '');
+        setOriginalFullName(meRes.data.full_name || '');
+        setEmail(meRes.data.email || '');
+        setRole(meRes.data.role === 'admin' ? 'Administrator' : (meRes.data.role || ''));
+
+        // Branding
+        setCompanyName(tenantRes.data.company_name || '');
+        setOriginalCompanyName(tenantRes.data.company_name || '');
+        setLogoUrl(tenantRes.data.logo_url || '');
+        setOriginalLogoUrl(tenantRes.data.logo_url || '');
+        setZabbixKey(tenantRes.data.zabbix_api_key || '');
       } catch (err) {
-        console.error('Failed to load tenant settings:', err);
-        setMessage({ type: 'error', text: 'Failed to load tenant settings.' });
+        console.error('Failed to load settings:', err);
+        setMessage({ type: 'error', text: 'Failed to load settings.' });
       } finally {
         setLoading(false);
       }
     };
-    fetchTenant();
+    fetchAll();
   }, [token]);
 
+  // ─── HELPERS ───
+  const flash = (type, text) => {
+    setMessage({ type, text });
+    setTimeout(() => setMessage({ type: '', text: '' }), 4000);
+  };
+
+  // ─── PROFILE SAVE ───
+  const handleProfileSave = async () => {
+    setSavingProfile(true);
+    setMessage({ type: '', text: '' });
+    try {
+      await axios.put(
+        `${API_URL}/auth/me`,
+        { full_name: fullName },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setOriginalFullName(fullName);
+      flash('success', 'Profile updated successfully!');
+    } catch (err) {
+      flash('error', err.response?.data?.detail || 'Failed to update profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // ─── PASSWORD CHANGE ───
+  const handlePasswordChange = async () => {
+    setSavingPassword(true);
+    setMessage({ type: '', text: '' });
+    try {
+      await axios.put(
+        `${API_URL}/auth/me/password`,
+        { current_password: currentPassword, new_password: newPassword },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setCurrentPassword('');
+      setNewPassword('');
+      flash('success', 'Password updated successfully!');
+    } catch (err) {
+      flash('error', err.response?.data?.detail || 'Failed to update password.');
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  // ─── BRANDING SAVE ───
   const handleLogoUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
     if (file.size > 500 * 1024) {
-      setMessage({ type: 'error', text: 'Logo must be smaller than 500KB.' });
+      flash('error', 'Logo must be smaller than 500KB.');
       return;
     }
     const reader = new FileReader();
@@ -53,35 +129,37 @@ export default function Settings() {
     reader.readAsDataURL(file);
   };
 
-  const handleSave = async () => {
-    setSaving(true);
+  const handleBrandingSave = async () => {
+    setSavingBranding(true);
     setMessage({ type: '', text: '' });
     try {
       const meRes = await axios.get(`${API_URL}/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       const tenantId = meRes.data.tenant_id;
-      await axios.put(`${API_URL}/tenants/${tenantId}`,
+      await axios.put(
+        `${API_URL}/tenants/${tenantId}`,
         { company_name: companyName, logo_url: logoUrl },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      // FIX #1: Update cached branding so Layout picks up changes immediately
+      // Update cache so Layout picks up changes instantly
       localStorage.setItem('tenant_branding', JSON.stringify({
         company_name: companyName,
         logo_url: logoUrl,
       }));
 
-      setMessage({ type: 'success', text: 'Branding saved successfully! Refresh the login page to see the update.' });
-      setTimeout(() => setMessage({ type: '', text: '' }), 4000);
+      setOriginalCompanyName(companyName);
+      setOriginalLogoUrl(logoUrl);
+      flash('success', 'Branding saved successfully!');
     } catch (err) {
-      console.error('Save error:', err);
-      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to save branding.' });
+      flash('error', err.response?.data?.detail || 'Failed to save branding.');
     } finally {
-      setSaving(false);
+      setSavingBranding(false);
     }
   };
 
+  // ─── THEME ───
   const handleThemeChange = (newTheme) => {
     setTheme(newTheme);
     localStorage.setItem('theme', newTheme);
@@ -92,14 +170,14 @@ export default function Settings() {
     }
   };
 
-  // FIX #3: Save timeout only when user clicks the button
+  // ─── TIMEOUT ───
   const handleTimeoutSave = () => {
     localStorage.setItem('autoLogoutTimeout', autoLogoutTimeout);
     setSavedTimeout(autoLogoutTimeout);
-    setMessage({ type: 'success', text: `Auto-logout saved as ${autoLogoutTimeout} minutes. Takes effect on next page load.` });
-    setTimeout(() => setMessage({ type: '', text: '' }), 4000);
+    flash('success', `Auto-logout set to ${autoLogoutTimeout} minutes. Takes effect on next page load.`);
   };
 
+  // ─── LOADING ───
   if (loading) {
     return (
       <Layout role="admin">
@@ -110,7 +188,11 @@ export default function Settings() {
     );
   }
 
+  // ─── CHANGE DETECTION ───
+  const hasProfileChanges = fullName !== originalFullName;
+  const hasBrandingChanges = companyName !== originalCompanyName || logoUrl !== originalLogoUrl;
   const hasTimeoutChanges = autoLogoutTimeout !== savedTimeout;
+  const canChangePassword = currentPassword.length > 0 && newPassword.length >= 8;
 
   return (
     <Layout role="admin">
@@ -120,17 +202,19 @@ export default function Settings() {
       </div>
 
       {message.text && (
-        <div className={`mb-6 p-4 rounded-lg flex items-center gap-2 ${message.type === 'success'
+        <div className={`mb-6 p-4 rounded-lg flex items-center gap-2 ${
+          message.type === 'success'
             ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700 dark:text-green-300'
             : 'bg-red-100 dark:bg-red-900/30 border border-red-500 text-red-700 dark:text-red-300'
-          }`}>
+        }`}>
           {message.type === 'success' && <CheckCircle size={16} />}
           <span className="text-sm font-medium">{message.text}</span>
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Profile Card */}
+
+        {/* ─── PROFILE CARD ─── */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <User size={20} /> Profile
@@ -138,23 +222,68 @@ export default function Settings() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Full Name</label>
-              <input type="text" defaultValue="Test Admin" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              <input
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
+              />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Email</label>
-              <input type="email" defaultValue="admin@testisp.com" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              <input
+                type="email"
+                value={email}
+                disabled
+                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed"
+              />
+              <p className="text-xs text-gray-500 mt-1">Contact support to change your email</p>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Role</label>
-              <input type="text" defaultValue="Administrator" disabled className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed" />
+              <input
+                type="text"
+                value={role}
+                disabled
+                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed"
+              />
             </div>
+
+            <button
+              onClick={handleProfileSave}
+              disabled={savingProfile || !hasProfileChanges}
+              className={`w-full py-2 rounded-lg font-bold text-sm transition ${
+                savingProfile || !hasProfileChanges
+                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                  : 'bg-blue-600 hover:bg-blue-500 text-white'
+              }`}
+            >
+              {savingProfile ? 'Saving...' : hasProfileChanges ? 'Save Profile' : 'No Changes'}
+            </button>
+
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Appearance</label>
               <div className="flex gap-2">
-                <button type="button" onClick={() => handleThemeChange('light')} className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${theme === 'light' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+                <button
+                  type="button"
+                  onClick={() => handleThemeChange('light')}
+                  className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${
+                    theme === 'light'
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+                  }`}
+                >
                   <Sun size={16} /> Light
                 </button>
-                <button type="button" onClick={() => handleThemeChange('dark')} className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${theme === 'dark' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+                <button
+                  type="button"
+                  onClick={() => handleThemeChange('dark')}
+                  className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${
+                    theme === 'dark'
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+                  }`}
+                >
                   <Moon size={16} /> Dark
                 </button>
               </div>
@@ -162,7 +291,7 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Company Branding Card */}
+        {/* ─── COMPANY BRANDING CARD ─── */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <Building size={20} /> Company Branding
@@ -187,25 +316,46 @@ export default function Settings() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Company Name</label>
-              <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="e.g., Apex Networks Ghana" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              <input
+                type="text"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="e.g., Apex Networks Ghana"
+                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
+              />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Zabbix API Key</label>
               <div className="flex items-center gap-2">
                 <input type="password" value={zabbixKey} disabled className="flex-1 p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed font-mono text-xs" />
-                <button type="button" onClick={() => { navigator.clipboard.writeText(zabbixKey); setMessage({ type: 'success', text: 'API key copied!' }); setTimeout(() => setMessage({ type: '', text: '' }), 2000); }} className="px-3 py-2 text-sm bg-gray-200 dark:bg-gray-700 rounded text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(zabbixKey);
+                    flash('success', 'API key copied!');
+                  }}
+                  className="px-3 py-2 text-sm bg-gray-200 dark:bg-gray-700 rounded text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition"
+                >
                   Copy
                 </button>
               </div>
               <p className="text-xs text-gray-500 mt-1">Used by Zabbix to send alerts.</p>
             </div>
-            <button onClick={handleSave} disabled={saving} className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white py-2.5 rounded-lg font-bold transition">
-              {saving ? 'Saving...' : 'Save Branding Changes'}
+            <button
+              onClick={handleBrandingSave}
+              disabled={savingBranding || !hasBrandingChanges}
+              className={`w-full py-2.5 rounded-lg font-bold transition ${
+                savingBranding || !hasBrandingChanges
+                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                  : 'bg-blue-600 hover:bg-blue-500 text-white'
+              }`}
+            >
+              {savingBranding ? 'Saving...' : hasBrandingChanges ? 'Save Branding Changes' : 'No Changes'}
             </button>
           </div>
         </div>
 
-        {/* FIX #4: Session & Security - now 1 column (not full width) */}
+        {/* ─── SESSION & SECURITY ─── */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-1">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <Clock size={20} /> Session & Security
@@ -228,21 +378,21 @@ export default function Settings() {
                 You'll be warned 1 minute before auto-logout, with 10 seconds to stay logged in.
               </p>
             </div>
-            {/* FIX #3: Explicit save button */}
             <button
               onClick={handleTimeoutSave}
               disabled={!hasTimeoutChanges}
-              className={`w-full py-2 rounded-lg font-bold text-sm transition ${hasTimeoutChanges
+              className={`w-full py-2 rounded-lg font-bold text-sm transition ${
+                hasTimeoutChanges
                   ? 'bg-blue-600 hover:bg-blue-500 text-white'
                   : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-                }`}
+              }`}
             >
               {hasTimeoutChanges ? 'Save Session Settings' : 'No Changes to Save'}
             </button>
           </div>
         </div>
 
-        {/* FIX #4: Change Password - now 1 column (not full width) */}
+        {/* ─── CHANGE PASSWORD ─── */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-1">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <Key size={20} /> Change Password
@@ -250,19 +400,39 @@ export default function Settings() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Current Password</label>
-              <input type="password" placeholder="Enter current password" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
+              />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">New Password</label>
-              <input type="password" placeholder="Enter new password" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Min 8 characters"
+                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
+              />
             </div>
-            <button className="w-full bg-gray-600 hover:bg-gray-500 text-white py-2 rounded-lg text-sm font-bold">
-              Update Password
+            <button
+              onClick={handlePasswordChange}
+              disabled={savingPassword || !canChangePassword}
+              className={`w-full py-2 rounded-lg font-bold text-sm transition ${
+                savingPassword || !canChangePassword
+                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
+                  : 'bg-blue-600 hover:bg-blue-500 text-white'
+              }`}
+            >
+              {savingPassword ? 'Updating...' : 'Update Password'}
             </button>
           </div>
         </div>
 
-        {/* MFA Card (full width) */}
+        {/* ─── MFA (Placeholder) ─── */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-2">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <Shield size={20} /> Multi-Factor Authentication (Coming Soon)
