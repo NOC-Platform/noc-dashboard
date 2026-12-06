@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Clock, Filter } from 'lucide-react';
 import Layout from './Layout';
+import { useTheme } from './ThemeContext'; // <-- ADDED IMPORT
 
 export default function ActiveJobs() {
+  const { isDark } = useTheme(); // <-- USE HOOK
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
   const [regionFilter, setRegionFilter] = useState('all');
@@ -11,7 +13,6 @@ export default function ActiveJobs() {
   
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
-  const isDark = document.documentElement.classList.contains('dark');
 
   const fetchData = async () => {
     const ticketsRes = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${token}` } });
@@ -64,8 +65,8 @@ export default function ActiveJobs() {
     <Layout role="admin">
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className={`text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-gray-900'}`}>Active Jobs</h1>
-          <p className="text-gray-500 text-sm mt-1">Manage open tickets, alerts, and assignments.</p>
+          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Active Jobs</h1>
+          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Manage open tickets, alerts, and assignments.</p>
         </div>
         
         <div className="flex items-center gap-3">
@@ -73,32 +74,32 @@ export default function ActiveJobs() {
           <select 
             value={regionFilter} 
             onChange={(e) => setRegionFilter(e.target.value)}
-            className={`px-4 py-2 rounded-lg border outline-none ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+            className="px-4 py-2 rounded-lg border outline-none bg-white border-gray-300 text-gray-900 dark:bg-gray-800 dark:border-gray-700 dark:text-white"
           >
             <option value="all">All Regions</option>
-                  <option value="Ahafo">Ahafo</option>
-                  <option value="Ashanti">Ashanti</option>
-                  <option value="Bono">Bono</option>
-                  <option value="Bono East">Bono East</option>
-                  <option value="Central">Central</option>
-                  <option value="Eastern">Eastern</option>
-                  <option value="Greater Accra">Greater Accra</option>
-                  <option value="North East">North East</option>
-                  <option value="Northern">Northern</option>
-                  <option value="Oti">Oti</option>
-                  <option value="Savannah">Savannah</option>
-                  <option value="Upper East">Upper East</option>
-                  <option value="Upper West">Upper West</option>
-                  <option value="Volta">Volta</option>
-                  <option value="Western">Western</option>
-                  <option value="Western North">Western North</option>
+            <option value="Ahafo">Ahafo</option>
+            <option value="Ashanti">Ashanti</option>
+            <option value="Bono">Bono</option>
+            <option value="Bono East">Bono East</option>
+            <option value="Central">Central</option>
+            <option value="Eastern">Eastern</option>
+            <option value="Greater Accra">Greater Accra</option>
+            <option value="North East">North East</option>
+            <option value="Northern">Northern</option>
+            <option value="Oti">Oti</option>
+            <option value="Savannah">Savannah</option>
+            <option value="Upper East">Upper East</option>
+            <option value="Upper West">Upper West</option>
+            <option value="Volta">Volta</option>
+            <option value="Western">Western</option>
+            <option value="Western North">Western North</option>
           </select>
         </div>
       </div>
 
-      <div className={`rounded-lg shadow-sm border overflow-hidden ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+      <div className="rounded-lg shadow-sm border overflow-hidden bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
         <table className="w-full text-left text-sm">
-          <thead className={`border-b uppercase text-xs ${isDark ? 'bg-gray-900 border-gray-700 text-gray-400' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>
+          <thead className="border-b uppercase text-xs bg-gray-50 border-gray-200 text-gray-500 dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400">
             <tr>
               <th className="px-6 py-4 font-semibold">Status & Age</th>
               <th className="px-6 py-4 font-semibold">Severity</th>
@@ -107,12 +108,12 @@ export default function ActiveJobs() {
               <th className="px-6 py-4 font-semibold">Assigned To</th>
             </tr>
           </thead>
-          <tbody className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-200'}`}>
+          <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
             {filteredTickets.map((ticket) => (
-              <tr key={ticket.id} className={isDark ? 'hover:bg-gray-700' : 'hover:bg-gray-50'}>
+              <tr key={ticket.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-2">
-                    <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${isDark ? 'bg-gray-700 text-gray-200' : 'bg-gray-200 text-gray-700'}`}>
+                    <span className="px-2 py-1 rounded text-xs font-bold uppercase bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                       {ticket.status}
                     </span>
                     <span className="text-xs text-gray-500 flex items-center gap-1"><Clock size={12}/> {getTimeElapsed(ticket.created_at)}</span>
@@ -127,8 +128,8 @@ export default function ActiveJobs() {
                   </span>
                 </td>
                 <td className="px-6 py-4 cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
-                  <div className="font-medium hover:underline">{ticket.title}</div>
-                  <div className="text-xs mt-1 truncate max-w-xs opacity-70">{ticket.description}</div>
+                  <div className="font-medium hover:underline text-gray-900 dark:text-white">{ticket.title}</div>
+                  <div className="text-xs mt-1 truncate max-w-xs opacity-70 text-gray-500 dark:text-gray-400">{ticket.description}</div>
                 </td>
                 <td className="px-6 py-4 text-gray-500">{ticket.region}</td>
                 <td className="px-6 py-4">
