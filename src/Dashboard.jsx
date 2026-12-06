@@ -129,16 +129,29 @@ export default function Dashboard() {
 
       {/* MIDDLE CHARTS */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        {/* NEW HORIZONTAL BAR CHART */}
         <div className="lg:col-span-2 p-4 rounded-xl border shadow-sm bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <h2 className="text-lg font-bold mb-2 text-gray-900 dark:text-white">Top 8 Regions</h2>
-          <div className="h-64">
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={regionData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#374151" : "#e5e7eb"} vertical={false} />
-                <XAxis dataKey="name" stroke={isDark ? "#9ca3af" : "#4b5563"} tick={{ fontSize: 10 }} angle={-15} textAnchor="end" height={50} />
-                <YAxis stroke={isDark ? "#9ca3af" : "#4b5563"} allowDecimals={false} tick={{ fontSize: 12 }} />
+              {/* layout="vertical" flips the chart - regions on Y-axis, bars extend horizontally */}
+              <BarChart 
+                data={regionData} 
+                layout="vertical" 
+                margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#374151" : "#e5e7eb"} horizontal={false} />
+                <XAxis type="number" stroke={isDark ? "#9ca3af" : "#4b5563"} allowDecimals={false} tick={{ fontSize: 12 }} />
+                <YAxis 
+                  dataKey="name" 
+                  type="category" 
+                  stroke={isDark ? "#9ca3af" : "#4b5563"} 
+                  tick={{ fontSize: 12 }} 
+                  width={110} 
+                />
                 <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff', borderColor: isDark ? '#374151' : '#e5e7eb', color: isDark ? '#fff' : '#000' }} />
-                <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={30} />
+                {/* barSize={20} makes bars thicker */}
+                <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0]} barSize={20} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -146,7 +159,7 @@ export default function Dashboard() {
 
         <div className="p-4 rounded-xl border shadow-sm bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <h2 className="text-lg font-bold mb-2 text-gray-900 dark:text-white">Severity</h2>
-          <div className="h-64">
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={severityData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={70} paddingAngle={5}>
