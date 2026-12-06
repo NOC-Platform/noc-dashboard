@@ -15,11 +15,33 @@ export default function Layout({ children, role }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
+  const [tenant, setTenant] = useState({ company_name: 'NOC Platform', logo_url: null });
 
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
+
+  // Fetch tenant branding
+  useEffect(() => {
+    const fetchTenant = async () => {
+      try {
+        const res = await fetch(`${API_URL}/tenants/me`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setTenant({
+            company_name: data.company_name || 'NOC Platform',
+            logo_url: data.logo_url || null,
+          });
+        }
+      } catch (err) {
+        console.error('Failed to load tenant branding:', err);
+      }
+    };
+    if (token) fetchTenant();
+  }, [token]);
 
   // Fetch profile on role change AND on pathname change
   useEffect(() => {
@@ -113,9 +135,29 @@ export default function Layout({ children, role }) {
         )}
 
         <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700`}>
-          <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
-            <h1 className="text-xl font-black tracking-wider text-blue-600 dark:text-blue-500">NOC PLATFORM</h1>
-            <button className="md:hidden" onClick={() => setSidebarOpen(false)}><X size={20} /></button>
+          {/* SIDEBAR HEADER - TENANT BRANDING */}
+          <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+            <div className="flex items-center gap-3 min-w-0">
+              {tenant.logo_url ? (
+                <img
+                  src={tenant.logo_url}
+                  alt={tenant.company_name}
+                  className="w-9 h-9 rounded-lg object-contain flex-shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0">
+                  <span className="text-white font-bold text-sm">
+                    {(tenant.company_name || 'N').charAt(0).toUpperCase()}
+                  </span>
+                </div>
+              )}
+              <h1 className="text-sm font-black tracking-wider text-blue-600 dark:text-blue-500 truncate">
+                {(tenant.company_name || 'NOC PLATFORM').toUpperCase()}
+              </h1>
+            </div>
+            <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(false)}>
+              <X size={20} />
+            </button>
           </div>
 
           <nav className="p-4 space-y-1">
@@ -141,8 +183,25 @@ export default function Layout({ children, role }) {
               <button className="md:hidden" onClick={() => setSidebarOpen(true)}>
                 <Menu size={24} />
               </button>
-              <div className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden md:block">
-                {role === 'admin' ? 'Administrator' : 'Field Engineer'} Workspace
+              <div className="flex items-center gap-2">
+                <div className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden md:block">
+                  {role === 'admin' ? 'Administrator' : 'Field Engineer'} Workspace
+                </div>
+                {tenant.logo_url && (
+                  <>
+                    <span className="hidden md:inline text-gray-300 dark:text-gray-600">·</span>
+                    <div className="hidden md:flex items-center gap-2">
+                      <img
+                        src={tenant.logo_url}
+                        alt={tenant.company_name}
+                        className="w-5 h-5 rounded object-contain"
+                      />
+                      <span className="text-sm font-bold text-gray-700 dark:text-gray-300 truncate max-w-[150px]">
+                        {tenant.company_name}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
               <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden">
                 {role === 'admin' ? 'Admin' : 'Engineer'}

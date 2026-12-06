@@ -97,7 +97,7 @@ export default function Login() {
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <div className="flex items-center gap-3">
             {tenant?.logo_url ? (
-              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain bg-white p-1" />
+              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" />
             ) : (
               <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-lg">
                 <Shield className="w-7 h-7 text-blue-600" />
