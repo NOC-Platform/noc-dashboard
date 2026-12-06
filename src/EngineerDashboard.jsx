@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import Layout from './Layout';
 import { Clock, AlertTriangle, ChevronRight, CheckCircle, TrendingUp, ListTodo } from 'lucide-react';
 
 export default function EngineerDashboard() {
@@ -15,7 +14,6 @@ export default function EngineerDashboard() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // Real-time clock
   useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(interval);
@@ -73,10 +71,10 @@ export default function EngineerDashboard() {
     return new Date(t.resolved_at).toDateString() === now.toDateString();
   }).length;
 
-  if (loading) return <Layout role="engineer"><p className="text-gray-500">Loading...</p></Layout>;
+  if (loading) return <p className="text-gray-500">Loading...</p>;
 
   return (
-    <Layout role="engineer">
+    <div>
       {/* GREETING + CLOCK */}
       <div className="mb-4 md:mb-6 flex flex-col md:flex-row md:justify-between md:items-center gap-2">
         <div>
@@ -178,6 +176,6 @@ export default function EngineerDashboard() {
           </div>
         </div>
       )}
-    </Layout>
+    </div>
   );
 }

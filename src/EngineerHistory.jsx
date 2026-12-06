@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import Layout from './Layout';
 import { CheckCircle, Clock, Calendar } from 'lucide-react';
 
 export default function EngineerHistory() {
@@ -35,10 +34,10 @@ export default function EngineerHistory() {
     return true;
   });
 
-  if (loading) return <Layout role="engineer"><p className="text-gray-500">Loading...</p></Layout>;
+  if (loading) return <p className="text-gray-500">Loading...</p>;
 
   return (
-    <Layout role="engineer">
+    <div>
       <div className="mb-4 md:mb-6">
         <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">My History</h1>
         <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">All your resolved jobs.</p>
@@ -92,6 +91,6 @@ export default function EngineerHistory() {
           ))}
         </div>
       )}
-    </Layout>
+    </div>
   );
 }

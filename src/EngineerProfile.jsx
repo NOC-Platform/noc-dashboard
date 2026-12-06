@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import Layout from './Layout';
 import { Mail, Phone, MapPin, Briefcase, Camera } from 'lucide-react';
 
 export default function EngineerProfile() {
@@ -20,7 +19,6 @@ export default function EngineerProfile() {
         });
         if (res.data) {
           setProfile(res.data);
-          // Load avatar from backend (source of truth)
           if (res.data.avatar_url) {
             setAvatar(res.data.avatar_url);
             localStorage.setItem('avatar', res.data.avatar_url);
@@ -48,7 +46,6 @@ export default function EngineerProfile() {
       setSavingAvatar(true);
       setAvatar(dataUrl);
       try {
-        // Save to backend
         await axios.put(
           `${API_URL}/auth/me/avatar`,
           { avatar_url: dataUrl },
@@ -66,48 +63,26 @@ export default function EngineerProfile() {
     reader.readAsDataURL(file);
   };
 
-  if (loading) {
-    return (
-      <Layout role="engineer">
-        <p className="text-gray-500">Loading profile...</p>
-      </Layout>
-    );
-  }
+  if (loading) return <p className="text-gray-500">Loading profile...</p>;
 
   return (
-    <Layout role="engineer">
+    <div>
       <div className="mb-4 md:mb-6">
         <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">My Profile</h1>
         <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Your account and work details.</p>
       </div>
 
       <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-        {/* Avatar with Upload */}
         <div className="flex items-center gap-4 mb-6 pb-6 border-b border-gray-200 dark:border-gray-700">
           <div className="relative">
             {avatar ? (
-              <img
-                src={avatar}
-                alt="Profile"
-                className="w-20 h-20 rounded-full object-cover shadow-lg border-2 border-blue-500"
-              />
+              <img src={avatar} alt="Profile" className="w-20 h-20 rounded-full object-cover shadow-lg border-2 border-blue-500" />
             ) : (
-              <div className="w-20 h-20 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-2xl shadow-lg">
-                E
-              </div>
+              <div className="w-20 h-20 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-2xl shadow-lg">E</div>
             )}
-            <label
-              htmlFor="avatar-upload"
-              className="absolute bottom-0 right-0 w-7 h-7 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600"
-            >
+            <label htmlFor="avatar-upload" className="absolute bottom-0 right-0 w-7 h-7 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600">
               <Camera size={14} className="text-gray-700 dark:text-gray-300" />
-              <input
-                id="avatar-upload"
-                type="file"
-                accept="image/*"
-                onChange={handleAvatarUpload}
-                className="hidden"
-              />
+              <input id="avatar-upload" type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
             </label>
           </div>
           <div>
@@ -117,7 +92,6 @@ export default function EngineerProfile() {
           </div>
         </div>
 
-        {/* Details */}
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <Mail size={16} className="text-gray-400" />
@@ -151,6 +125,6 @@ export default function EngineerProfile() {
           </div>
         </div>
       </div>
-    </Layout>
+    </div>
   );
 }

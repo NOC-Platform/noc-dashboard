@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import Layout from './Layout';
 import { Search, CheckCircle } from 'lucide-react';
 
 export default function ClosedJobs() {
@@ -32,7 +31,7 @@ export default function ClosedJobs() {
   });
 
   return (
-    <Layout role="admin">
+    <div>
       <div className="mb-4 md:mb-8">
         <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">Closed Jobs</h1>
         <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Review all resolved tickets by engineer and region.</p>
@@ -124,6 +123,6 @@ export default function ClosedJobs() {
           })
         )}
       </div>
-    </Layout>
+    </div>
   );
 }

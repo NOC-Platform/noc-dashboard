@@ -1,15 +1,13 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Clock, Filter } from 'lucide-react';
-import Layout from './Layout';
-import { useTheme } from './ThemeContext'; // <-- ADDED IMPORT
+import { useTheme } from './ThemeContext';
 
 export default function ActiveJobs() {
-  const { isDark } = useTheme(); // <-- USE HOOK
+  const { isDark } = useTheme();
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
   const [regionFilter, setRegionFilter] = useState('all');
-  const [selectedTicket, setSelectedTicket] = useState(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
@@ -17,8 +15,6 @@ export default function ActiveJobs() {
   const fetchData = async () => {
     const ticketsRes = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${token}` } });
     const techRes = await axios.get(`${API_URL}/technicians/`, { headers: { Authorization: `Bearer ${token}` } });
-
-    // Only active tickets
     setTickets(ticketsRes.data.filter(t => t.status !== 'resolved' && t.status !== 'closed'));
     setTechnicians(techRes.data);
   };
@@ -49,7 +45,6 @@ export default function ActiveJobs() {
     }
   };
 
-  // TIME ELAPSED CALCULATION
   const getTimeElapsed = (createdAt) => {
     const diffMs = Date.now() - new Date(createdAt).getTime();
     const mins = Math.floor(diffMs / 60000);
@@ -62,7 +57,7 @@ export default function ActiveJobs() {
   const filteredTickets = regionFilter === 'all' ? tickets : tickets.filter(t => t.region === regionFilter);
 
   return (
-    <Layout role="admin">
+    <div>
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Active Jobs</h1>
@@ -97,7 +92,6 @@ export default function ActiveJobs() {
         </div>
       </div>
 
-      {/* Table container - fixed height with internal scroll */}
       <div className="rounded-lg shadow-sm border overflow-hidden bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex flex-col max-h-[calc(100vh-220px)]">
         <div className="overflow-y-auto flex-1">
           <table className="w-full text-left text-sm relative">
@@ -129,7 +123,7 @@ export default function ActiveJobs() {
                       {ticket.severity}
                     </span>
                   </td>
-                  <td className="px-6 py-4 cursor-pointer" onClick={() => setSelectedTicket(ticket)}>
+                  <td className="px-6 py-4">
                     <div className="font-medium hover:underline text-gray-900 dark:text-white">{ticket.title}</div>
                     <div className="text-xs mt-1 truncate max-w-xs opacity-70 text-gray-500 dark:text-gray-400">{ticket.description}</div>
                   </td>
@@ -157,6 +151,6 @@ export default function ActiveJobs() {
           </table>
         </div>
       </div>
-    </Layout>
+    </div>
   );
 }

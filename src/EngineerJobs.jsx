@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import Layout from './Layout';
 import { useTheme } from './ThemeContext';
 import { Clock, ChevronRight, CheckCircle } from 'lucide-react';
 
@@ -35,10 +34,10 @@ export default function EngineerJobs() {
     }
   };
 
-  if (loading) return <Layout role="engineer"><p className="text-gray-500">Loading jobs...</p></Layout>;
+  if (loading) return <p className="text-gray-500">Loading jobs...</p>;
 
   return (
-    <Layout role="engineer">
+    <div>
       <div className="mb-4 md:mb-6">
         <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">My Assigned Jobs</h1>
         <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">{tickets.length} open tickets</p>
@@ -79,6 +78,6 @@ export default function EngineerJobs() {
           </div>
         </div>
       )}
-    </Layout>
+    </div>
   );
 }

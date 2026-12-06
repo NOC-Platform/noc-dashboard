@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import Layout from './Layout';
 import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key, Camera } from 'lucide-react';
 
 export default function Settings() {
@@ -50,19 +49,16 @@ export default function Settings() {
           axios.get(`${API_URL}/tenants/me`, { headers: { Authorization: `Bearer ${token}` } }),
         ]);
 
-        // Profile
         setFullName(meRes.data.full_name || '');
         setOriginalFullName(meRes.data.full_name || '');
         setEmail(meRes.data.email || '');
         setRole(meRes.data.role === 'admin' ? 'Administrator' : (meRes.data.role || ''));
 
-        // Avatar from backend — this is the source of truth
         if (meRes.data.avatar_url) {
           setAvatar(meRes.data.avatar_url);
           localStorage.setItem('avatar', meRes.data.avatar_url);
         }
 
-        // Branding
         setCompanyName(tenantRes.data.company_name || '');
         setOriginalCompanyName(tenantRes.data.company_name || '');
         setLogoUrl(tenantRes.data.logo_url || '');
@@ -78,13 +74,11 @@ export default function Settings() {
     fetchAll();
   }, [token]);
 
-  // ─── HELPERS ───
   const flash = (type, text) => {
     setMessage({ type, text });
     setTimeout(() => setMessage({ type: '', text: '' }), 4000);
   };
 
-  // ─── AVATAR UPLOAD (persists to backend) ───
   const handleAvatarUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -112,7 +106,6 @@ export default function Settings() {
     reader.readAsDataURL(file);
   };
 
-  // ─── PROFILE SAVE ───
   const handleProfileSave = async () => {
     setSavingProfile(true);
     setMessage({ type: '', text: '' });
@@ -131,7 +124,6 @@ export default function Settings() {
     }
   };
 
-  // ─── PASSWORD CHANGE ───
   const handlePasswordChange = async () => {
     setSavingPassword(true);
     setMessage({ type: '', text: '' });
@@ -151,7 +143,6 @@ export default function Settings() {
     }
   };
 
-  // ─── BRANDING SAVE ───
   const handleLogoUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -193,7 +184,6 @@ export default function Settings() {
     }
   };
 
-  // ─── THEME ───
   const handleThemeChange = (newTheme) => {
     setTheme(newTheme);
     localStorage.setItem('theme', newTheme);
@@ -204,32 +194,27 @@ export default function Settings() {
     }
   };
 
-  // ─── TIMEOUT ───
   const handleTimeoutSave = () => {
     localStorage.setItem('autoLogoutTimeout', autoLogoutTimeout);
     setSavedTimeout(autoLogoutTimeout);
     flash('success', `Auto-logout set to ${autoLogoutTimeout} minutes. Takes effect on next page load.`);
   };
 
-  // ─── LOADING ───
   if (loading) {
     return (
-      <Layout role="admin">
-        <div className="flex items-center justify-center h-full">
-          <p className="text-gray-500">Loading settings...</p>
-        </div>
-      </Layout>
+      <div className="flex items-center justify-center h-full">
+        <p className="text-gray-500">Loading settings...</p>
+      </div>
     );
   }
 
-  // ─── CHANGE DETECTION ───
   const hasProfileChanges = fullName !== originalFullName;
   const hasBrandingChanges = companyName !== originalCompanyName || logoUrl !== originalLogoUrl;
   const hasTimeoutChanges = autoLogoutTimeout !== savedTimeout;
   const canChangePassword = currentPassword.length > 0 && newPassword.length >= 8;
 
   return (
-    <Layout role="admin">
+    <div>
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Settings</h1>
         <p className="text-gray-500 dark:text-gray-400">Manage your account and system preferences.</p>
@@ -247,8 +232,7 @@ export default function Settings() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-        {/* ─── PROFILE CARD ─── */}
+        {/* PROFILE CARD */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <User size={20} /> Profile
@@ -257,28 +241,15 @@ export default function Settings() {
           <div className="flex items-center gap-4 pb-4 mb-4 border-b border-gray-200 dark:border-gray-700">
             <div className="relative">
               {avatar ? (
-                <img
-                  src={avatar}
-                  alt="Profile"
-                  className="w-20 h-20 rounded-full object-cover border-4 border-blue-500 shadow-lg"
-                />
+                <img src={avatar} alt="Profile" className="w-20 h-20 rounded-full object-cover border-4 border-blue-500 shadow-lg" />
               ) : (
                 <div className="w-20 h-20 rounded-full bg-blue-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
                   {fullName ? fullName.charAt(0).toUpperCase() : 'U'}
                 </div>
               )}
-              <label
-                htmlFor="avatar-upload"
-                className="absolute bottom-0 right-0 w-7 h-7 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 shadow-md"
-              >
+              <label htmlFor="avatar-upload" className="absolute bottom-0 right-0 w-7 h-7 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 shadow-md">
                 <Camera size={14} className="text-gray-700 dark:text-gray-300" />
-                <input
-                  id="avatar-upload"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
+                <input id="avatar-upload" type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
               </label>
             </div>
             <div className="flex-1 min-w-0">
@@ -291,68 +262,29 @@ export default function Settings() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Full Name</label>
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
-              />
+              <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Email</label>
-              <input
-                type="email"
-                value={email}
-                disabled
-                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed"
-              />
+              <input type="email" value={email} disabled className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed" />
               <p className="text-xs text-gray-500 mt-1">Contact support to change your email</p>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Role</label>
-              <input
-                type="text"
-                value={role}
-                disabled
-                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed"
-              />
+              <input type="text" value={role} disabled className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed" />
             </div>
 
-            <button
-              onClick={handleProfileSave}
-              disabled={savingProfile || !hasProfileChanges}
-              className={`w-full py-2 rounded-lg font-bold text-sm transition ${
-                savingProfile || !hasProfileChanges
-                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-500 text-white'
-              }`}
-            >
+            <button onClick={handleProfileSave} disabled={savingProfile || !hasProfileChanges} className={`w-full py-2 rounded-lg font-bold text-sm transition ${savingProfile || !hasProfileChanges ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}>
               {savingProfile ? 'Saving...' : hasProfileChanges ? 'Save Profile' : 'No Changes'}
             </button>
 
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Appearance</label>
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleThemeChange('light')}
-                  className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${
-                    theme === 'light'
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
-                  }`}
-                >
+                <button type="button" onClick={() => handleThemeChange('light')} className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${theme === 'light' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
                   <Sun size={16} /> Light
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleThemeChange('dark')}
-                  className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${
-                    theme === 'dark'
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
-                  }`}
-                >
+                <button type="button" onClick={() => handleThemeChange('dark')} className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${theme === 'dark' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
                   <Moon size={16} /> Dark
                 </button>
               </div>
@@ -360,7 +292,7 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* ─── COMPANY BRANDING CARD ─── */}
+        {/* COMPANY BRANDING CARD */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <Building size={20} /> Company Branding
@@ -385,46 +317,25 @@ export default function Settings() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Company Name</label>
-              <input
-                type="text"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="e.g., Apex Networks Ghana"
-                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
-              />
+              <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="e.g., Apex Networks Ghana" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Zabbix API Key</label>
               <div className="flex items-center gap-2">
                 <input type="password" value={zabbixKey} disabled className="flex-1 p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed font-mono text-xs" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(zabbixKey);
-                    flash('success', 'API key copied!');
-                  }}
-                  className="px-3 py-2 text-sm bg-gray-200 dark:bg-gray-700 rounded text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition"
-                >
+                <button type="button" onClick={() => { navigator.clipboard.writeText(zabbixKey); flash('success', 'API key copied!'); }} className="px-3 py-2 text-sm bg-gray-200 dark:bg-gray-700 rounded text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition">
                   Copy
                 </button>
               </div>
               <p className="text-xs text-gray-500 mt-1">Used by Zabbix to send alerts.</p>
             </div>
-            <button
-              onClick={handleBrandingSave}
-              disabled={savingBranding || !hasBrandingChanges}
-              className={`w-full py-2.5 rounded-lg font-bold transition ${
-                savingBranding || !hasBrandingChanges
-                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-500 text-white'
-              }`}
-            >
+            <button onClick={handleBrandingSave} disabled={savingBranding || !hasBrandingChanges} className={`w-full py-2.5 rounded-lg font-bold transition ${savingBranding || !hasBrandingChanges ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}>
               {savingBranding ? 'Saving...' : hasBrandingChanges ? 'Save Branding Changes' : 'No Changes'}
             </button>
           </div>
         </div>
 
-        {/* ─── SESSION & SECURITY ─── */}
+        {/* SESSION & SECURITY */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-1">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <Clock size={20} /> Session & Security
@@ -432,36 +343,22 @@ export default function Settings() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Auto Logout Timeout</label>
-              <select
-                value={autoLogoutTimeout}
-                onChange={(e) => setAutoLogoutTimeout(e.target.value)}
-                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
-              >
+              <select value={autoLogoutTimeout} onChange={(e) => setAutoLogoutTimeout(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white">
                 <option value="5">5 minutes</option>
                 <option value="10">10 minutes</option>
                 <option value="20">20 minutes</option>
                 <option value="30">30 minutes</option>
                 <option value="60">Default (1 hour)</option>
               </select>
-              <p className="text-xs text-gray-500 mt-1">
-                You'll be warned 1 minute before auto-logout, with 10 seconds to stay logged in.
-              </p>
+              <p className="text-xs text-gray-500 mt-1">You'll be warned 1 minute before auto-logout, with 10 seconds to stay logged in.</p>
             </div>
-            <button
-              onClick={handleTimeoutSave}
-              disabled={!hasTimeoutChanges}
-              className={`w-full py-2 rounded-lg font-bold text-sm transition ${
-                hasTimeoutChanges
-                  ? 'bg-blue-600 hover:bg-blue-500 text-white'
-                  : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-              }`}
-            >
+            <button onClick={handleTimeoutSave} disabled={!hasTimeoutChanges} className={`w-full py-2 rounded-lg font-bold text-sm transition ${hasTimeoutChanges ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'}`}>
               {hasTimeoutChanges ? 'Save Session Settings' : 'No Changes to Save'}
             </button>
           </div>
         </div>
 
-        {/* ─── CHANGE PASSWORD ─── */}
+        {/* CHANGE PASSWORD */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-1">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <Key size={20} /> Change Password
@@ -469,48 +366,26 @@ export default function Settings() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Current Password</label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter current password"
-                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
-              />
+              <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Enter current password" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">New Password</label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Min 8 characters"
-                className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
-              />
+              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Min 8 characters" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
             </div>
-            <button
-              onClick={handlePasswordChange}
-              disabled={savingPassword || !canChangePassword}
-              className={`w-full py-2 rounded-lg font-bold text-sm transition ${
-                savingPassword || !canChangePassword
-                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-500 text-white'
-              }`}
-            >
+            <button onClick={handlePasswordChange} disabled={savingPassword || !canChangePassword} className={`w-full py-2 rounded-lg font-bold text-sm transition ${savingPassword || !canChangePassword ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}>
               {savingPassword ? 'Updating...' : 'Update Password'}
             </button>
           </div>
         </div>
 
-        {/* ─── MFA (Placeholder) ─── */}
+        {/* MFA */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-2">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <Shield size={20} /> Multi-Factor Authentication (Coming Soon)
           </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            MFA (Authenticator App, Email, SMS) will be available in the next release.
-          </p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">MFA (Authenticator App, Email, SMS) will be available in the next release.</p>
         </div>
       </div>
-    </Layout>
+    </div>
   );
 }

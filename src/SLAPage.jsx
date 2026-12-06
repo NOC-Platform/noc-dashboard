@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import Layout from './Layout';
 import { AlertCircle, ShieldCheck } from 'lucide-react';
 
 export default function SLAPage() {
@@ -15,7 +14,7 @@ export default function SLAPage() {
   const healthy = tickets.filter(t => !t.sla_breached && t.status !== 'resolved');
 
   return (
-    <Layout role="admin">
+    <div>
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">SLA Monitoring</h1>
         <p className="text-gray-500 dark:text-gray-400">Track service level agreements and breach events.</p>
@@ -57,6 +56,6 @@ export default function SLAPage() {
           </ul>
         )}
       </div>
-    </Layout>
+    </div>
   );
 }

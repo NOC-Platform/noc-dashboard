@@ -19,34 +19,50 @@ import DispatcherDashboard from './pages/dispatcher/DispatcherDashboard';
 import DispatcherJobs from './pages/dispatcher/DispatcherJobs';
 import DispatcherEngineers from './pages/dispatcher/DispatcherEngineers';
 import DispatcherProfile from './pages/dispatcher/DispatcherProfile';
+import AdminLayout from './AdminLayout';
+import DispatcherLayout from './layouts/DispatcherLayout';
 
 function App() {
   const isAuthenticated = !!localStorage.getItem('token');
+  const auth = (el) => isAuthenticated ? el : <Navigate to="/" />;
 
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
-        <Route path="/dashboard" element={isAuthenticated ? <Dashboard /> : <Navigate to="/" />} />
-        <Route path="/jobs" element={isAuthenticated ? <ActiveJobs /> : <Navigate to="/" />} />
-        <Route path="/admin" element={isAuthenticated ? <AdminSettings /> : <Navigate to="/" />} />
-        <Route path="/closed-jobs" element={isAuthenticated ? <ClosedJobs /> : <Navigate to="/" />} />
-        <Route path="/analytics" element={isAuthenticated ? <Analytics /> : <Navigate to="/" />} />
-        <Route path="/sla" element={isAuthenticated ? <SLAPage /> : <Navigate to="/" />} />
-        <Route path="/customers" element={isAuthenticated ? <Customers /> : <Navigate to="/" />} />
-        <Route path="/logs" element={isAuthenticated ? <SystemLogs /> : <Navigate to="/" />} />
-        <Route path="/settings" element={isAuthenticated ? <Settings /> : <Navigate to="/" />} />
-        <Route path="/profile" element={isAuthenticated ? <Settings /> : <Navigate to="/" />} />
-        <Route path="/engineer" element={isAuthenticated ? <EngineerDashboard /> : <Navigate to="/" />} />
-        <Route path="/engineer/history" element={isAuthenticated ? <EngineerHistory /> : <Navigate to="/" />} />
-        <Route path="/engineer/jobs" element={isAuthenticated ? <EngineerJobs /> : <Navigate to="/" />} />
-        <Route path="/engineer/jobs/:id" element={isAuthenticated ? <EngineerJobDetail /> : <Navigate to="/" />} />
-        <Route path="/engineer/performance" element={isAuthenticated ? <EngineerPerformance /> : <Navigate to="/" />} />
-        <Route path="/engineer/profile" element={isAuthenticated ? <EngineerProfile /> : <Navigate to="/" />} />
-        <Route path="/dispatcher" element={isAuthenticated ? <DispatcherDashboard /> : <Navigate to="/" />} />
-        <Route path="/dispatcher/jobs" element={isAuthenticated ? <DispatcherJobs /> : <Navigate to="/" />} />
-        <Route path="/dispatcher/engineers" element={isAuthenticated ? <DispatcherEngineers /> : <Navigate to="/" />} />
-        <Route path="/dispatcher/profile" element={isAuthenticated ? <DispatcherProfile /> : <Navigate to="/" />} />
+
+        {/* ADMIN ROUTES */}
+        <Route path="/dashboard" element={auth(<AdminLayout><Dashboard /></AdminLayout>)} />
+        <Route path="/jobs" element={auth(<AdminLayout><ActiveJobs /></AdminLayout>)} />
+        <Route path="/admin" element={auth(<AdminLayout><AdminSettings /></AdminLayout>)} />
+        <Route path="/closed-jobs" element={auth(<AdminLayout><ClosedJobs /></AdminLayout>)} />
+        <Route path="/analytics" element={auth(<AdminLayout><Analytics /></AdminLayout>)} />
+        <Route path="/sla" element={auth(<AdminLayout><SLAPage /></AdminLayout>)} />
+        <Route path="/customers" element={auth(<AdminLayout><Customers /></AdminLayout>)} />
+        <Route path="/logs" element={auth(<AdminLayout><SystemLogs /></AdminLayout>)} />
+        <Route path="/settings" element={auth(<AdminLayout><Settings /></AdminLayout>)} />
+        <Route path="/profile" element={auth(<AdminLayout><Settings /></AdminLayout>)} />
+
+        {/* DISPATCHER ROUTES */}
+        <Route path="/dispatcher" element={auth(<DispatcherLayout><DispatcherDashboard /></DispatcherLayout>)} />
+        <Route path="/dispatcher/jobs" element={auth(<DispatcherLayout><DispatcherJobs /></DispatcherLayout>)} />
+        <Route path="/dispatcher/engineers" element={auth(<DispatcherLayout><DispatcherEngineers /></DispatcherLayout>)} />
+        <Route path="/dispatcher/profile" element={auth(<DispatcherLayout><DispatcherProfile /></DispatcherLayout>)} />
+
+        {/* DISPATCHER SHARED PAGES */}
+        <Route path="/dispatcher/closed-jobs" element={auth(<DispatcherLayout><ClosedJobs /></DispatcherLayout>)} />
+        <Route path="/dispatcher/analytics" element={auth(<DispatcherLayout><Analytics /></DispatcherLayout>)} />
+        <Route path="/dispatcher/sla" element={auth(<DispatcherLayout><SLAPage /></DispatcherLayout>)} />
+        <Route path="/dispatcher/customers" element={auth(<DispatcherLayout><Customers /></DispatcherLayout>)} />
+        <Route path="/dispatcher/logs" element={auth(<DispatcherLayout><SystemLogs /></DispatcherLayout>)} />
+
+        {/* ENGINEER ROUTES */}
+        <Route path="/engineer" element={auth(<EngineerDashboard />)} />
+        <Route path="/engineer/jobs" element={auth(<EngineerJobs />)} />
+        <Route path="/engineer/jobs/:id" element={auth(<EngineerJobDetail />)} />
+        <Route path="/engineer/history" element={auth(<EngineerHistory />)} />
+        <Route path="/engineer/performance" element={auth(<EngineerPerformance />)} />
+        <Route path="/engineer/profile" element={auth(<EngineerProfile />)} />
       </Routes>
     </BrowserRouter>
   );

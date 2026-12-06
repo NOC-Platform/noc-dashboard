@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import Layout from './Layout';
 import { useTheme } from './ThemeContext';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, CartesianGrid } from 'recharts';
 
@@ -24,7 +23,7 @@ export default function Analytics() {
     fetchData();
   }, []);
 
-  if (loading) return <Layout role="admin"><p className="text-gray-500">Loading Analytics...</p></Layout>;
+  if (loading) return <p className="text-gray-500">Loading Analytics...</p>;
 
   const regionData = tickets.reduce((acc, t) => {
     const r = t.region || 'Unknown';
@@ -41,14 +40,13 @@ export default function Analytics() {
   }, []);
 
   return (
-    <Layout role="admin">
+    <div>
       <div className="mb-4 md:mb-8">
         <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">Analytics Insights</h1>
         <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Full network breakdown and Ghana regional heatmap.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8 mb-6 md:mb-8">
-        {/* TREND CHART */}
         <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <h2 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-gray-900 dark:text-white">Alarm Trends</h2>
           <div className="h-56 md:h-80">
@@ -64,7 +62,6 @@ export default function Analytics() {
           </div>
         </div>
 
-        {/* REGIONAL BAR CHART */}
         <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <h2 className="text-base md:text-lg font-bold mb-3 md:mb-4 text-gray-900 dark:text-white">Regional Alarm Density</h2>
           <div className="h-56 md:h-80">
@@ -81,7 +78,6 @@ export default function Analytics() {
         </div>
       </div>
 
-      {/* GHANA HEATMAP */}
       <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
         <h2 className="text-base md:text-lg font-bold mb-4 md:mb-6 text-gray-900 dark:text-white">Ghana Heatmap</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 md:gap-4">
@@ -96,6 +92,6 @@ export default function Analytics() {
           })}
         </div>
       </div>
-    </Layout>
+    </div>
   );
 }

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import Layout from './Layout';
 import { useTheme } from './ThemeContext';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -39,11 +38,9 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <Layout role="admin">
-        <div className="flex items-center justify-center h-full">
-          <p className="text-gray-500 font-medium">Loading Dashboard...</p>
-        </div>
-      </Layout>
+      <div className="flex items-center justify-center h-full">
+        <p className="text-gray-500 font-medium">Loading Dashboard...</p>
+      </div>
     );
   }
 
@@ -78,13 +75,13 @@ export default function Dashboard() {
   const recentActivity = tickets.slice(0, 10);
 
   return (
-    <Layout role="admin">
+    <div>
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Executive Dashboard</h1>
         <p className="text-gray-500 dark:text-gray-400">Real-time snapshot of your network operations.</p>
       </div>
 
-      {/* TOP STAT CARDS - BIGGER TEXT */}
+      {/* TOP STAT CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
         <div className="p-3 md:p-4 rounded-xl border shadow-sm flex items-center gap-2 md:gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
@@ -201,6 +198,6 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
-    </Layout>
+    </div>
   );
 }

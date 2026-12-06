@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import Layout from './Layout';
 import { FileText, Activity } from 'lucide-react';
 
 export default function SystemLogs() {
@@ -10,13 +9,13 @@ export default function SystemLogs() {
   useEffect(() => {
     const fetch = async () => {
       const res = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-      setTickets(res.data.slice(0, 50)); // Last 50 events
+      setTickets(res.data.slice(0, 50));
     };
     fetch();
   }, []);
 
   return (
-    <Layout role="admin">
+    <div>
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">System Activity Logs</h1>
         <p className="text-gray-500 dark:text-gray-400">Audit trail of all recent system events and alerts.</p>
@@ -50,6 +49,6 @@ export default function SystemLogs() {
           )}
         </div>
       </div>
-    </Layout>
+    </div>
   );
 }

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
-import Layout from './Layout';
 import { ArrowLeft, Clock, AlertTriangle, MessageSquare, MapPin } from 'lucide-react';
 
 export default function EngineerJobDetail() {
@@ -22,8 +21,8 @@ export default function EngineerJobDetail() {
     const fetchData = async () => {
       try {
         console.log("Fetching ticket ID:", id);
-        const res = await axios.get(`${API_URL}/engineer/tickets/${id}`, { 
-          headers: { Authorization: `Bearer ${token}` } 
+        const res = await axios.get(`${API_URL}/engineer/tickets/${id}`, {
+          headers: { Authorization: `Bearer ${token}` }
         });
         console.log("Ticket response:", res.data);
         setTicket(res.data.ticket);
@@ -43,8 +42,8 @@ export default function EngineerJobDetail() {
     if (!comment.trim()) { alert("Please add a comment"); return; }
     setSubmitting(true);
     try {
-      await axios.put(`${API_URL}/engineer/tickets/${id}/status`, 
-        { status, comment }, 
+      await axios.put(`${API_URL}/engineer/tickets/${id}/status`,
+        { status, comment },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       navigate('/engineer/jobs');
@@ -64,30 +63,28 @@ export default function EngineerJobDetail() {
     }
   };
 
-  if (loading) return <Layout role="engineer"><p className="text-gray-500 p-6">Loading ticket...</p></Layout>;
+  if (loading) return <p className="text-gray-500 p-6">Loading ticket...</p>;
 
   if (error) return (
-    <Layout role="engineer">
-      <div className="p-6">
-        <button onClick={() => navigate('/engineer/jobs')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 dark:hover:text-white mb-4 font-medium text-sm">
-          <ArrowLeft size={16} /> Back to Jobs
-        </button>
-        <div className="p-6 rounded-xl border border-red-500/50 bg-red-50 dark:bg-red-900/20">
-          <h2 className="text-lg font-bold text-red-600 dark:text-red-400 mb-2">Could not load ticket</h2>
-          <p className="text-sm text-red-500 mb-4">{error}</p>
-          <p className="text-xs text-gray-500 mb-4">
-            Ticket ID: <code className="bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">{id}</code>
-          </p>
-          <p className="text-xs text-gray-500">
-            This might happen if the ticket is not assigned to you, or the ID is invalid.
-          </p>
-        </div>
+    <div className="p-6">
+      <button onClick={() => navigate('/engineer/jobs')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 dark:hover:text-white mb-4 font-medium text-sm">
+        <ArrowLeft size={16} /> Back to Jobs
+      </button>
+      <div className="p-6 rounded-xl border border-red-500/50 bg-red-50 dark:bg-red-900/20">
+        <h2 className="text-lg font-bold text-red-600 dark:text-red-400 mb-2">Could not load ticket</h2>
+        <p className="text-sm text-red-500 mb-4">{error}</p>
+        <p className="text-xs text-gray-500 mb-4">
+          Ticket ID: <code className="bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">{id}</code>
+        </p>
+        <p className="text-xs text-gray-500">
+          This might happen if the ticket is not assigned to you, or the ID is invalid.
+        </p>
       </div>
-    </Layout>
+    </div>
   );
 
   return (
-    <Layout role="engineer">
+    <div>
       <button onClick={() => navigate('/engineer/jobs')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 dark:hover:text-white mb-4 font-medium text-sm">
         <ArrowLeft size={16} /> Back to Jobs
       </button>
@@ -155,6 +152,6 @@ export default function EngineerJobDetail() {
           </div>
         )}
       </div>
-    </Layout>
+    </div>
   );
 }

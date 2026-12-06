@@ -3,12 +3,12 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Wrench, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
-  FileText, Settings, History, TrendingUp, Clock, Home, ListTodo, AlertTriangle
+  FileText, Settings, Clock, AlertTriangle
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
 
-export default function Layout({ children, role }) {
+export default function AdminLayout({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -52,24 +52,20 @@ export default function Layout({ children, role }) {
     if (token) fetchTenant();
   }, [token]);
 
-  // Fetch profile + avatar from backend (SINGLE SOURCE OF TRUTH)
+  // Fetch profile + avatar from backend
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const endpoint = role === 'engineer'
-          ? `${API_URL}/engineer/me`
-          : `${API_URL}/auth/me`;
-        const res = await fetch(endpoint, {
+        const res = await fetch(`${API_URL}/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {
           const data = await res.json();
           setUserInfo({
-            name: data.name || data.full_name || 'User',
+            name: data.full_name || data.email || 'User',
             email: data.email || ''
           });
 
-          // Sync avatar from backend
           if (data.avatar_url) {
             setAvatar(data.avatar_url);
             localStorage.setItem('avatar', data.avatar_url);
@@ -85,9 +81,9 @@ export default function Layout({ children, role }) {
       }
     };
     if (token) fetchProfile();
-  }, [role, location.pathname, token]);
+  }, [location.pathname, token]);
 
-  // Re-read avatar from localStorage (in case Settings updates it)
+  // Re-read avatar
   useEffect(() => {
     const handler = () => setAvatar(localStorage.getItem('avatar'));
     window.addEventListener('storage', handler);
@@ -129,23 +125,6 @@ export default function Layout({ children, role }) {
     { name: 'Settings', path: '/settings', icon: <Settings size={20} /> },
   ];
 
-  const engineerNav = [
-    { name: 'Dashboard', path: '/engineer', icon: <Home size={20} /> },
-    { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} /> },
-    { name: 'History', path: '/engineer/history', icon: <History size={20} /> },
-    { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} /> },
-    { name: 'Profile', path: '/engineer/profile', icon: <UserCircle size={20} /> },
-  ];
-
-  const engineerMobileNav = [
-    { name: 'Home', path: '/engineer', icon: <Home size={22} /> },
-    { name: 'Jobs', path: '/engineer/jobs', icon: <ListTodo size={22} /> },
-    { name: 'History', path: '/engineer/history', icon: <History size={22} /> },
-    { name: 'Profile', path: '/engineer/profile', icon: <UserCircle size={22} /> },
-  ];
-
-  const navItems = role === 'admin' ? adminNav : engineerNav;
-
   return (
     <ThemeContext.Provider value={{ isDark }}>
       <div className="h-screen flex overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white">
@@ -157,11 +136,7 @@ export default function Layout({ children, role }) {
           <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
             <div className="flex items-center gap-3 min-w-0">
               {tenant.logo_url ? (
-                <img
-                  src={tenant.logo_url}
-                  alt={tenant.company_name}
-                  className="w-9 h-9 rounded-lg object-contain flex-shrink-0"
-                />
+                <img src={tenant.logo_url} alt={tenant.company_name} className="w-9 h-9 rounded-lg object-contain flex-shrink-0" />
               ) : (
                 <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0">
                   <span className="text-white font-bold text-sm">
@@ -179,7 +154,7 @@ export default function Layout({ children, role }) {
           </div>
 
           <nav className="p-4 space-y-1">
-            {navItems.map((item) => (
+            {adminNav.map((item) => (
               <button
                 key={item.name}
                 onClick={() => { navigate(item.path); setSidebarOpen(false); }}
@@ -205,7 +180,7 @@ export default function Layout({ children, role }) {
                 Network Operations Platform
               </div>
               <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden">
-                {role === 'admin' ? 'Admin' : 'Engineer'}
+                Admin
               </div>
             </div>
 
@@ -226,7 +201,7 @@ export default function Layout({ children, role }) {
                     <img src={avatar} alt="Profile" className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover shadow-lg border-2 border-blue-500" />
                   ) : (
                     <div className="w-9 h-9 md:w-10 md:h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
-                      {role === 'admin' ? 'A' : 'E'}
+                      A
                     </div>
                   )}
                 </button>
@@ -237,7 +212,7 @@ export default function Layout({ children, role }) {
                       <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{userInfo.name}</p>
                       <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
                     </div>
-                    <button onClick={() => navigate(role === 'admin' ? '/profile' : '/engineer/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                    <button onClick={() => navigate('/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
                       <UserCircle size={16} /> Profile
                     </button>
                     <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
@@ -249,28 +224,9 @@ export default function Layout({ children, role }) {
             </div>
           </header>
 
-          <main className={`flex-1 p-4 md:p-6 overflow-y-auto bg-gray-100 dark:bg-gray-900 ${role === 'engineer' ? 'pb-24 md:pb-6' : ''}`}>
+          <main className="flex-1 p-4 md:p-6 overflow-y-auto bg-gray-100 dark:bg-gray-900">
             {children}
           </main>
-
-          {role === 'engineer' && (
-            <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex justify-around items-center h-16 z-30">
-              {engineerMobileNav.map((item) => {
-                const isActive = location.pathname === item.path;
-                return (
-                  <button
-                    key={item.name}
-                    onClick={() => navigate(item.path)}
-                    className={`flex flex-col items-center justify-center gap-1 flex-1 h-full ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'
-                      }`}
-                  >
-                    {item.icon}
-                    <span className="text-[10px] font-medium">{item.name}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          )}
         </div>
       </div>
 

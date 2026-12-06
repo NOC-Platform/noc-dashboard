@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import Layout from './Layout';
 import { Building, MapPin, User, Plus } from 'lucide-react';
 
 export default function Customers() {
@@ -20,7 +19,7 @@ export default function Customers() {
   }, []);
 
   return (
-    <Layout role="admin">
+    <div>
       <div className="mb-4 md:mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
         <div>
           <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">Customer Directory</h1>
@@ -62,6 +61,6 @@ export default function Customers() {
           Add Your First Customer
         </button>
       </div>
-    </Layout>
+    </div>
   );
 }
