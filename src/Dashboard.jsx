@@ -84,15 +84,15 @@ export default function Dashboard() {
         <p className="text-gray-500 dark:text-gray-400">Real-time snapshot of your network operations.</p>
       </div>
 
-      {/* TOP STAT CARDS */}
+      {/* TOP STAT CARDS - BIGGER TEXT */}
       <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
         <div className="p-3 md:p-4 rounded-xl border shadow-sm flex items-center gap-2 md:gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
             <AlertTriangle size={20} />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-gray-500 font-medium truncate">Active Tickets</p>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{activeTickets.length}</h3>
+            <p className="text-sm text-gray-500 font-medium truncate">Active Tickets</p>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{activeTickets.length}</h3>
           </div>
         </div>
 
@@ -101,8 +101,8 @@ export default function Dashboard() {
             <CheckCircle size={20} />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-gray-500 font-medium truncate">Resolved</p>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{resolvedTickets.length}</h3>
+            <p className="text-sm text-gray-500 font-medium truncate">Resolved</p>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{resolvedTickets.length}</h3>
           </div>
         </div>
 
@@ -111,8 +111,8 @@ export default function Dashboard() {
             <Users size={20} />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-gray-500 font-medium truncate">Engineers Available</p>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{availableEngineers.length} / {technicians.length}</h3>
+            <p className="text-sm text-gray-500 font-medium truncate">Engineers</p>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{availableEngineers.length}/{technicians.length}</h3>
           </div>
         </div>
 
@@ -121,36 +121,23 @@ export default function Dashboard() {
             <Clock size={20} />
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-gray-500 font-medium truncate">SLA Breaches</p>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{slaBreaches.length}</h3>
+            <p className="text-sm text-gray-500 font-medium truncate">SLA Breaches</p>
+            <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{slaBreaches.length}</h3>
           </div>
         </div>
       </div>
 
       {/* MIDDLE CHARTS */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        {/* NEW HORIZONTAL BAR CHART */}
         <div className="lg:col-span-2 p-4 rounded-xl border shadow-sm bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <h2 className="text-lg font-bold mb-2 text-gray-900 dark:text-white">Top 8 Regions</h2>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              {/* layout="vertical" flips the chart - regions on Y-axis, bars extend horizontally */}
-              <BarChart
-                data={regionData}
-                layout="vertical"
-                margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-              >
+              <BarChart data={regionData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#374151" : "#e5e7eb"} horizontal={false} />
                 <XAxis type="number" stroke={isDark ? "#9ca3af" : "#4b5563"} allowDecimals={false} tick={{ fontSize: 12 }} />
-                <YAxis
-                  dataKey="name"
-                  type="category"
-                  stroke={isDark ? "#9ca3af" : "#4b5563"}
-                  tick={{ fontSize: 12 }}
-                  width={110}
-                />
+                <YAxis dataKey="name" type="category" stroke={isDark ? "#9ca3af" : "#4b5563"} tick={{ fontSize: 12 }} width={110} />
                 <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff', borderColor: isDark ? '#374151' : '#e5e7eb', color: isDark ? '#fff' : '#000' }} />
-                {/* barSize={20} makes bars thicker */}
                 <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0]} barSize={20} />
               </BarChart>
             </ResponsiveContainer>
@@ -195,7 +182,6 @@ export default function Dashboard() {
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">Recent Activity</h2>
             <button onClick={() => navigate('/jobs')} className="text-xs text-blue-500 hover:underline">View All</button>
           </div>
-
           <div className="overflow-y-auto max-h-[280px] pr-2 space-y-3">
             {recentActivity.map(t => (
               <div key={t.id} className="flex flex-col gap-1 pb-3 border-b border-gray-100 dark:border-gray-700 last:border-0">

@@ -56,6 +56,12 @@ export default function Settings() {
         setEmail(meRes.data.email || '');
         setRole(meRes.data.role === 'admin' ? 'Administrator' : (meRes.data.role || ''));
 
+        // Avatar from backend — this is the source of truth
+        if (meRes.data.avatar_url) {
+          setAvatar(meRes.data.avatar_url);
+          localStorage.setItem('avatar', meRes.data.avatar_url);
+        }
+
         // Branding
         setCompanyName(tenantRes.data.company_name || '');
         setOriginalCompanyName(tenantRes.data.company_name || '');
@@ -78,8 +84,8 @@ export default function Settings() {
     setTimeout(() => setMessage({ type: '', text: '' }), 4000);
   };
 
-  // ─── AVATAR UPLOAD ───
-  const handleAvatarUpload = (e) => {
+  // ─── AVATAR UPLOAD (persists to backend) ───
+  const handleAvatarUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     if (file.size > 500 * 1024) {
@@ -87,12 +93,21 @@ export default function Settings() {
       return;
     }
     const reader = new FileReader();
-    reader.onloadend = () => {
+    reader.onloadend = async () => {
       const dataUrl = reader.result;
       setAvatar(dataUrl);
-      localStorage.setItem('avatar', dataUrl);
-      window.dispatchEvent(new Event('storage'));
-      flash('success', 'Profile picture updated!');
+      try {
+        await axios.put(
+          `${API_URL}/auth/me/avatar`,
+          { avatar_url: dataUrl },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        localStorage.setItem('avatar', dataUrl);
+        window.dispatchEvent(new Event('storage'));
+        flash('success', 'Profile picture updated!');
+      } catch (err) {
+        flash('error', 'Failed to save picture. Try again.');
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -239,7 +254,6 @@ export default function Settings() {
             <User size={20} /> Profile
           </h2>
 
-          {/* FIX #3: Profile Picture Upload */}
           <div className="flex items-center gap-4 pb-4 mb-4 border-b border-gray-200 dark:border-gray-700">
             <div className="relative">
               {avatar ? (
