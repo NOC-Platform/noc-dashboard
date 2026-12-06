@@ -2,15 +2,17 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import Layout from './Layout';
-import { useTheme } from './ThemeContext'; // Import Theme Hook
+import { useTheme } from './ThemeContext';
 import { 
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, 
   LineChart, Line, PieChart, Pie, Cell, Legend 
 } from 'recharts';
 import { AlertTriangle, CheckCircle, Users, Clock } from 'lucide-react';
 
-export default function Dashboard() { // Removed the isDark prop
-  const { isDark } = useTheme(); // Get theme from Context
+export default function Dashboard() {
+  const theme = useTheme();
+  // Fallback to dark mode if context is undefined to prevent crash
+  const isDark = theme && theme.isDark !== undefined ? theme.isDark : true; 
   
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
@@ -25,17 +27,29 @@ export default function Dashboard() { // Removed the isDark prop
       try {
         const ticketsRes = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${token}` } });
         const techRes = await axios.get(`${API_URL}/technicians/`, { headers: { Authorization: `Bearer ${token}` } });
-        setTickets(ticketsRes.data);
-        setTechnicians(techRes.data);
+        setTickets(ticketsRes.data || []);
+        setTechnicians(techRes.data || []);
       } catch (err) {
-        console.error(err);
+        console.error("Fetch error:", err);
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, []);
+  }, [token]);
 
+  // If loading, show a nice spinner inside the layout
+  if (loading) {
+    return (
+      <Layout role="admin">
+        <div className="flex items-center justify-center h-full">
+          <p className={`text-lg font-medium ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Loading Dashboard...</p>
+        </div>
+      </Layout>
+    );
+  }
+
+  // --- CALCULATIONS (WITH SAFE FALLBACKS) ---
   const activeTickets = tickets.filter(t => t.status !== 'resolved' && t.status !== 'closed');
   const resolvedTickets = tickets.filter(t => t.status === 'resolved' || t.status === 'closed');
   const slaBreaches = tickets.filter(t => t.sla_breached && t.status !== 'resolved');
@@ -66,8 +80,6 @@ export default function Dashboard() { // Removed the isDark prop
 
   const recentActivity = tickets.slice(0, 10);
 
-  if (loading) return <Layout role="admin"><p className="text-gray-500">Loading Analytics...</p></Layout>;
-
   return (
     <Layout role="admin">
       <div className="mb-6">
@@ -77,6 +89,7 @@ export default function Dashboard() { // Removed the isDark prop
 
       {/* TOP STAT CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        {/* Card 1 */}
         <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
             <AlertTriangle size={20} />
@@ -87,6 +100,7 @@ export default function Dashboard() { // Removed the isDark prop
           </div>
         </div>
 
+        {/* Card 2 */}
         <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 shrink-0">
             <CheckCircle size={20} />
@@ -97,6 +111,7 @@ export default function Dashboard() { // Removed the isDark prop
           </div>
         </div>
 
+        {/* Card 3 */}
         <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="w-10 h-10 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600 dark:text-orange-400 shrink-0">
             <Users size={20} />
@@ -107,6 +122,7 @@ export default function Dashboard() { // Removed the isDark prop
           </div>
         </div>
 
+        {/* Card 4 */}
         <div className={`p-4 rounded-xl border shadow-sm flex items-center gap-4 ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
           <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
             <Clock size={20} />
