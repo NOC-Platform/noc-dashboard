@@ -27,7 +27,7 @@ export default function Layout({ children, role }) {
     navigate('/');
   };
 
-const navItems = role === 'admin' ? [
+  const navItems = role === 'admin' ? [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
     { name: 'Engineers', path: '/admin', icon: <Users size={20} /> },
@@ -49,18 +49,18 @@ const navItems = role === 'admin' ? [
         <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
-      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200 shadow-sm'}`}>
         <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
           <h1 className="text-xl font-black tracking-wider text-blue-600 dark:text-blue-500">NOC PLATFORM</h1>
           <button className="md:hidden" onClick={() => setSidebarOpen(false)}><X size={20}/></button>
         </div>
         
-        <nav className="flex-1 p-4 space-y-2 overflow-y-auto h-[calc(100vh-80px)]">
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto h-[calc(100vh-80px)]">
           {navItems.map((item) => (
             <button
               key={item.name}
               onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors font-medium ${
+              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
                 location.pathname === item.path 
                   ? 'bg-blue-600 text-white shadow-md' 
                   : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
@@ -120,8 +120,9 @@ const navItems = role === 'admin' ? [
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-          {children}
+        <main className={`flex-1 p-4 md:p-6 overflow-y-auto ${isDark ? 'bg-gray-900' : 'bg-gray-100'}`}>
+          {/* PASS isDark AS PROP TO CHILDREN */}
+          {React.cloneElement(children, { isDark })} 
         </main>
       </div>
     </div>
