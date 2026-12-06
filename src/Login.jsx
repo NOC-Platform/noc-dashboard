@@ -87,6 +87,8 @@ export default function Login() {
       setTimeout(() => {
         if (role === 'technician') {
           navigate('/engineer', { replace: true });
+        } else if (role === 'dispatcher') {
+          navigate('/dispatcher', { replace: true });
         } else {
           navigate('/dashboard', { replace: true });
         }
@@ -214,8 +216,8 @@ export default function Login() {
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="new-email"
                 className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
-                    ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                    : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                  ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                  : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                   }`}
                 placeholder="you@company.com"
               />
@@ -236,8 +238,8 @@ export default function Login() {
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="new-password"
                   className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
-                      ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                    ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                    : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                     }`}
                   placeholder="Enter your password"
                 />
@@ -253,8 +255,8 @@ export default function Login() {
 
             {error && (
               <div className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${isDark
-                  ? 'bg-red-900/20 border-red-500/50 text-red-300'
-                  : 'bg-red-50 border-red-300 text-red-700'
+                ? 'bg-red-900/20 border-red-500/50 text-red-300'
+                : 'bg-red-50 border-red-300 text-red-700'
                 }`}>
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <span>{error}</span>

@@ -15,6 +15,10 @@ import EngineerJobs from './EngineerJobs';
 import EngineerJobDetail from './EngineerJobDetail';
 import EngineerPerformance from './EngineerPerformance';
 import EngineerProfile from './EngineerProfile';
+import DispatcherDashboard from './pages/dispatcher/DispatcherDashboard';
+import DispatcherJobs from './pages/dispatcher/DispatcherJobs';
+import DispatcherEngineers from './pages/dispatcher/DispatcherEngineers';
+import DispatcherProfile from './pages/dispatcher/DispatcherProfile';
 
 function App() {
   const isAuthenticated = !!localStorage.getItem('token');
@@ -39,7 +43,10 @@ function App() {
         <Route path="/engineer/jobs/:id" element={isAuthenticated ? <EngineerJobDetail /> : <Navigate to="/" />} />
         <Route path="/engineer/performance" element={isAuthenticated ? <EngineerPerformance /> : <Navigate to="/" />} />
         <Route path="/engineer/profile" element={isAuthenticated ? <EngineerProfile /> : <Navigate to="/" />} />
-
+        <Route path="/dispatcher" element={isAuthenticated ? <DispatcherDashboard /> : <Navigate to="/" />} />
+        <Route path="/dispatcher/jobs" element={isAuthenticated ? <DispatcherJobs /> : <Navigate to="/" />} />
+        <Route path="/dispatcher/engineers" element={isAuthenticated ? <DispatcherEngineers /> : <Navigate to="/" />} />
+        <Route path="/dispatcher/profile" element={isAuthenticated ? <DispatcherProfile /> : <Navigate to="/" />} />
       </Routes>
     </BrowserRouter>
   );
