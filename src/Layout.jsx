@@ -20,7 +20,7 @@ export default function Layout({ children, role }) {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // Fetch real user profile
+  // Fetch profile on role change AND on pathname change (ensures fresh data)
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -43,8 +43,8 @@ export default function Layout({ children, role }) {
         setUserInfo({ name: 'User', email: '' });
       }
     };
-    fetchProfile();
-  }, [role, token]);
+    if (token) fetchProfile();
+  }, [role, location.pathname, token]);
 
   // Re-read avatar
   useEffect(() => {
@@ -104,7 +104,6 @@ export default function Layout({ children, role }) {
   return (
     <ThemeContext.Provider value={{ isDark }}>
       <div className="h-screen flex overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white">
-
         {sidebarOpen && (
           <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
         )}
@@ -170,10 +169,10 @@ export default function Layout({ children, role }) {
                 </button>
 
                 {showProfileMenu && (
-                  <div className="absolute right-0 mt-2 w-48 rounded-lg shadow-xl z-50 overflow-hidden border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+                  <div className="absolute right-0 mt-2 w-56 rounded-lg shadow-xl z-50 overflow-hidden border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
                     <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-                      <p className="text-sm font-bold text-gray-900 dark:text-white">{userInfo.name}</p>
-                      <p className="text-xs text-gray-500">{userInfo.email}</p>
+                      <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{userInfo.name}</p>
+                      <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
                     </div>
                     <button onClick={() => navigate(role === 'admin' ? '/profile' : '/engineer/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
                       <UserCircle size={16} /> Profile
