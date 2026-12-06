@@ -85,8 +85,8 @@ export default function Dashboard() {
       </div>
 
       {/* TOP STAT CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="p-4 rounded-xl border shadow-sm flex items-center gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
+        <div className="p-3 md:p-4 rounded-xl border shadow-sm flex items-center gap-2 md:gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
             <AlertTriangle size={20} />
           </div>
@@ -96,7 +96,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="p-4 rounded-xl border shadow-sm flex items-center gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+        <div className="p-3 md:p-4 rounded-xl border shadow-sm flex items-center gap-2 md:gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 shrink-0">
             <CheckCircle size={20} />
           </div>
@@ -106,7 +106,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="p-4 rounded-xl border shadow-sm flex items-center gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+        <div className="p-3 md:p-4 rounded-xl border shadow-sm flex items-center gap-2 md:gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600 dark:text-orange-400 shrink-0">
             <Users size={20} />
           </div>
@@ -116,7 +116,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="p-4 rounded-xl border shadow-sm flex items-center gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+        <div className="p-3 md:p-4 rounded-xl border shadow-sm flex items-center gap-2 md:gap-4 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
           <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
             <Clock size={20} />
           </div>
@@ -135,19 +135,19 @@ export default function Dashboard() {
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               {/* layout="vertical" flips the chart - regions on Y-axis, bars extend horizontally */}
-              <BarChart 
-                data={regionData} 
-                layout="vertical" 
+              <BarChart
+                data={regionData}
+                layout="vertical"
                 margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#374151" : "#e5e7eb"} horizontal={false} />
                 <XAxis type="number" stroke={isDark ? "#9ca3af" : "#4b5563"} allowDecimals={false} tick={{ fontSize: 12 }} />
-                <YAxis 
-                  dataKey="name" 
-                  type="category" 
-                  stroke={isDark ? "#9ca3af" : "#4b5563"} 
-                  tick={{ fontSize: 12 }} 
-                  width={110} 
+                <YAxis
+                  dataKey="name"
+                  type="category"
+                  stroke={isDark ? "#9ca3af" : "#4b5563"}
+                  tick={{ fontSize: 12 }}
+                  width={110}
                 />
                 <Tooltip contentStyle={{ backgroundColor: isDark ? '#1f2937' : '#fff', borderColor: isDark ? '#374151' : '#e5e7eb', color: isDark ? '#fff' : '#000' }} />
                 {/* barSize={20} makes bars thicker */}
