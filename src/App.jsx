@@ -21,6 +21,7 @@ import DispatcherEngineers from './pages/dispatcher/DispatcherEngineers';
 import DispatcherProfile from './pages/dispatcher/DispatcherProfile';
 import AdminLayout from './AdminLayout';
 import DispatcherLayout from './layouts/DispatcherLayout';
+import DispatcherSLA from './pages/dispatcher/DispatcherSLA';
 
 function App() {
   const isAuthenticated = !!localStorage.getItem('token');
@@ -52,7 +53,7 @@ function App() {
         {/* DISPATCHER SHARED PAGES */}
         <Route path="/dispatcher/closed-jobs" element={auth(<DispatcherLayout><ClosedJobs /></DispatcherLayout>)} />
         <Route path="/dispatcher/analytics" element={auth(<DispatcherLayout><Analytics /></DispatcherLayout>)} />
-        <Route path="/dispatcher/sla" element={auth(<DispatcherLayout><SLAPage /></DispatcherLayout>)} />
+        <Route path="/dispatcher/sla-breaches" element={auth(<DispatcherLayout><DispatcherSLA /></DispatcherLayout>)} />
         <Route path="/dispatcher/customers" element={auth(<DispatcherLayout><Customers /></DispatcherLayout>)} />
         <Route path="/dispatcher/logs" element={auth(<DispatcherLayout><SystemLogs /></DispatcherLayout>)} />
 

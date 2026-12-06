@@ -102,13 +102,14 @@ export default function DispatcherLayout({ children }) {
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
   // ALL SHARED PAGES USE /dispatcher/* PREFIX
+  // SLA now points to the dedicated SLA breaches page
   const dispatcherNav = [
     { name: 'Dashboard', path: '/dispatcher', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/dispatcher/jobs', icon: <Wrench size={20} /> },
     { name: 'Engineers', path: '/dispatcher/engineers', icon: <Users size={20} /> },
     { name: 'Closed Jobs', path: '/dispatcher/closed-jobs', icon: <CheckCircle size={20} /> },
     { name: 'Analytics', path: '/dispatcher/analytics', icon: <BarChart2 size={20} /> },
-    { name: 'SLA Reports', path: '/dispatcher/sla', icon: <Clock size={20} /> },
+    { name: 'SLA Breaches', path: '/dispatcher/sla-breaches', icon: <Clock size={20} /> },
     { name: 'Customers', path: '/dispatcher/customers', icon: <Building size={20} /> },
     { name: 'System Logs', path: '/dispatcher/logs', icon: <FileText size={20} /> },
   ];
