@@ -13,12 +13,40 @@ export default function Layout({ children, role }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
+  const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
 
-  const [isDark, setIsDark] = useState(() => {
-    return localStorage.getItem('theme') !== 'light';
-  });
+  const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
 
-  // Re-read avatar when it changes (storage event + polling fallback)
+  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const token = localStorage.getItem('token');
+
+  // Fetch real user profile
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const endpoint = role === 'engineer'
+          ? `${API_URL}/engineer/me`
+          : `${API_URL}/auth/me`;
+        const res = await fetch(endpoint, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setUserInfo({
+            name: data.name || data.full_name || 'User',
+            email: data.email || ''
+          });
+        } else {
+          setUserInfo({ name: 'User', email: 'Not available' });
+        }
+      } catch (err) {
+        setUserInfo({ name: 'User', email: '' });
+      }
+    };
+    fetchProfile();
+  }, [role, token]);
+
+  // Re-read avatar
   useEffect(() => {
     const handler = () => setAvatar(localStorage.getItem('avatar'));
     window.addEventListener('storage', handler);
@@ -144,8 +172,8 @@ export default function Layout({ children, role }) {
                 {showProfileMenu && (
                   <div className="absolute right-0 mt-2 w-48 rounded-lg shadow-xl z-50 overflow-hidden border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
                     <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-                      <p className="text-sm font-bold text-gray-900 dark:text-white">Test User</p>
-                      <p className="text-xs text-gray-500">tech1@testisp.com</p>
+                      <p className="text-sm font-bold text-gray-900 dark:text-white">{userInfo.name}</p>
+                      <p className="text-xs text-gray-500">{userInfo.email}</p>
                     </div>
                     <button onClick={() => navigate(role === 'admin' ? '/profile' : '/engineer/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
                       <UserCircle size={16} /> Profile
