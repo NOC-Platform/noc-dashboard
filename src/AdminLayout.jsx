@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Wrench, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
-  FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity
+  FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity, UserCog
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
