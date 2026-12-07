@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Search, CheckCircle } from 'lucide-react';
+import TicketDetailModal from './components/TicketDetailModal';
 
 const ALL_REGIONS = [
   'Ahafo', 'Ashanti', 'Bono', 'Bono East', 'Central', 'Eastern',
@@ -14,6 +15,7 @@ export default function ClosedJobs() {
   const [regionFilter, setRegionFilter] = useState('all');
   const [engineerFilter, setEngineerFilter] = useState('all');
   const [engineers, setEngineers] = useState([]);
+  const [selectedTicketId, setSelectedTicketId] = useState(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
@@ -27,6 +29,8 @@ export default function ClosedJobs() {
       setEngineers(techsRes.data);
     };
     fetchData();
+    const interval = setInterval(fetchData, 5000);
+    return () => clearInterval(interval);
   }, []);
 
   const filteredTickets = tickets.filter(ticket => {
@@ -44,7 +48,6 @@ export default function ClosedJobs() {
       </div>
 
       <div className="rounded-lg border overflow-hidden bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex flex-col flex-1 min-h-0">
-        {/* Filters */}
         <div className="p-3 md:p-4 border-b border-gray-200 dark:border-gray-700 flex flex-col md:flex-row gap-2 shrink-0">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-2.5 text-gray-500" size={16} />
@@ -66,7 +69,6 @@ export default function ClosedJobs() {
           </select>
         </div>
 
-        {/* Scrollable table */}
         <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 z-10 border-b uppercase text-xs bg-gray-50 border-gray-200 text-gray-500 dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400">
@@ -84,8 +86,12 @@ export default function ClosedJobs() {
                 filteredTickets.map(t => {
                   const engineer = engineers.find(e => e.id === t.assigned_technician_id);
                   return (
-                    <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                      <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{t.title}</td>
+                    <tr
+                      key={t.id}
+                      className="hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer"
+                      onClick={() => setSelectedTicketId(t.id)}
+                    >
+                      <td className="px-6 py-4 font-medium text-gray-900 dark:text-white hover:underline">{t.title}</td>
                       <td className="px-6 py-4 text-gray-600 dark:text-gray-400">{t.region}</td>
                       <td className="px-6 py-4 text-gray-600 dark:text-gray-400">{engineer ? engineer.name : 'Unknown'}</td>
                       <td className="px-6 py-4 text-gray-500 text-xs">{t.resolved_at ? new Date(t.resolved_at).toLocaleString() : 'N/A'}</td>
@@ -97,6 +103,13 @@ export default function ClosedJobs() {
           </table>
         </div>
       </div>
+
+      {selectedTicketId && (
+        <TicketDetailModal
+          ticketId={selectedTicketId}
+          onClose={() => setSelectedTicketId(null)}
+        />
+      )}
     </div>
   );
 }

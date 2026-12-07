@@ -124,6 +124,7 @@ export default function AdminLayout({ children }) {
     { name: 'Dispatcher Activity', path: '/dispatcher-activity', icon: <Activity size={20} /> },
     { name: 'System Logs', path: '/logs', icon: <FileText size={20} /> },
     { name: 'Settings', path: '/settings', icon: <Settings size={20} /> },
+    { name: 'Dispatchers', path: '/dispatchers', icon: <UserCog size={20} /> },
   ];
 
   return (

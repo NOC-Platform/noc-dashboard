@@ -27,6 +27,7 @@ import SystemLogsAudit from './pages/admin/SystemLogs';
 import AdminLayout from './AdminLayout';
 import DispatcherLayout from './layouts/DispatcherLayout';
 import EngineerLayout from './layouts/EngineerLayout';
+import DispatcherManagement from './pages/admin/DispatcherManagement';
 
 function App() {
   const isAuthenticated = !!localStorage.getItem('token');
@@ -64,6 +65,7 @@ function App() {
         <Route path="/dispatcher/sla-breaches" element={auth(<DispatcherLayout><DispatcherSLA /></DispatcherLayout>)} />
         <Route path="/dispatcher/customers" element={auth(<DispatcherLayout><Customers /></DispatcherLayout>)} />
         <Route path="/dispatcher/logs" element={auth(<DispatcherLayout><SystemLogs /></DispatcherLayout>)} />
+        <Route path="/dispatchers" element={auth(<AdminLayout><DispatcherManagement /></AdminLayout>)} />
 
         {/* ═══════════ ENGINEER ROUTES ═══════════ */}
         <Route path="/engineer" element={auth(<EngineerLayout><EngineerDashboard /></EngineerLayout>)} />
