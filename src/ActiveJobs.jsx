@@ -2,12 +2,14 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Clock, Filter } from 'lucide-react';
 import { useTheme } from './ThemeContext';
+import TicketDetailModal from './components/TicketDetailModal';
 
 export default function ActiveJobs() {
   const { isDark } = useTheme();
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
   const [regionFilter, setRegionFilter] = useState('all');
+  const [selectedTicketId, setSelectedTicketId] = useState(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
@@ -123,7 +125,7 @@ export default function ActiveJobs() {
                       {ticket.severity}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-6 py-4 cursor-pointer" onClick={() => setSelectedTicketId(ticket.id)}>
                     <div className="font-medium hover:underline text-gray-900 dark:text-white">{ticket.title}</div>
                     <div className="text-xs mt-1 truncate max-w-xs opacity-70 text-gray-500 dark:text-gray-400">{ticket.description}</div>
                   </td>
@@ -151,6 +153,14 @@ export default function ActiveJobs() {
           </table>
         </div>
       </div>
+
+      {/* MODAL */}
+      {selectedTicketId && (
+        <TicketDetailModal
+          ticketId={selectedTicketId}
+          onClose={() => setSelectedTicketId(null)}
+        />
+      )}
     </div>
   );
 }

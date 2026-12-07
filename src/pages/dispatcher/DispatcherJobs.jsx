@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Filter, Clock } from 'lucide-react';
+import TicketDetailModal from '../../components/TicketDetailModal';
 
 const ALL_REGIONS = [
   'Ahafo', 'Ashanti', 'Bono', 'Bono East', 'Central', 'Eastern',
@@ -14,6 +15,7 @@ export default function DispatcherJobs() {
   const [regionFilter, setRegionFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [selectedTicketId, setSelectedTicketId] = useState(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
@@ -102,7 +104,6 @@ export default function DispatcherJobs() {
     if (regionFilter !== 'all' && t.region !== regionFilter) return false;
     if (statusFilter === 'unassigned' && t.assigned_technician_id) return false;
     if (statusFilter === 'assigned' && !t.assigned_technician_id) return false;
-    // FIX: use t.sla_breached, not a filter on a nonexistent field
     if (statusFilter === 'breached' && !t.sla_breached) return false;
     return true;
   });
@@ -175,8 +176,8 @@ export default function DispatcherJobs() {
                         {t.severity}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-gray-900 dark:text-white">{t.title}</div>
+                    <td className="px-4 py-3 cursor-pointer" onClick={() => setSelectedTicketId(t.id)}>
+                      <div className="font-medium text-gray-900 dark:text-white hover:underline">{t.title}</div>
                       <div className="text-xs text-gray-500 truncate max-w-xs">{t.description}</div>
                     </td>
                     <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{t.region}</td>
@@ -217,6 +218,14 @@ export default function DispatcherJobs() {
           </table>
         </div>
       </div>
+
+      {/* ENHANCED TICKET DETAIL MODAL */}
+      {selectedTicketId && (
+        <TicketDetailModal
+          ticketId={selectedTicketId}
+          onClose={() => setSelectedTicketId(null)}
+        />
+      )}
     </div>
   );
 }
