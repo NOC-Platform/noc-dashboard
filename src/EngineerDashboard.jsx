@@ -14,11 +14,13 @@ export default function EngineerDashboard() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
+  // Real-time clock
   useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(interval);
   }, []);
 
+  // Fetch data + auto-refresh every 5s
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -37,6 +39,8 @@ export default function EngineerDashboard() {
       }
     };
     fetchData();
+    const interval = setInterval(fetchData, 5000);
+    return () => clearInterval(interval);
   }, []);
 
   const getSeverityColor = (severity) => {

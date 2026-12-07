@@ -13,6 +13,7 @@ export default function EngineerJobs() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
+  // Fetch data + auto-refresh every 5s
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -23,6 +24,8 @@ export default function EngineerJobs() {
       }
     };
     fetchData();
+    const interval = setInterval(fetchData, 5000);
+    return () => clearInterval(interval);
   }, []);
 
   const getSeverityColor = (severity) => {

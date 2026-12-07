@@ -44,7 +44,7 @@ export default function DispatcherSLA() {
 
     useEffect(() => {
         fetchBreaches();
-        const interval = setInterval(fetchBreaches, 15000);
+        const interval = setInterval(fetchBreaches, 5000);
         return () => clearInterval(interval);
     }, []);
 

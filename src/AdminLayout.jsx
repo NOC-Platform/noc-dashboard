@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Wrench, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
-  FileText, Settings, Clock, AlertTriangle
+  FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
@@ -29,7 +29,6 @@ export default function AdminLayout({ children }) {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // Fetch tenant branding
   useEffect(() => {
     const fetchTenant = async () => {
       try {
@@ -52,7 +51,6 @@ export default function AdminLayout({ children }) {
     if (token) fetchTenant();
   }, [token]);
 
-  // Fetch profile + avatar from backend
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -83,7 +81,6 @@ export default function AdminLayout({ children }) {
     if (token) fetchProfile();
   }, [location.pathname, token]);
 
-  // Re-read avatar
   useEffect(() => {
     const handler = () => setAvatar(localStorage.getItem('avatar'));
     window.addEventListener('storage', handler);
@@ -113,14 +110,18 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
+  // UPDATED ADMIN NAV — added Pending Jobs, Performance, Dispatcher Activity
   const adminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
+    { name: 'Pending Jobs', path: '/pending-jobs', icon: <Clock size={20} /> },
     { name: 'Engineers', path: '/admin', icon: <Users size={20} /> },
     { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} /> },
     { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} /> },
-    { name: 'SLA Reports', path: '/sla', icon: <Clock size={20} /> },
+    { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} /> },
+    { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} /> },
     { name: 'Customers', path: '/customers', icon: <Building size={20} /> },
+    { name: 'Dispatcher Activity', path: '/dispatcher-activity', icon: <Activity size={20} /> },
     { name: 'System Logs', path: '/logs', icon: <FileText size={20} /> },
     { name: 'Settings', path: '/settings', icon: <Settings size={20} /> },
   ];
@@ -244,16 +245,10 @@ export default function AdminLayout({ children }) {
                 {countdown === 1 ? 'second' : 'seconds'} due to inactivity.
               </p>
               <div className="flex gap-3">
-                <button
-                  onClick={abortLogout}
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg font-bold transition"
-                >
+                <button onClick={abortLogout} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg font-bold transition">
                   Stay Logged In
                 </button>
-                <button
-                  onClick={handleLogout}
-                  className="flex-1 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold transition"
-                >
+                <button onClick={handleLogout} className="flex-1 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold transition">
                   Log Out Now
                 </button>
               </div>

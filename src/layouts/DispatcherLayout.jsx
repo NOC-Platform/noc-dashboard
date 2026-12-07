@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Wrench, Users, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
-  FileText, Clock, AlertTriangle
+  FileText, Clock, AlertTriangle, TrendingUp
 } from 'lucide-react';
 import { ThemeContext } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
@@ -101,14 +101,15 @@ export default function DispatcherLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // ALL SHARED PAGES USE /dispatcher/* PREFIX
-  // SLA now points to the dedicated SLA breaches page
+  // UPDATED DISPATCHER NAV — added Pending Jobs, Performance
   const dispatcherNav = [
     { name: 'Dashboard', path: '/dispatcher', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/dispatcher/jobs', icon: <Wrench size={20} /> },
+    { name: 'Pending Jobs', path: '/dispatcher/pending-jobs', icon: <Clock size={20} /> },
     { name: 'Engineers', path: '/dispatcher/engineers', icon: <Users size={20} /> },
     { name: 'Closed Jobs', path: '/dispatcher/closed-jobs', icon: <CheckCircle size={20} /> },
     { name: 'Analytics', path: '/dispatcher/analytics', icon: <BarChart2 size={20} /> },
+    { name: 'Performance', path: '/dispatcher/performance', icon: <TrendingUp size={20} /> },
     { name: 'SLA Breaches', path: '/dispatcher/sla-breaches', icon: <Clock size={20} /> },
     { name: 'Customers', path: '/dispatcher/customers', icon: <Building size={20} /> },
     { name: 'System Logs', path: '/dispatcher/logs', icon: <FileText size={20} /> },
@@ -233,16 +234,10 @@ export default function DispatcherLayout({ children }) {
                 {countdown === 1 ? 'second' : 'seconds'} due to inactivity.
               </p>
               <div className="flex gap-3">
-                <button
-                  onClick={abortLogout}
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg font-bold transition"
-                >
+                <button onClick={abortLogout} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg font-bold transition">
                   Stay Logged In
                 </button>
-                <button
-                  onClick={handleLogout}
-                  className="flex-1 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold transition"
-                >
+                <button onClick={handleLogout} className="flex-1 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold transition">
                   Log Out Now
                 </button>
               </div>
