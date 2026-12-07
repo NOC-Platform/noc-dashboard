@@ -185,7 +185,7 @@ export default function AdminLayout({ children }) {
               >
                 <div className="flex items-center gap-3">
                   <UserCog size={20} />
-                  <span>Dispatcher Management</span>
+                  <span>Dispatcher Mgmt</span>
                 </div>
                 <ChevronDown 
                   size={16} 
