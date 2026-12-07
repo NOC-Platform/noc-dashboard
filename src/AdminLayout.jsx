@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Wrench, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
   FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity, UserCog,
-  ChevronDown // <-- ADDED THIS
+  ChevronDown
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
@@ -14,8 +14,6 @@ export default function AdminLayout({ children }) {
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  
-  // NEW STATE FOR DROPDOWN
   const [dispatcherMenuOpen, setDispatcherMenuOpen] = useState(false);
 
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
@@ -115,12 +113,13 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // UPDATED ADMIN NAV 
+  // UPDATED ADMIN NAV: We inject the dropdown right after "Engineers"
   const adminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
     { name: 'Pending Jobs', path: '/pending-jobs', icon: <Clock size={20} /> },
     { name: 'Engineers', path: '/admin', icon: <Users size={20} /> },
+    { name: 'Dispatcher Management', isDropdown: true, icon: <UserCog size={20} /> }, // <--- MOVED HERE
     { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} /> },
     { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} /> },
     { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} /> },
@@ -159,70 +158,75 @@ export default function AdminLayout({ children }) {
           </div>
 
           <nav className="p-4 space-y-1">
-            {adminNav.map((item) => (
-              <button
-                key={item.name}
-                onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                  }`}
-              >
-                {item.icon}
-                <span>{item.name}</span>
-              </button>
-            ))}
+            {adminNav.map((item) => {
+              // If the item is the dropdown, render it here
+              if (item.isDropdown) {
+                return (
+                  <div key={item.name} className="pt-1">
+                    <button
+                      onClick={() => setDispatcherMenuOpen(!dispatcherMenuOpen)}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
+                        location.pathname === '/dispatchers' || location.pathname === '/dispatcher-activity'
+                          ? 'bg-blue-600 text-white shadow-md'
+                          : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        {item.icon}
+                        <span>{item.name}</span>
+                      </div>
+                      <ChevronDown 
+                        size={16} 
+                        className={`transition-transform duration-200 ${dispatcherMenuOpen ? 'rotate-180' : ''}`} 
+                      />
+                    </button>
 
-            {/* --- NEW DISPATCHER MANAGEMENT DROPDOWN --- */}
-            <div className="pt-1">
-              <button
-                onClick={() => setDispatcherMenuOpen(!dispatcherMenuOpen)}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
-                  location.pathname === '/dispatchers' || location.pathname === '/dispatcher-activity'
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <UserCog size={20} />
-                  <span>Dispatcher Mgmt</span>
-                </div>
-                <ChevronDown 
-                  size={16} 
-                  className={`transition-transform duration-200 ${dispatcherMenuOpen ? 'rotate-180' : ''}`} 
-                />
-              </button>
+                    {/* Dropdown Items */}
+                    {dispatcherMenuOpen && (
+                      <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
+                        <button
+                          onClick={() => { navigate('/dispatchers'); setSidebarOpen(false); }}
+                          className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-colors text-sm ${
+                            location.pathname === '/dispatchers'
+                              ? 'text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/20'
+                              : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'
+                          }`}
+                        >
+                          <UserCog size={16} />
+                          <span>Dispatchers</span>
+                        </button>
+                        <button
+                          onClick={() => { navigate('/dispatcher-activity'); setSidebarOpen(false); }}
+                          className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-colors text-sm ${
+                            location.pathname === '/dispatcher-activity'
+                              ? 'text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/20'
+                              : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'
+                          }`}
+                        >
+                          <Activity size={16} />
+                          <span>Dispatcher Activity</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
 
-              {/* Dropdown Items */}
-              {dispatcherMenuOpen && (
-                <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
-                  <button
-                    onClick={() => { navigate('/dispatchers'); setSidebarOpen(false); }}
-                    className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-colors text-sm ${
-                      location.pathname === '/dispatchers'
-                        ? 'text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/20'
-                        : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'
+              // Standard link for the rest
+              return (
+                <button
+                  key={item.name}
+                  onClick={() => { navigate(item.path); setSidebarOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
+                      ? 'bg-blue-600 text-white shadow-md'
+                      : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
                     }`}
-                  >
-                    <UserCog size={16} />
-                    <span>Dispatchers</span>
-                  </button>
-                  <button
-                    onClick={() => { navigate('/dispatcher-activity'); setSidebarOpen(false); }}
-                    className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-colors text-sm ${
-                      location.pathname === '/dispatcher-activity'
-                        ? 'text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/20'
-                        : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'
-                    }`}
-                  >
-                    <Activity size={16} />
-                    <span>Dispatcher Activity</span>
-                  </button>
-                </div>
-              )}
-            </div>
-            {/* --- END OF DROPDOWN --- */}
-
+                >
+                  {item.icon}
+                  <span>{item.name}</span>
+                </button>
+              );
+            })}
           </nav>
         </aside>
 
