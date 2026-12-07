@@ -119,7 +119,7 @@ export default function AdminLayout({ children }) {
     { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
     { name: 'Pending Jobs', path: '/pending-jobs', icon: <Clock size={20} /> },
     { name: 'Engineers', path: '/admin', icon: <Users size={20} /> },
-    { name: 'Dispatcher Management', isDropdown: true, icon: <UserCog size={20} /> }, // <--- MOVED HERE
+    { name: 'Dispatcher Mgmt', isDropdown: true, icon: <UserCog size={20} /> }, // <--- MOVED HERE
     { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} /> },
     { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} /> },
     { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} /> },
