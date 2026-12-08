@@ -1,17 +1,17 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Building2, Search, MoreVertical } from 'lucide-react';
+import { Building2, Users, Ticket, Activity, TrendingUp } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
 
 export default function SuperAdminDashboard() {
   const { theme } = useSuperAdminTheme();
   const [tenants, setTenants] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const isDark = theme === 'dark';
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
-  const isDark = theme === 'dark';
 
   useEffect(() => {
     const fetchTenants = async () => {
@@ -21,7 +21,7 @@ export default function SuperAdminDashboard() {
         });
         setTenants(res.data);
       } catch (err) {
-        console.error('Failed to fetch tenants', err);
+        console.error(err);
       } finally {
         setLoading(false);
       }
@@ -29,85 +29,128 @@ export default function SuperAdminDashboard() {
     fetchTenants();
   }, [token]);
 
-  const filteredTenants = tenants.filter(t => 
-    t.name.toLowerCase().includes(search.toLowerCase())
-  );
+  // MOCK DATA FOR CHARTS (To be replaced with real API data later)
+  const usageData = [
+    { name: 'Jan', tickets: 400, users: 240 },
+    { name: 'Feb', tickets: 300, users: 139 },
+    { name: 'Mar', tickets: 200, users: 980 },
+    { name: 'Apr', tickets: 278, users: 390 },
+    { name: 'May', tickets: 189, users: 480 },
+    { name: 'Jun', tickets: 239, users: 380 },
+  ];
 
-  const getStatusColor = (status) => {
-    if (status === 'active') return 'bg-green-500/10 text-green-500 border-green-500/20';
-    if (status === 'past_due') return 'bg-orange-500/10 text-orange-500 border-orange-500/20';
-    return 'bg-red-500/10 text-red-500 border-red-500/20';
+  const tierData = [
+    { name: 'Starter', value: tenants.filter(t => t.subscription_tier === 'starter').length || 1 },
+    { name: 'Growth', value: tenants.filter(t => t.subscription_tier === 'growth').length || 0 },
+    { name: 'Enterprise', value: tenants.filter(t => t.subscription_tier === 'enterprise').length || 0 },
+  ];
+
+  const COLORS = ['#6366f1', '#10b981', '#f59e0b'];
+
+  const tooltipStyle = { 
+    backgroundColor: isDark ? '#1e293b' : '#fff', 
+    borderColor: isDark ? '#334155' : '#e2e8f0', 
+    color: isDark ? '#fff' : '#000',
+    borderRadius: '8px'
   };
 
+  if (loading) return <div className="p-8 text-center animate-pulse">Loading Analytics...</div>;
+
   return (
-    <div>
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold">Tenant Directory</h1>
-        <p className={`mt-1 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Manage all ISPs using your platform.</p>
+    <div className="space-y-6">
+      
+      {/* KPI CARDS */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <div className="flex justify-between items-start">
+            <div>
+              <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Tenants</p>
+              <h3 className="text-3xl font-bold mt-2">{tenants.length}</h3>
+            </div>
+            <div className="p-2 bg-indigo-500/10 rounded-lg text-indigo-500"><Building2 size={20} /></div>
+          </div>
+        </div>
+        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <div className="flex justify-between items-start">
+            <div>
+              <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Active Users</p>
+              <h3 className="text-3xl font-bold mt-2">142</h3>
+            </div>
+            <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500"><Users size={20} /></div>
+          </div>
+        </div>
+        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <div className="flex justify-between items-start">
+            <div>
+              <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Tickets Processed</p>
+              <h3 className="text-3xl font-bold mt-2">12,450</h3>
+            </div>
+            <div className="p-2 bg-amber-500/10 rounded-lg text-amber-500"><Ticket size={20} /></div>
+          </div>
+        </div>
+        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <div className="flex justify-between items-start">
+            <div>
+              <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Platform Health</p>
+              <h3 className="text-3xl font-bold mt-2 text-emerald-500">99.9%</h3>
+            </div>
+            <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500"><Activity size={20} /></div>
+          </div>
+        </div>
       </div>
 
-      <div className={`rounded-xl border shadow-xl overflow-hidden transition-colors duration-300 ${isDark ? 'bg-gray-950 border-gray-800' : 'bg-white border-gray-200'}`}>
-        <div className={`p-4 border-b flex items-center gap-4 ${isDark ? 'bg-gray-900/50 border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
-          <div className="relative flex-1 max-w-md">
-            <Search className={`absolute left-3 top-2.5 ${isDark ? 'text-gray-500' : 'text-gray-400'}`} size={18} />
-            <input
-              type="text"
-              placeholder="Search tenants by name..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className={`w-full pl-10 pr-4 py-2 rounded-lg border outline-none focus:border-purple-500 ${isDark ? 'bg-gray-950 border-gray-800 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'}`}
-            />
+      {/* CHARTS ROW */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Main Area Chart */}
+        <div className={`lg:col-span-2 p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <div className="flex items-center gap-2 mb-6">
+            <TrendingUp className="text-indigo-500" size={20} />
+            <h2 className="text-lg font-bold">Platform Utilization Trend</h2>
           </div>
-          <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-            Total Tenants: <span className={`font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{tenants.length}</span>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={usageData}>
+                <defs>
+                  <linearGradient id="colorTickets" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#334155" : "#e2e8f0"} />
+                <XAxis dataKey="name" stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} />
+                <YAxis stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Area type="monotone" dataKey="tickets" stroke="#6366f1" strokeWidth={3} fillOpacity={1} fill="url(#colorTickets)" />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
         </div>
 
-        <table className="w-full text-left text-sm">
-          <thead className={`uppercase text-xs border-b ${isDark ? 'bg-gray-900 text-gray-400 border-gray-800' : 'bg-gray-50 text-gray-500 border-gray-200'}`}>
-            <tr>
-              <th className="px-6 py-4 font-semibold">ISP Name</th>
-              <th className="px-6 py-4 font-semibold">Subscription Plan</th>
-              <th className="px-6 py-4 font-semibold">Status</th>
-              <th className="px-6 py-4 font-semibold">Max Users</th>
-              <th className="px-6 py-4 font-semibold">Date Joined</th>
-              <th className="px-6 py-4 font-semibold text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className={`divide-y ${isDark ? 'divide-gray-800' : 'divide-gray-200'}`}>
-            {loading ? (
-              <tr><td colSpan="6" className={`text-center py-12 animate-pulse ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>Loading tenants...</td></tr>
-            ) : filteredTenants.length === 0 ? (
-              <tr><td colSpan="6" className={`text-center py-12 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>No tenants found.</td></tr>
-            ) : (
-              filteredTenants.map((tenant) => (
-                <tr key={tenant.id} className={`transition-colors ${isDark ? 'hover:bg-gray-900/50' : 'hover:bg-gray-50'}`}>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isDark ? 'bg-gray-800 text-purple-400' : 'bg-purple-100 text-purple-600'}`}>
-                        <Building2 size={20} />
-                      </div>
-                      <span className="font-bold">{tenant.name}</span>
-                    </div>
-                  </td>
-                  <td className={`capitalize font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{tenant.subscription_tier}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase border ${getStatusColor(tenant.subscription_status)}`}>
-                      {tenant.subscription_status.replace('_', ' ')}
-                    </span>
-                  </td>
-                  <td className={`font-mono ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>{tenant.max_users}</td>
-                  <td className={`${isDark ? 'text-gray-400' : 'text-gray-600'}`}>{new Date(tenant.created_at).toLocaleDateString()}</td>
-                  <td className="px-6 py-4 text-right">
-                    <button className={`p-2 rounded-lg transition-colors ${isDark ? 'hover:bg-gray-800 text-gray-400' : 'hover:bg-gray-200 text-gray-500'}`}>
-                      <MoreVertical size={18} />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+        {/* Tier Pie Chart */}
+        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <h2 className="text-lg font-bold mb-6">Tenants by Tier</h2>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={tierData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
+                  {tierData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={tooltipStyle} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex justify-center gap-4 mt-2 text-sm">
+            {tierData.map((t, i) => (
+              <div key={t.name} className="flex items-center gap-1.5">
+                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[i] }}></div>
+                <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>{t.name}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

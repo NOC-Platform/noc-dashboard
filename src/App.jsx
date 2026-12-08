@@ -35,6 +35,14 @@ import SuperAdminLayout from './SuperAdminLayout';
 import SuperAdminDashboard from './SuperAdminDashboard';
 import { SuperAdminThemeProvider } from './SuperAdminThemeContext';
 
+// ─── PLACEHOLDER COMPONENT FOR COMING SOON PAGES ───
+const ComingSoon = ({ title }) => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">{title}</h1>
+    <p className="text-slate-500 mt-2">This module is currently under construction.</p>
+  </div>
+);
+
 // Protected Route Component for Tenants
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('token');
@@ -64,6 +72,7 @@ function App() {
         <Routes>
           {/* ═══════════ SUPER ADMIN ROUTES ═══════════ */}
           <Route path="/super-admin/login" element={<SuperAdminLogin />} />
+          
           <Route 
             path="/super-admin/dashboard" 
             element={
@@ -74,6 +83,12 @@ function App() {
               </SuperAdminProtectedRoute>
             } 
           />
+          <Route path="/super-admin/tenants" element={<SuperAdminProtectedRoute><SuperAdminLayout><ComingSoon title="Tenant Directory" /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/billing" element={<SuperAdminProtectedRoute><SuperAdminLayout><ComingSoon title="Billing & Invoices" /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/logs" element={<SuperAdminProtectedRoute><SuperAdminLayout><ComingSoon title="Global Logs" /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/support" element={<SuperAdminProtectedRoute><SuperAdminLayout><ComingSoon title="Support Tickets" /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/keys" element={<SuperAdminProtectedRoute><SuperAdminLayout><ComingSoon title="API Keys" /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/settings" element={<SuperAdminProtectedRoute><SuperAdminLayout><ComingSoon title="Platform Settings" /></SuperAdminLayout></SuperAdminProtectedRoute>} />
 
           {/* ═══════════ TENANT LOGIN ═══════════ */}
           <Route path="/" element={<Login />} />
