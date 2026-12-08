@@ -39,10 +39,14 @@ export default function AdminSettings() {
 
   const openEditModal = (eng) => {
     setEditingId(eng.id);
+    // Strip the word "Region" if it exists so it matches the dropdown options
+    let cleanRegion = eng.region ? eng.region.replace(' Region', '').trim() : 'Greater Accra';
+    if (cleanRegion === 'Unknown') cleanRegion = 'Greater Accra';
+
     setForm({
       name: eng.name || '',
       email: eng.email || '',
-      region: eng.region || 'Greater Accra',
+      region: cleanRegion,
       primary_phone: eng.primary_phone || '',
       secondary_phone: eng.secondary_phone || '',
       specialty: eng.specialty ? eng.specialty.toLowerCase() : 'fiber'
@@ -55,13 +59,22 @@ export default function AdminSettings() {
     setLoading(true);
     setMessage({ type: '', text: '' });
     try {
+      // Clean up the region string before sending to backend
+      let cleanRegion = form.region.replace(' Region', '').trim();
+      if (!cleanRegion || cleanRegion === 'Unknown') cleanRegion = 'Greater Accra';
+
+      const payload = {
+        ...form,
+        region: cleanRegion
+      };
+
       if (editingId) {
-        await axios.put(`${API_URL}/technicians/${editingId}`, form, {
+        await axios.put(`${API_URL}/technicians/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
         setMessage({ type: 'success', text: 'Engineer updated successfully!' });
       } else {
-        await axios.post(`${API_URL}/technicians/`, form, {
+        await axios.post(`${API_URL}/technicians/`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
         setMessage({ type: 'success', text: 'Engineer added successfully!' });
@@ -69,15 +82,12 @@ export default function AdminSettings() {
       setShowModal(false);
       fetchEngineers();
     } catch (err) {
-      // THIS FIXES THE WHITE SCREEN
-      // FastAPI 422 errors return an array of objects. We need to extract the message.
       let errorMsg = 'Failed to save engineer.';
       const detail = err.response?.data?.detail;
       
       if (typeof detail === 'string') {
         errorMsg = detail;
       } else if (Array.isArray(detail) && detail.length > 0) {
-        // Extract the Pydantic validation error message
         errorMsg = detail[0].msg || JSON.stringify(detail[0]);
       }
       
