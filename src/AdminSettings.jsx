@@ -69,7 +69,7 @@ export default function AdminSettings() {
       setShowModal(false);
       fetchEngineers();
     } catch (err) {
-      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed to save engineer.' });
+      setMessage({ type: 'error', text: 'Failed to save engineer.' });
       console.error(err);
     } finally {
       setLoading(false);
@@ -124,8 +124,8 @@ export default function AdminSettings() {
       </div>
 
       {message.text && (
-        <div className={`mb-4 p-3 rounded-lg flex items-center gap-2 ${message.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/30 border border-red-500 text-red-700 dark:text-red-300'}`}>
-          {message.type === 'success' && <CheckCircle size={16} />} {message.text}
+        <div className={`mb-4 p-3 rounded-lg ${message.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700' : 'bg-red-100 border border-red-500 text-red-700'}`}>
+          {message.text}
         </div>
       )}
 
