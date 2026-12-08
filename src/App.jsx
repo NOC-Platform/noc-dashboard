@@ -35,13 +35,21 @@ import SuperAdminLayout from './SuperAdminLayout';
 import SuperAdminDashboard from './SuperAdminDashboard';
 import { SuperAdminThemeProvider } from './SuperAdminThemeContext';
 
-// ─── NEW SUPER ADMIN ENTERPRISE PAGES ───
+// ─── SUPER ADMIN ENTERPRISE PAGES ───
 import TenantDirectory from './pages/super-admin/TenantDirectory';
 import BillingInvoices from './pages/super-admin/BillingInvoices';
 import GlobalLogs from './pages/super-admin/GlobalLogs';
 import SupportTickets from './pages/super-admin/SupportTickets';
 import ApiKeys from './pages/super-admin/ApiKeys';
 import PlatformSettings from './pages/super-admin/PlatformSettings';
+
+// Placeholder for global tenant billing/utilization views
+const ComingSoon = ({ title }) => (
+  <div className="p-8">
+    <h1 className="text-2xl font-bold">{title}</h1>
+    <p className="text-slate-500 mt-2">This module is currently under construction.</p>
+  </div>
+);
 
 // Protected Route Component for Tenants
 const ProtectedRoute = ({ children }) => {
@@ -83,12 +91,18 @@ function App() {
               </SuperAdminProtectedRoute>
             } 
           />
+          
+          {/* Tenant Dropdown Routes */}
           <Route path="/super-admin/tenants" element={<SuperAdminProtectedRoute><SuperAdminLayout><TenantDirectory /></SuperAdminLayout></SuperAdminProtectedRoute>} />
-          <Route path="/super-admin/billing" element={<SuperAdminProtectedRoute><SuperAdminLayout><BillingInvoices /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/billing" element={<SuperAdminProtectedRoute><SuperAdminLayout><ComingSoon title="Global Tenant Billing" /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/utilization" element={<SuperAdminProtectedRoute><SuperAdminLayout><ComingSoon title="Global Tenant Utilization" /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+
+          {/* Other Super Admin Routes */}
           <Route path="/super-admin/logs" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalLogs /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/support" element={<SuperAdminProtectedRoute><SuperAdminLayout><SupportTickets /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/keys" element={<SuperAdminProtectedRoute><SuperAdminLayout><ApiKeys /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/settings" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettings /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/profile" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettings /></SuperAdminLayout></SuperAdminProtectedRoute>} />
 
           {/* ═══════════ TENANT LOGIN ═══════════ */}
           <Route path="/" element={<Login />} />

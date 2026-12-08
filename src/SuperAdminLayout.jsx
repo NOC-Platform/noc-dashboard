@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { 
   LayoutDashboard, Building2, CreditCard, FileText, 
-  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User
+  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -16,9 +16,11 @@ export default function SuperAdminLayout({ children }) {
   
   const [showOnboard, setShowOnboard] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showTenantMenu, setShowTenantMenu] = useState(false);
   
   const [form, setForm] = useState({
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '',
+    country: '', region: '',
     admin_email: '', admin_password: '', admin_full_name: '',
     subscription_tier: 'starter', max_users: 5
   });
@@ -52,8 +54,16 @@ export default function SuperAdminLayout({ children }) {
 
   const navItems = [
     { name: 'Dashboard', path: '/super-admin/dashboard', icon: <LayoutDashboard size={20} /> },
-    { name: 'Tenants', path: '/super-admin/tenants', icon: <Building2 size={20} /> },
-    { name: 'Billing & Invoices', path: '/super-admin/billing', icon: <CreditCard size={20} /> },
+    { 
+      name: 'Tenants', 
+      icon: <Building2 size={20} />, 
+      isDropdown: true,
+      subItems: [
+        { name: 'All Tenants', path: '/super-admin/tenants' },
+        { name: 'Tenant Billing', path: '/super-admin/billing' },
+        { name: 'Tenant Utilization', path: '/super-admin/utilization' },
+      ]
+    },
     { name: 'Global Logs', path: '/super-admin/logs', icon: <FileText size={20} /> },
     { name: 'Support Tickets', path: '/super-admin/support', icon: <LifeBuoy size={20} /> },
     { name: 'API Keys', path: '/super-admin/keys', icon: <Key size={20} /> },
@@ -61,7 +71,6 @@ export default function SuperAdminLayout({ children }) {
   ];
 
   return (
-    // Added transition-colors duration-300 for smooth background switching
     <div className={`h-screen flex overflow-hidden font-sans transition-colors duration-300 ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
       
       {/* SIDEBAR */}
@@ -77,30 +86,71 @@ export default function SuperAdminLayout({ children }) {
         </div>
 
         <nav className="p-4 space-y-1 flex-1 overflow-y-auto">
-          {navItems.map((item) => (
-            <button
-              key={item.name}
-              onClick={() => navigate(item.path)}
-              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium text-sm ${
-                location.pathname === item.path
-                  ? 'bg-indigo-600 text-white shadow-md'
-                  : isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              {item.icon}
-              <span>{item.name}</span>
-            </button>
-          ))}
+          {navItems.map((item) => {
+            if (item.isDropdown) {
+              const isActive = location.pathname.startsWith('/super-admin/tenants') || location.pathname === '/super-admin/billing' || location.pathname === '/super-admin/utilization';
+              return (
+                <div key={item.name} className="pt-1">
+                  <button
+                    onClick={() => setShowTenantMenu(!showTenantMenu)}
+                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
+                      isActive
+                        ? 'bg-indigo-600 text-white shadow-md'
+                        : isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      {item.icon}
+                      <span>{item.name}</span>
+                    </div>
+                    <ChevronDown size={16} className={`transition-transform duration-200 ${showTenantMenu ? 'rotate-180' : ''}`} />
+                  </button>
+                  
+                  {showTenantMenu && (
+                    <div className={`mt-1 ml-4 pl-4 border-l-2 space-y-1 ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
+                      {item.subItems.map(sub => (
+                        <button
+                          key={sub.name}
+                          onClick={() => { navigate(sub.path); setShowTenantMenu(false); }}
+                          className={`w-full text-left px-4 py-2 rounded-lg text-sm transition-colors ${
+                            location.pathname === sub.path
+                              ? isDark ? 'text-indigo-400 font-bold bg-indigo-900/20' : 'text-indigo-600 font-bold bg-indigo-50'
+                              : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+                          }`}
+                        >
+                          {sub.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <button
+                key={item.name}
+                onClick={() => navigate(item.path)}
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium text-sm ${
+                  location.pathname === item.path
+                    ? 'bg-indigo-600 text-white shadow-md'
+                    : isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                {item.icon}
+                <span>{item.name}</span>
+              </button>
+            );
+          })}
         </nav>
       </aside>
 
       {/* MAIN CONTENT AREA */}
       <main className={`flex-1 overflow-y-auto transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
         
-        {/* TOP HEADER - Added backdrop-blur for smooth scrolling */}
+        {/* TOP HEADER */}
         <div className={`sticky top-0 z-30 flex justify-end items-center gap-4 px-8 py-4 border-b transition-colors duration-300 ${isDark ? 'bg-slate-900/80 border-slate-800 backdrop-blur-md' : 'bg-slate-50/80 border-slate-200 backdrop-blur-md'}`}>
            
-           {/* Theme Toggle */}
            <button
              onClick={toggleTheme}
              className={`p-2.5 rounded-full transition-all duration-300 border shadow-sm ${
@@ -111,7 +161,6 @@ export default function SuperAdminLayout({ children }) {
              {isDark ? <Sun size={20} /> : <Moon size={20} />}
            </button>
 
-           {/* Onboard Button */}
            <button 
              onClick={() => setShowOnboard(true)}
              className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg font-medium flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all duration-200"
@@ -119,7 +168,6 @@ export default function SuperAdminLayout({ children }) {
              <Plus size={18} /> Onboard New Tenant
            </button>
 
-           {/* Profile Dropdown */}
            <div className="relative">
              <button
                onClick={() => setShowProfileMenu(!showProfileMenu)}
@@ -138,25 +186,16 @@ export default function SuperAdminLayout({ children }) {
                  </div>
                  
                  <div className="p-2">
-                   <button 
-                     onClick={() => { navigate('/super-admin/profile'); setShowProfileMenu(false); }}
-                     className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-slate-700 hover:bg-slate-100'}`}
-                   >
+                   <button onClick={() => { navigate('/super-admin/profile'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
                      <User size={16} /> My Profile
                    </button>
-                   <button 
-                     onClick={() => { navigate('/super-admin/settings'); setShowProfileMenu(false); }}
-                     className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-slate-700 hover:bg-slate-100'}`}
-                   >
+                   <button onClick={() => { navigate('/super-admin/settings'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
                      <Settings size={16} /> Account Settings
                    </button>
                  </div>
                  
                  <div className={`p-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-                   <button 
-                     onClick={handleLogout}
-                     className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'}`}
-                   >
+                   <button onClick={handleLogout} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'}`}>
                      <LogOut size={16} /> Logout
                    </button>
                  </div>
@@ -165,7 +204,6 @@ export default function SuperAdminLayout({ children }) {
            </div>
         </div>
 
-        {/* PAGE CONTENT */}
         <div className="p-8">
           {children}
         </div>
@@ -208,6 +246,18 @@ export default function SuperAdminLayout({ children }) {
                     <option value="growth">Growth</option>
                     <option value="enterprise">Enterprise</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Location */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Country</label>
+                  <input type="text" value={form.country} onChange={(e) => setForm({...form, country: e.target.value})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="e.g. Ghana" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Region / State</label>
+                  <input type="text" value={form.region} onChange={(e) => setForm({...form, region: e.target.value})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="e.g. Greater Accra" />
                 </div>
               </div>
 
