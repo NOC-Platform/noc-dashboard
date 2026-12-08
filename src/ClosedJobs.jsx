@@ -22,11 +22,19 @@ export default function ClosedJobs() {
 
   useEffect(() => {
     const fetchData = async () => {
-      const ticketsRes = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${token}` } });
-      const techsRes = await axios.get(`${API_URL}/technicians/`, { headers: { Authorization: `Bearer ${token}` } });
-      const closed = ticketsRes.data.filter(t => t.status.toLowerCase() === 'resolved' || t.status.toLowerCase() === 'closed');
-      setTickets(closed);
-      setEngineers(techsRes.data);
+      try {
+        const ticketsRes = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${token}` } });
+        const techsRes = await axios.get(`${API_URL}/technicians/`, { headers: { Authorization: `Bearer ${token}` } });
+        
+        const closed = ticketsRes.data.filter(t => 
+          t.status.toLowerCase() === 'resolved' || t.status.toLowerCase() === 'closed'
+        );
+        
+        setTickets(closed);
+        setEngineers(techsRes.data);
+      } catch (err) {
+        console.error("Failed to fetch data", err);
+      }
     };
     fetchData();
     const interval = setInterval(fetchData, 5000);
@@ -35,8 +43,14 @@ export default function ClosedJobs() {
 
   const filteredTickets = tickets.filter(ticket => {
     const matchesSearch = ticket.title.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesRegion = regionFilter === 'all' || ticket.region === regionFilter;
+    
+    // Normalize the region string so "Northern Region" matches "Northern"
+    const rawRegion = ticket.region || ticket.customer_region || ''; 
+    const cleanTicketRegion = rawRegion.replace(' Region', '').trim();
+    const matchesRegion = regionFilter === 'all' || cleanTicketRegion === regionFilter;
+    
     const matchesEngineer = engineerFilter === 'all' || ticket.assigned_technician_id === engineerFilter;
+    
     return matchesSearch && matchesRegion && matchesEngineer;
   });
 
@@ -92,7 +106,7 @@ export default function ClosedJobs() {
                       onClick={() => setSelectedTicketId(t.id)}
                     >
                       <td className="px-6 py-4 font-medium text-gray-900 dark:text-white hover:underline">{t.title}</td>
-                      <td className="px-6 py-4 text-gray-600 dark:text-gray-400">{t.region}</td>
+                      <td className="px-6 py-4 text-gray-600 dark:text-gray-400">{t.region || 'Unknown'}</td>
                       <td className="px-6 py-4 text-gray-600 dark:text-gray-400">{engineer ? engineer.name : 'Unknown'}</td>
                       <td className="px-6 py-4 text-gray-500 text-xs">{t.resolved_at ? new Date(t.resolved_at).toLocaleString() : 'N/A'}</td>
                     </tr>
