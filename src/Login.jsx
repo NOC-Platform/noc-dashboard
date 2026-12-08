@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun, Key } from 'lucide-react';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
+  
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -55,7 +58,19 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const loginRes = await axios.post(`${API_URL}/auth/login`, { email, password });
+      const loginRes = await axios.post(`${API_URL}/auth/login`, { 
+        email, 
+        password,
+        mfa_code: mfaRequired ? mfaCode : null
+      });
+      
+      // Handle MFA Requirement
+      if (loginRes.data.mfa_required) {
+        setMfaRequired(true);
+        setLoading(false);
+        return;
+      }
+
       const token = loginRes.data.access_token;
       localStorage.setItem('token', token);
 
@@ -97,7 +112,7 @@ export default function Login() {
       if (err.response?.status === 403) {
         setError(err.response.data.detail || 'Your account has been suspended.');
       } else if (err.response?.status === 401) {
-        setError('Incorrect email or password.');
+        setError(err.response?.data?.detail || 'Incorrect email or password.');
       } else {
         setError('Login failed. Please try again.');
       }
@@ -200,58 +215,91 @@ export default function Login() {
           </div>
 
           <div className="mb-8">
-            <h2 className={`text-3xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>Welcome back</h2>
+            <h2 className={`text-3xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>
+              {mfaRequired ? 'Two-Factor Authentication' : 'Welcome back'}
+            </h2>
             <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-              Sign in to your {tenant?.company_name || 'NOC Platform'} account
+              {mfaRequired 
+                ? 'Enter the 6-digit code from your Authenticator app.' 
+                : `Sign in to your ${tenant?.company_name || 'NOC Platform'} account`}
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-5" autoComplete="off">
-            <div>
-              <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Email</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="new-email"
-                className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
-                  ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                  : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                  }`}
-                placeholder="you@company.com"
-              />
-            </div>
+            
+            {/* EMAIL & PASSWORD (Hidden if MFA is required) */}
+            {!mfaRequired && (
+              <>
+                <div>
+                  <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="new-email"
+                    className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                      ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                      }`}
+                    placeholder="you@company.com"
+                  />
+                </div>
 
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <label className={`block text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Password</label>
-                <button type="button" className={`text-xs ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}>
-                  Forgot password?
-                </button>
-              </div>
-              <div className="relative">
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <label className={`block text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Password</label>
+                    <button type="button" className={`text-xs ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}>
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="new-password"
+                      className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                        }`}
+                      placeholder="Enter your password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className={`absolute right-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'}`}
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* MFA CODE INPUT (Only shown if required) */}
+            {mfaRequired && (
+              <div className="animate-fade-in">
+                <div className="flex justify-center mb-6 text-blue-500">
+                  <Key size={48} />
+                </div>
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type="text"
                   required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                  maxLength="6"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  autoComplete="one-time-code"
+                  className={`w-full border rounded-lg px-4 py-3 text-center tracking-[0.5em] text-2xl font-mono transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
                     ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                     : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                     }`}
-                  placeholder="Enter your password"
+                  placeholder="000000"
+                  autoFocus
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className={`absolute right-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'}`}
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
               </div>
-            </div>
+            )}
 
             {error && (
               <div className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${isDark
@@ -274,12 +322,23 @@ export default function Login() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                   </svg>
-                  Signing in...
+                  {mfaRequired ? 'Verifying...' : 'Signing in...'}
                 </>
               ) : (
-                'Sign In'
+                mfaRequired ? 'Verify Code' : 'Sign In'
               )}
             </button>
+
+            {/* BACK BUTTON FOR MFA */}
+            {mfaRequired && (
+              <button
+                type="button"
+                onClick={() => { setMfaRequired(false); setMfaCode(''); setError(''); }}
+                className={`w-full text-center text-sm mt-2 transition-colors ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'}`}
+              >
+                Back to Login
+              </button>
+            )}
           </form>
 
           <p className={`text-center text-xs mt-8 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
