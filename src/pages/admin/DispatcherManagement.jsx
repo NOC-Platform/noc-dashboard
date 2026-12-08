@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { UserPlus, Search, Power, PowerOff, Trash2, Edit, X } from 'lucide-react';
+import { UserPlus, Search, Power, PowerOff, Trash2, Edit, X, CheckCircle, AlertCircle } from 'lucide-react';
 
 export default function DispatcherManagement() {
   const [dispatchers, setDispatchers] = useState([]);
@@ -13,6 +13,9 @@ export default function DispatcherManagement() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
+  
+  // Timer ref to properly handle auto-dismissing messages
+  const messageTimer = useRef(null);
 
   const fetchDispatchers = async () => {
     try {
@@ -30,6 +33,22 @@ export default function DispatcherManagement() {
     const interval = setInterval(fetchDispatchers, 5000);
     return () => clearInterval(interval);
   }, []);
+
+  // Cleanup timer on unmount
+  useEffect(() => {
+    return () => {
+      if (messageTimer.current) clearTimeout(messageTimer.current);
+    };
+  }, []);
+
+  // Helper to show message and auto-dismiss after 5 seconds
+  const showMessage = (type, text) => {
+    if (messageTimer.current) clearTimeout(messageTimer.current);
+    setMessage({ type, text });
+    messageTimer.current = setTimeout(() => {
+      setMessage({ type: '', text: '' });
+    }, 5000);
+  };
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -50,6 +69,11 @@ export default function DispatcherManagement() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Clear existing message/timer at start
+    if (messageTimer.current) clearTimeout(messageTimer.current);
+    setMessage({ type: '', text: '' });
+
     try {
       if (editingId) {
         const payload = { ...form };
@@ -58,18 +82,27 @@ export default function DispatcherManagement() {
         await axios.put(`${API_URL}/dispatchers/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        setMessage({ type: 'success', text: 'Dispatcher updated!' });
+        showMessage('success', 'Dispatcher updated successfully!');
       } else {
         await axios.post(`${API_URL}/dispatchers/`, form, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        setMessage({ type: 'success', text: 'Dispatcher created!' });
+        showMessage('success', 'Dispatcher created successfully!');
       }
       setShowModal(false);
       fetchDispatchers();
-      setTimeout(() => setMessage({ type: '', text: '' }), 3000);
     } catch (err) {
-      setMessage({ type: 'error', text: err.response?.data?.detail || 'Operation failed' });
+      let errorMsg = 'Operation failed';
+      const detail = err.response?.data?.detail;
+      
+      if (typeof detail === 'string') {
+        errorMsg = detail;
+      } else if (Array.isArray(detail) && detail.length > 0) {
+        errorMsg = detail[0].msg || JSON.stringify(detail[0]);
+      }
+      
+      showMessage('error', errorMsg);
+      console.error(err);
     }
   };
 
@@ -113,8 +146,10 @@ export default function DispatcherManagement() {
         </button>
       </div>
 
+      {/* UPDATED MESSAGE BANNER TO MATCH ENGINEERS PAGE */}
       {message.text && (
-        <div className={`mb-4 p-3 rounded-lg ${message.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700' : 'bg-red-100 border border-red-500 text-red-700'}`}>
+        <div className={`mb-4 p-3 rounded-lg flex items-center gap-2 ${message.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/30 border border-red-500 text-red-700 dark:text-red-300'}`}>
+          {message.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
           {message.text}
         </div>
       )}
