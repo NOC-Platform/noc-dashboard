@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { 
   LayoutDashboard, Building2, CreditCard, FileText, 
-  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X 
+  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -15,6 +15,8 @@ export default function SuperAdminLayout({ children }) {
   const { theme, toggleTheme } = useSuperAdminTheme();
   
   const [showOnboard, setShowOnboard] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  
   const [form, setForm] = useState({
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '',
     admin_email: '', admin_password: '', admin_full_name: '',
@@ -60,6 +62,8 @@ export default function SuperAdminLayout({ children }) {
 
   return (
     <div className={`h-screen flex overflow-hidden font-sans transition-colors duration-300 ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
+      
+      {/* SIDEBAR */}
       <aside className={`w-64 border-r flex flex-col transition-colors duration-300 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className={`p-6 border-b flex items-center gap-3 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
@@ -87,44 +91,80 @@ export default function SuperAdminLayout({ children }) {
             </button>
           ))}
         </nav>
-
-        <div className={`p-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-          <button
-            onClick={toggleTheme}
-            className={`w-full flex items-center gap-2 px-4 py-2 mb-3 rounded-lg transition-colors text-sm font-medium ${
-              isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
-          >
-            {isDark ? <Sun size={18} /> : <Moon size={18} />}
-            <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
-          </button>
-
-          <div className={`mb-4 px-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            <p className="text-sm font-bold">Platform Owner</p>
-            <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>owner@nocplatform.com</p>
-          </div>
-          
-          <button
-            onClick={handleLogout}
-            className={`w-full flex items-center justify-center gap-2 py-2 rounded-lg transition-colors font-medium text-sm ${
-              isDark ? 'bg-slate-800 hover:bg-red-600 text-slate-300 hover:text-white' : 'bg-slate-100 hover:bg-red-500 text-slate-600 hover:text-white'
-            }`}
-          >
-            <LogOut size={16} /> Logout
-          </button>
-        </div>
       </aside>
 
+      {/* MAIN CONTENT AREA */}
       <main className={`flex-1 overflow-y-auto transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
-        <div className={`sticky top-0 z-10 flex justify-end p-6 border-b ${isDark ? 'bg-slate-900/80 border-slate-800 backdrop-blur-md' : 'bg-slate-50/80 border-slate-200 backdrop-blur-md'}`}>
+        
+        {/* TOP HEADER */}
+        <div className={`sticky top-0 z-30 flex justify-end items-center gap-4 px-8 py-4 border-b ${isDark ? 'bg-slate-900/80 border-slate-800 backdrop-blur-md' : 'bg-slate-50/80 border-slate-200 backdrop-blur-md'}`}>
+           
+           {/* Theme Toggle */}
+           <button
+             onClick={toggleTheme}
+             className={`p-2.5 rounded-full transition-colors border shadow-sm ${
+               isDark ? 'bg-slate-800 border-slate-700 text-yellow-400 hover:bg-slate-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+             }`}
+             title="Toggle Theme"
+           >
+             {isDark ? <Sun size={20} /> : <Moon size={20} />}
+           </button>
+
+           {/* Onboard Button */}
            <button 
              onClick={() => setShowOnboard(true)}
              className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg font-medium flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all"
            >
              <Plus size={18} /> Onboard New Tenant
            </button>
+
+           {/* Profile Dropdown */}
+           <div className="relative">
+             <button
+               onClick={() => setShowProfileMenu(!showProfileMenu)}
+               className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all ${
+                 isDark ? 'bg-indigo-900 border-indigo-500 text-indigo-300 hover:border-indigo-400' : 'bg-indigo-100 border-indigo-300 text-indigo-700 hover:border-indigo-500'
+               }`}
+             >
+               <span className="font-bold text-sm">SA</span>
+             </button>
+
+             {showProfileMenu && (
+               <div className={`absolute right-0 mt-2 w-56 rounded-xl shadow-xl overflow-hidden border z-50 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+                 <div className={`px-4 py-4 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+                   <p className="text-sm font-bold">Platform Owner</p>
+                   <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>owner@nocplatform.com</p>
+                 </div>
+                 
+                 <div className="p-2">
+                   <button 
+                     onClick={() => { navigate('/super-admin/profile'); setShowProfileMenu(false); }}
+                     className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                   >
+                     <User size={16} /> My Profile
+                   </button>
+                   <button 
+                     onClick={() => { navigate('/super-admin/settings'); setShowProfileMenu(false); }}
+                     className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                   >
+                     <Settings size={16} /> Account Settings
+                   </button>
+                 </div>
+                 
+                 <div className={`p-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+                   <button 
+                     onClick={handleLogout}
+                     className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'}`}
+                   >
+                     <LogOut size={16} /> Logout
+                   </button>
+                 </div>
+               </div>
+             )}
+           </div>
         </div>
 
+        {/* PAGE CONTENT */}
         <div className="p-8">
           {children}
         </div>
