@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login from './Login';
 import Dashboard from './Dashboard';
 import AdminSettings from './AdminSettings';
@@ -29,51 +29,63 @@ import DispatcherLayout from './layouts/DispatcherLayout';
 import EngineerLayout from './layouts/EngineerLayout';
 import DispatcherManagement from './pages/admin/DispatcherManagement';
 
-function App() {
-  const isAuthenticated = !!localStorage.getItem('token');
-  const auth = (el) => isAuthenticated ? el : <Navigate to="/" />;
+// Protected Route Component
+const ProtectedRoute = ({ children }) => {
+  const token = localStorage.getItem('token');
+  const location = useLocation();
 
+  if (!token) {
+    // Redirect to login, preserving the location they tried to reach
+    return <Navigate to="/" state={{ from: location }} replace />;
+  }
+  return children;
+};
+
+function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
 
         {/* ═══════════ ADMIN ROUTES ═══════════ */}
-        <Route path="/dashboard" element={auth(<AdminLayout><Dashboard /></AdminLayout>)} />
-        <Route path="/jobs" element={auth(<AdminLayout><ActiveJobs /></AdminLayout>)} />
-        <Route path="/pending-jobs" element={auth(<AdminLayout><PendingJobs /></AdminLayout>)} />
-        <Route path="/admin" element={auth(<AdminLayout><AdminSettings /></AdminLayout>)} />
-        <Route path="/closed-jobs" element={auth(<AdminLayout><ClosedJobs /></AdminLayout>)} />
-        <Route path="/analytics" element={auth(<AdminLayout><Analytics /></AdminLayout>)} />
-        <Route path="/performance" element={auth(<AdminLayout><EngineerPerformanceAdmin /></AdminLayout>)} />
-        <Route path="/sla" element={auth(<AdminLayout><SLAPage /></AdminLayout>)} />
-        <Route path="/customers" element={auth(<AdminLayout><Customers /></AdminLayout>)} />
-        <Route path="/dispatcher-activity" element={auth(<AdminLayout><DispatcherActivity /></AdminLayout>)} />
-        <Route path="/logs" element={auth(<AdminLayout><SystemLogsAudit /></AdminLayout>)} />
-        <Route path="/settings" element={auth(<AdminLayout><Settings /></AdminLayout>)} />
-        <Route path="/profile" element={auth(<AdminLayout><Settings /></AdminLayout>)} />
+        <Route path="/dashboard" element={<ProtectedRoute><AdminLayout><Dashboard /></AdminLayout></ProtectedRoute>} />
+        <Route path="/jobs" element={<ProtectedRoute><AdminLayout><ActiveJobs /></AdminLayout></ProtectedRoute>} />
+        <Route path="/pending-jobs" element={<ProtectedRoute><AdminLayout><PendingJobs /></AdminLayout></ProtectedRoute>} />
+        <Route path="/admin" element={<ProtectedRoute><AdminLayout><AdminSettings /></AdminLayout></ProtectedRoute>} />
+        <Route path="/closed-jobs" element={<ProtectedRoute><AdminLayout><ClosedJobs /></AdminLayout></ProtectedRoute>} />
+        <Route path="/analytics" element={<ProtectedRoute><AdminLayout><Analytics /></AdminLayout></ProtectedRoute>} />
+        <Route path="/performance" element={<ProtectedRoute><AdminLayout><EngineerPerformanceAdmin /></AdminLayout></ProtectedRoute>} />
+        <Route path="/sla" element={<ProtectedRoute><AdminLayout><SLAPage /></AdminLayout></ProtectedRoute>} />
+        <Route path="/customers" element={<ProtectedRoute><AdminLayout><Customers /></AdminLayout></ProtectedRoute>} />
+        <Route path="/dispatcher-activity" element={<ProtectedRoute><AdminLayout><DispatcherActivity /></AdminLayout></ProtectedRoute>} />
+        <Route path="/logs" element={<ProtectedRoute><AdminLayout><SystemLogsAudit /></AdminLayout></ProtectedRoute>} />
+        <Route path="/settings" element={<ProtectedRoute><AdminLayout><Settings /></AdminLayout></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute><AdminLayout><Settings /></AdminLayout></ProtectedRoute>} />
+        <Route path="/dispatchers" element={<ProtectedRoute><AdminLayout><DispatcherManagement /></AdminLayout></ProtectedRoute>} />
 
         {/* ═══════════ DISPATCHER ROUTES ═══════════ */}
-        <Route path="/dispatcher" element={auth(<DispatcherLayout><DispatcherDashboard /></DispatcherLayout>)} />
-        <Route path="/dispatcher/jobs" element={auth(<DispatcherLayout><DispatcherJobs /></DispatcherLayout>)} />
-        <Route path="/dispatcher/pending-jobs" element={auth(<DispatcherLayout><PendingJobs /></DispatcherLayout>)} />
-        <Route path="/dispatcher/engineers" element={auth(<DispatcherLayout><DispatcherEngineers /></DispatcherLayout>)} />
-        <Route path="/dispatcher/profile" element={auth(<DispatcherLayout><DispatcherProfile /></DispatcherLayout>)} />
-        <Route path="/dispatcher/closed-jobs" element={auth(<DispatcherLayout><ClosedJobs /></DispatcherLayout>)} />
-        <Route path="/dispatcher/analytics" element={auth(<DispatcherLayout><Analytics /></DispatcherLayout>)} />
-        <Route path="/dispatcher/performance" element={auth(<DispatcherLayout><EngineerPerformanceAdmin /></DispatcherLayout>)} />
-        <Route path="/dispatcher/sla-breaches" element={auth(<DispatcherLayout><DispatcherSLA /></DispatcherLayout>)} />
-        <Route path="/dispatcher/customers" element={auth(<DispatcherLayout><Customers /></DispatcherLayout>)} />
-        <Route path="/dispatcher/logs" element={auth(<DispatcherLayout><SystemLogs /></DispatcherLayout>)} />
-        <Route path="/dispatchers" element={auth(<AdminLayout><DispatcherManagement /></AdminLayout>)} />
+        <Route path="/dispatcher" element={<ProtectedRoute><DispatcherLayout><DispatcherDashboard /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/jobs" element={<ProtectedRoute><DispatcherLayout><DispatcherJobs /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/pending-jobs" element={<ProtectedRoute><DispatcherLayout><PendingJobs /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/engineers" element={<ProtectedRoute><DispatcherLayout><DispatcherEngineers /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/profile" element={<ProtectedRoute><DispatcherLayout><DispatcherProfile /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/closed-jobs" element={<ProtectedRoute><DispatcherLayout><ClosedJobs /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/analytics" element={<ProtectedRoute><DispatcherLayout><Analytics /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/performance" element={<ProtectedRoute><DispatcherLayout><EngineerPerformanceAdmin /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/sla-breaches" element={<ProtectedRoute><DispatcherLayout><DispatcherSLA /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/customers" element={<ProtectedRoute><DispatcherLayout><Customers /></DispatcherLayout></ProtectedRoute>} />
+        <Route path="/dispatcher/logs" element={<ProtectedRoute><DispatcherLayout><SystemLogs /></DispatcherLayout></ProtectedRoute>} />
 
         {/* ═══════════ ENGINEER ROUTES ═══════════ */}
-        <Route path="/engineer" element={auth(<EngineerLayout><EngineerDashboard /></EngineerLayout>)} />
-        <Route path="/engineer/jobs" element={auth(<EngineerLayout><EngineerJobs /></EngineerLayout>)} />
-        <Route path="/engineer/jobs/:id" element={auth(<EngineerLayout><EngineerJobDetail /></EngineerLayout>)} />
-        <Route path="/engineer/history" element={auth(<EngineerLayout><EngineerHistory /></EngineerLayout>)} />
-        <Route path="/engineer/performance" element={auth(<EngineerLayout><EngineerPerformance /></EngineerLayout>)} />
-        <Route path="/engineer/profile" element={auth(<EngineerLayout><EngineerProfile /></EngineerLayout>)} />
+        <Route path="/engineer" element={<ProtectedRoute><EngineerLayout><EngineerDashboard /></EngineerLayout></ProtectedRoute>} />
+        <Route path="/engineer/jobs" element={<ProtectedRoute><EngineerLayout><EngineerJobs /></EngineerLayout></ProtectedRoute>} />
+        <Route path="/engineer/jobs/:id" element={<ProtectedRoute><EngineerLayout><EngineerJobDetail /></EngineerLayout></ProtectedRoute>} />
+        <Route path="/engineer/history" element={<ProtectedRoute><EngineerLayout><EngineerHistory /></EngineerLayout></ProtectedRoute>} />
+        <Route path="/engineer/performance" element={<ProtectedRoute><EngineerLayout><EngineerPerformance /></EngineerLayout></ProtectedRoute>} />
+        <Route path="/engineer/profile" element={<ProtectedRoute><EngineerLayout><EngineerProfile /></EngineerLayout></ProtectedRoute>} />
+
+        {/* Catch all - redirect to login if route doesn't exist */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );

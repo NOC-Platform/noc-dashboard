@@ -99,15 +99,16 @@ export default function Login() {
         }
       }
 
-      setTimeout(() => {
-        if (role === 'technician') {
-          navigate('/engineer', { replace: true });
-        } else if (role === 'dispatcher') {
-          navigate('/dispatcher', { replace: true });
-        } else {
-          navigate('/dashboard', { replace: true });
-        }
-      }, 50);
+      // THE FIX: Force a hard reload to the correct route based on role.
+      // This clears React state and ensures App.jsx picks up the new token.
+      if (role === 'technician') {
+        window.location.href = '/engineer';
+      } else if (role === 'dispatcher') {
+        window.location.href = '/dispatcher';
+      } else {
+        window.location.href = '/dashboard';
+      }
+
     } catch (err) {
       if (err.response?.status === 403) {
         setError(err.response.data.detail || 'Your account has been suspended.');
