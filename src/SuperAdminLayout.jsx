@@ -16,7 +16,13 @@ export default function SuperAdminLayout({ children }) {
   
   const [showOnboard, setShowOnboard] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [showTenantMenu, setShowTenantMenu] = useState(false);
+  
+  // Determine initial state of dropdown based on current path
+  const [showTenantMenu, setShowTenantMenu] = useState(() => {
+    return location.pathname.startsWith('/super-admin/tenants') || 
+           location.pathname.startsWith('/super-admin/billing') || 
+           location.pathname.startsWith('/super-admin/utilization');
+  });
   
   const [form, setForm] = useState({
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '',
@@ -88,7 +94,9 @@ export default function SuperAdminLayout({ children }) {
         <nav className="p-4 space-y-1 flex-1 overflow-y-auto">
           {navItems.map((item) => {
             if (item.isDropdown) {
-              const isActive = location.pathname.startsWith('/super-admin/tenants') || location.pathname === '/super-admin/billing' || location.pathname === '/super-admin/utilization';
+              const isActive = location.pathname.startsWith('/super-admin/tenants') || 
+                               location.pathname.startsWith('/super-admin/billing') || 
+                               location.pathname.startsWith('/super-admin/utilization');
               return (
                 <div key={item.name} className="pt-1">
                   <button
@@ -103,7 +111,14 @@ export default function SuperAdminLayout({ children }) {
                       {item.icon}
                       <span>{item.name}</span>
                     </div>
-                    <ChevronDown size={16} className={`transition-transform duration-200 ${showTenantMenu ? 'rotate-180' : ''}`} />
+                    <ChevronDown 
+                      size={16} 
+                      className={`transition-transform duration-200 ${showTenantMenu ? 'rotate-180' : ''}`} 
+                      onClick={(e) => {
+                        e.stopPropagation(); // Prevent parent button click
+                        setShowTenantMenu(!showTenantMenu);
+                      }}
+                    />
                   </button>
                   
                   {showTenantMenu && (
@@ -111,7 +126,7 @@ export default function SuperAdminLayout({ children }) {
                       {item.subItems.map(sub => (
                         <button
                           key={sub.name}
-                          onClick={() => { navigate(sub.path); setShowTenantMenu(false); }}
+                          onClick={() => { navigate(sub.path); /* Removed setShowTenantMenu(false) */ }}
                           className={`w-full text-left px-4 py-2 rounded-lg text-sm transition-colors ${
                             location.pathname === sub.path
                               ? isDark ? 'text-indigo-400 font-bold bg-indigo-900/20' : 'text-indigo-600 font-bold bg-indigo-50'
@@ -150,13 +165,11 @@ export default function SuperAdminLayout({ children }) {
         
         {/* TOP HEADER */}
         <div className={`sticky top-0 z-30 flex justify-end items-center gap-4 px-8 py-4 border-b transition-colors duration-300 ${isDark ? 'bg-slate-900/80 border-slate-800 backdrop-blur-md' : 'bg-slate-50/80 border-slate-200 backdrop-blur-md'}`}>
-           
            <button
              onClick={toggleTheme}
              className={`p-2.5 rounded-full transition-all duration-300 border shadow-sm ${
                isDark ? 'bg-slate-800 border-slate-700 text-yellow-400 hover:bg-slate-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
              }`}
-             title="Toggle Theme"
            >
              {isDark ? <Sun size={20} /> : <Moon size={20} />}
            </button>
@@ -184,7 +197,6 @@ export default function SuperAdminLayout({ children }) {
                    <p className="text-sm font-bold">Platform Owner</p>
                    <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>owner@nocplatform.com</p>
                  </div>
-                 
                  <div className="p-2">
                    <button onClick={() => { navigate('/super-admin/profile'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
                      <User size={16} /> My Profile
@@ -193,7 +205,6 @@ export default function SuperAdminLayout({ children }) {
                      <Settings size={16} /> Account Settings
                    </button>
                  </div>
-                 
                  <div className={`p-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
                    <button onClick={handleLogout} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'}`}>
                      <LogOut size={16} /> Logout
@@ -225,7 +236,6 @@ export default function SuperAdminLayout({ children }) {
                 </div>
               )}
 
-              {/* Company Info */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">Internal Name</label>
@@ -249,7 +259,6 @@ export default function SuperAdminLayout({ children }) {
                 </div>
               </div>
 
-              {/* Location */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">Country</label>
@@ -261,7 +270,6 @@ export default function SuperAdminLayout({ children }) {
                 </div>
               </div>
 
-              {/* Contact Info */}
               <div className={`p-4 rounded-lg border transition-colors ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                 <h3 className="text-sm font-bold mb-3 text-indigo-500">Primary Representative</h3>
                 <div className="grid grid-cols-2 gap-4">
@@ -270,7 +278,6 @@ export default function SuperAdminLayout({ children }) {
                 </div>
               </div>
 
-              {/* Admin User */}
               <div className={`p-4 rounded-lg border transition-colors ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                 <h3 className="text-sm font-bold mb-3 text-indigo-500">First Admin User</h3>
                 <div className="grid grid-cols-2 gap-4">
