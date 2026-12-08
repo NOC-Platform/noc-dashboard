@@ -23,6 +23,8 @@ export default function TenantDirectory() {
   const [admins, setAdmins] = useState([]);
   const [logs, setLogs] = useState([]);
   const [utilizationData, setUtilizationData] = useState([]); 
+  const [resourceData, setResourceData] = useState({ storage: 0, bandwidth: 0, compute: 0 });
+  const [invoices, setInvoices] = useState([]);
   
   const [editForm, setEditForm] = useState({ 
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '' 
@@ -58,7 +60,9 @@ export default function TenantDirectory() {
     setSelectedTenant(tenant);
     setActiveTab('overview');
     setActiveAction(null);
-    setUtilizationData([]); // Reset previous data
+    setUtilizationData([]);
+    setResourceData({ storage: 0, bandwidth: 0, compute: 0 });
+    setInvoices([]);
     setTimeout(() => setIsModalOpen(true), 10); 
   };
 
@@ -79,7 +83,9 @@ export default function TenantDirectory() {
         const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/utilization`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        setUtilizationData(res.data);
+        setUtilizationData(res.data.trend);
+        setResourceData(res.data.resources);
+        setInvoices(res.data.invoices); // Will be empty array for now
       } catch (err) {
         console.error("Failed to load utilization", err);
       }
@@ -221,7 +227,7 @@ export default function TenantDirectory() {
         </table>
       </div>
 
-      {/* DETAILS SLIDE-OVER MODAL WITH SMOOTH TRANSITION */}
+      {/* DETAILS SLIDE-OVER MODAL */}
       {selectedTenant && (
         <div className={`fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm transition-opacity duration-300 ${isModalOpen ? 'opacity-100' : 'opacity-0'}`}>
           <div 
@@ -291,7 +297,6 @@ export default function TenantDirectory() {
                       {actionMessage && <div className="mb-4 text-sm text-emerald-500 font-medium">{actionMessage}</div>}
                       {loadingAction && <div className="text-sm text-slate-500">Loading...</div>}
 
-                      {/* 1. SECURITY LOGS */}
                       {!loadingAction && activeAction === 'logs' && (
                         <div>
                           <div className="flex justify-end mb-3">
@@ -318,7 +323,6 @@ export default function TenantDirectory() {
                         </div>
                       )}
 
-                      {/* 2. MANAGE USERS */}
                       {!loadingAction && activeAction === 'users' && (
                         <div className="space-y-3">
                            <table className="w-full text-left text-sm">
@@ -347,7 +351,6 @@ export default function TenantDirectory() {
                         </div>
                       )}
 
-                      {/* 3. EDIT SETTINGS */}
                       {!loadingAction && activeAction === 'edit' && (
                         <div className="space-y-4">
                            <div className="grid grid-cols-2 gap-4">
@@ -388,7 +391,6 @@ export default function TenantDirectory() {
                         </div>
                       )}
 
-                      {/* 4. API HEALTH */}
                       {!loadingAction && activeAction === 'health' && (
                         <div className="space-y-4">
                            <div className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
@@ -418,27 +420,17 @@ export default function TenantDirectory() {
                 </div>
               )}
 
-              {/* BILLING TAB */}
+              {/* BILLING TAB (EMPTY STATE) */}
               {activeTab === 'billing' && (
-                <div className={`animate-fade-in rounded-xl border overflow-hidden ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-                  <table className="w-full text-left text-sm">
-                    <thead className={`uppercase text-xs border-b ${isDark ? 'bg-slate-900 text-slate-400 border-slate-800' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
-                      <tr>
-                        <th className="px-4 py-3 font-semibold">Invoice</th>
-                        <th className="px-4 py-3 font-semibold">Amount</th>
-                        <th className="px-4 py-3 font-semibold">Date</th>
-                        <th className="px-4 py-3 font-semibold">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
-                      <tr><td className="px-4 py-3">INV-001</td><td className="px-4 py-3 font-bold">$199.00</td><td className="px-4 py-3">Dec 01, 2023</td><td className="px-4 py-3 text-emerald-500">Paid</td></tr>
-                      <tr><td className="px-4 py-3">INV-002</td><td className="px-4 py-3 font-bold">$199.00</td><td className="px-4 py-3">Nov 01, 2023</td><td className="px-4 py-3 text-emerald-500">Paid</td></tr>
-                    </tbody>
-                  </table>
+                <div className={`animate-fade-in rounded-xl border p-12 text-center ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+                  <h3 className="text-lg font-bold mb-2">No Invoices Found</h3>
+                  <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    This tenant has not been billed yet. Integration with payment gateways will generate invoices here.
+                  </p>
                 </div>
               )}
 
-              {/* UTILIZATION TAB (REAL DATA) */}
+              {/* UTILIZATION TAB (REAL PROXY DATA) */}
               {activeTab === 'utilization' && (
                 <div className="space-y-6 animate-fade-in">
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
@@ -478,12 +470,12 @@ export default function TenantDirectory() {
                   </div>
 
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-                     <h3 className="font-bold mb-6">Resource Consumption</h3>
+                     <h3 className="font-bold mb-6">Resource Consumption (Live)</h3>
                      <div className="space-y-5">
                         {[
-                          { label: 'Database Storage', percent: 50, color: 'bg-orange-500' },
-                          { label: 'Bandwidth Usage', percent: 90, color: 'bg-indigo-600' },
-                          { label: 'Compute Power', percent: 70, color: 'bg-purple-600' },
+                          { label: 'Database Storage', percent: resourceData.storage, color: 'bg-orange-500' },
+                          { label: 'Bandwidth Usage', percent: resourceData.bandwidth, color: 'bg-indigo-600' },
+                          { label: 'Compute Power', percent: resourceData.compute, color: 'bg-purple-600' },
                         ].map(stat => (
                           <div key={stat.label}>
                             <div className="flex justify-between text-sm mb-1 font-medium">
