@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, UserPlus, Search, CheckCircle, Trash2, Power, PowerOff, Edit, X } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, CheckCircle, Trash2, Power, PowerOff, Edit, X, AlertCircle } from 'lucide-react';
 
 export default function AdminSettings() {
   const [engineers, setEngineers] = useState([]);
@@ -45,7 +45,7 @@ export default function AdminSettings() {
       region: eng.region || 'Greater Accra',
       primary_phone: eng.primary_phone || '',
       secondary_phone: eng.secondary_phone || '',
-      specialty: eng.specialty || 'fiber'
+      specialty: eng.specialty ? eng.specialty.toLowerCase() : 'fiber'
     });
     setShowModal(true);
   };
@@ -69,7 +69,19 @@ export default function AdminSettings() {
       setShowModal(false);
       fetchEngineers();
     } catch (err) {
-      setMessage({ type: 'error', text: 'Failed to save engineer.' });
+      // THIS FIXES THE WHITE SCREEN
+      // FastAPI 422 errors return an array of objects. We need to extract the message.
+      let errorMsg = 'Failed to save engineer.';
+      const detail = err.response?.data?.detail;
+      
+      if (typeof detail === 'string') {
+        errorMsg = detail;
+      } else if (Array.isArray(detail) && detail.length > 0) {
+        // Extract the Pydantic validation error message
+        errorMsg = detail[0].msg || JSON.stringify(detail[0]);
+      }
+      
+      setMessage({ type: 'error', text: errorMsg });
       console.error(err);
     } finally {
       setLoading(false);
@@ -124,7 +136,8 @@ export default function AdminSettings() {
       </div>
 
       {message.text && (
-        <div className={`mb-4 p-3 rounded-lg ${message.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700' : 'bg-red-100 border border-red-500 text-red-700'}`}>
+        <div className={`mb-4 p-3 rounded-lg flex items-center gap-2 ${message.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/30 border border-red-500 text-red-700 dark:text-red-300'}`}>
+          {message.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />} 
           {message.text}
         </div>
       )}
@@ -209,7 +222,6 @@ export default function AdminSettings() {
         </div>
       </div>
 
-      {/* CREATE / EDIT ENGINEER MODAL */}
       {showModal && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
