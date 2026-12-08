@@ -29,14 +29,29 @@ import DispatcherLayout from './layouts/DispatcherLayout';
 import EngineerLayout from './layouts/EngineerLayout';
 import DispatcherManagement from './pages/admin/DispatcherManagement';
 
-// Protected Route Component
+// ─── SUPER ADMIN IMPORTS ───
+import SuperAdminLogin from './SuperAdminLogin';
+import SuperAdminLayout from './SuperAdminLayout';
+import SuperAdminDashboard from './SuperAdminDashboard';
+
+// Protected Route Component for Tenants
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('token');
   const location = useLocation();
 
   if (!token) {
-    // Redirect to login, preserving the location they tried to reach
     return <Navigate to="/" state={{ from: location }} replace />;
+  }
+  return children;
+};
+
+// Protected Route Component for Super Admin
+const SuperAdminProtectedRoute = ({ children }) => {
+  const token = localStorage.getItem('super_admin_token');
+  const location = useLocation();
+
+  if (!token) {
+    return <Navigate to="/super-admin/login" state={{ from: location }} replace />;
   }
   return children;
 };
@@ -45,6 +60,20 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* ═══════════ SUPER ADMIN ROUTES ═══════════ */}
+        <Route path="/super-admin/login" element={<SuperAdminLogin />} />
+        <Route 
+          path="/super-admin/dashboard" 
+          element={
+            <SuperAdminProtectedRoute>
+              <SuperAdminLayout>
+                <SuperAdminDashboard />
+              </SuperAdminLayout>
+            </SuperAdminProtectedRoute>
+          } 
+        />
+
+        {/* ═══════════ TENANT LOGIN ═══════════ */}
         <Route path="/" element={<Login />} />
 
         {/* ═══════════ ADMIN ROUTES ═══════════ */}
