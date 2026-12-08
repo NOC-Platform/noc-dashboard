@@ -8,7 +8,7 @@ export default function AdminSettings() {
   const [searchTerm, setSearchTerm] = useState('');
   const [message, setMessage] = useState({ type: '', text: '' });
   const [loading, setLoading] = useState(false);
-  
+
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
@@ -81,18 +81,30 @@ export default function AdminSettings() {
       }
       setShowModal(false);
       fetchEngineers();
+
+      // AUTO-DISMISS MESSAGE AFTER 10 SECONDS
+      setTimeout(() => {
+        setMessage({ type: '', text: '' });
+      }, 10000);
+
     } catch (err) {
       let errorMsg = 'Failed to save engineer.';
       const detail = err.response?.data?.detail;
-      
+
       if (typeof detail === 'string') {
         errorMsg = detail;
       } else if (Array.isArray(detail) && detail.length > 0) {
         errorMsg = detail[0].msg || JSON.stringify(detail[0]);
       }
-      
+
       setMessage({ type: 'error', text: errorMsg });
       console.error(err);
+
+      // AUTO-DISMISS ERROR MESSAGE AFTER 10 SECONDS
+      setTimeout(() => {
+        setMessage({ type: '', text: '' });
+      }, 10000);
+
     } finally {
       setLoading(false);
     }
@@ -123,11 +135,13 @@ export default function AdminSettings() {
     }
   };
 
-  const filteredEngineers = engineers.filter(eng =>
-    eng.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    eng.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    eng.region.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredEngineers = engineers
+    .filter(eng =>
+      eng.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      eng.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      eng.region.toLowerCase().includes(searchTerm.toLowerCase())
+    )
+    .sort((a, b) => a.name.localeCompare(b.name)); 
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -147,7 +161,7 @@ export default function AdminSettings() {
 
       {message.text && (
         <div className={`mb-4 p-3 rounded-lg flex items-center gap-2 ${message.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/30 border border-red-500 text-red-700 dark:text-red-300'}`}>
-          {message.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />} 
+          {message.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
           {message.text}
         </div>
       )}
@@ -243,7 +257,7 @@ export default function AdminSettings() {
                 <X size={20} />
               </button>
             </div>
-            
+
             <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
               <div>
                 <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Full Name</label>
@@ -286,7 +300,7 @@ export default function AdminSettings() {
                 <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Secondary Phone (Optional)</label>
                 <input type="text" value={form.secondary_phone} onChange={(e) => setForm({ ...form, secondary_phone: e.target.value })} className="w-full border rounded p-2 outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white focus:border-blue-500" />
               </div>
-              
+
               <div className="pt-4 flex justify-end gap-3">
                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 font-medium">
                   Cancel
