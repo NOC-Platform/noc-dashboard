@@ -12,13 +12,18 @@ export default function TenantDirectory() {
   const { theme } = useSuperAdminTheme();
   const [tenants, setTenants] = useState([]);
   const [search, setSearch] = useState('');
+  
+  // Modal State
   const [selectedTenant, setSelectedTenant] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false); 
   const [activeTab, setActiveTab] = useState('overview');
   const [activeAction, setActiveAction] = useState(null); 
   
   const [admins, setAdmins] = useState([]);
   const [logs, setLogs] = useState([]);
-  const [editForm, setEditForm] = useState({ company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '' });
+  const [editForm, setEditForm] = useState({ 
+    name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '' 
+  });
   const [loadingAction, setLoadingAction] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
 
@@ -27,16 +32,16 @@ export default function TenantDirectory() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
 
+  // Handle Click Outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (modalRef.current && !modalRef.current.contains(event.target)) {
-        setSelectedTenant(null);
-        setActiveAction(null);
+        closeModal();
       }
     };
-    if (selectedTenant) document.addEventListener('mousedown', handleClickOutside);
+    if (isModalOpen) document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [selectedTenant]);
+  }, [isModalOpen]);
 
   const fetchTenants = async () => {
     try {
@@ -47,6 +52,24 @@ export default function TenantDirectory() {
 
   useEffect(() => { fetchTenants(); }, [token]);
 
+  // Smooth Open Modal
+  const openModal = (tenant) => {
+    setSelectedTenant(tenant);
+    setActiveTab('overview');
+    setActiveAction(null);
+    // Small delay to allow DOM to render before applying slide-in class
+    setTimeout(() => setIsModalOpen(true), 10); 
+  };
+
+  // Smooth Close Modal
+  const closeModal = () => {
+    setIsModalOpen(false); // Triggers slide-out transition
+    setTimeout(() => {
+      setSelectedTenant(null);
+      setActiveAction(null);
+    }, 300); // Wait for transition to finish before unmounting
+  };
+
   const handleActionClick = async (action) => {
     setActiveAction(action);
     setActionMessage('');
@@ -54,6 +77,7 @@ export default function TenantDirectory() {
 
     if (action === 'edit') {
       setEditForm({
+        name: selectedTenant.name || '',
         company_name: selectedTenant.company_name || '',
         website: selectedTenant.website || '',
         contact_name: selectedTenant.contact_name || '',
@@ -82,7 +106,11 @@ export default function TenantDirectory() {
     try {
       await axios.put(`${API_URL}/super-admin/tenants/${selectedTenant.id}`, editForm, { headers: { Authorization: `Bearer ${token}` } });
       setActionMessage('Settings saved successfully!');
-      fetchTenants();
+      
+      // Update local state immediately to reflect changes without closing modal
+      setSelectedTenant(prev => ({ ...prev, ...editForm }));
+      fetchTenants(); 
+      
       setTimeout(() => setActionMessage(''), 3000);
     } catch (err) {
       setActionMessage('Failed to save settings.');
@@ -162,7 +190,7 @@ export default function TenantDirectory() {
           </thead>
           <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
             {filtered.map((tenant) => (
-              <tr key={tenant.id} onClick={() => { setSelectedTenant(tenant); setActiveTab('overview'); setActiveAction(null); }} className={`cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}>
+              <tr key={tenant.id} onClick={() => openModal(tenant)} className={`cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}>
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
                     <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isDark ? 'bg-slate-800 text-indigo-400' : 'bg-indigo-100 text-indigo-600'}`}>
@@ -189,17 +217,20 @@ export default function TenantDirectory() {
         </table>
       </div>
 
-      {/* DETAILS SLIDE-OVER */}
+      {/* DETAILS SLIDE-OVER MODAL WITH SMOOTH TRANSITION */}
       {selectedTenant && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm">
-          <div ref={modalRef} className={`w-full max-w-3xl h-full overflow-y-auto shadow-2xl transition-transform transform translate-x-0 ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
+        <div className={`fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm transition-opacity duration-300 ${isModalOpen ? 'opacity-100' : 'opacity-0'}`}>
+          <div 
+            ref={modalRef}
+            className={`w-full max-w-3xl h-full overflow-y-auto shadow-2xl transition-transform duration-300 transform ${isModalOpen ? 'translate-x-0' : 'translate-x-full'} ${isDark ? 'bg-slate-900' : 'bg-white'}`}
+          >
             
             <div className={`sticky top-0 z-10 p-6 border-b flex justify-between items-center ${isDark ? 'bg-slate-900/90 border-slate-800 backdrop-blur-md' : 'bg-white/90 border-slate-200 backdrop-blur-md'}`}>
               <div>
                 <h2 className="text-2xl font-bold flex items-center gap-3"><Building2 className="text-indigo-500" /> {selectedTenant.company_name}</h2>
                 <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Tenant ID: {selectedTenant.id}</p>
               </div>
-              <button onClick={() => setSelectedTenant(null)} className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}><X size={24} /></button>
+              <button onClick={closeModal} className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}><X size={24} /></button>
             </div>
 
             <div className={`flex border-b px-6 gap-6 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
@@ -222,9 +253,12 @@ export default function TenantDirectory() {
                     </div>
                   </div>
 
+                  {/* COMPANY DETAILS (AUTO POPULATED) */}
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
                     <h3 className="font-bold mb-4">Company Details</h3>
                     <div className="space-y-3 text-sm">
+                      <div className="flex justify-between border-b pb-2 border-slate-700/50"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Internal Name</span> <span>{selectedTenant.name}</span></div>
+                      <div className="flex justify-between border-b pb-2 border-slate-700/50"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Company Name</span> <span>{selectedTenant.company_name || 'N/A'}</span></div>
                       <div className="flex justify-between border-b pb-2 border-slate-700/50"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Website</span> <span>{selectedTenant.website || 'N/A'}</span></div>
                       <div className="flex justify-between border-b pb-2 border-slate-700/50"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Contact Name</span> <span>{selectedTenant.contact_name || 'N/A'}</span></div>
                       <div className="flex justify-between border-b pb-2 border-slate-700/50"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Contact Phone</span> <span>{selectedTenant.contact_phone || 'N/A'}</span></div>
@@ -315,6 +349,10 @@ export default function TenantDirectory() {
                         <div className="space-y-4">
                            <div className="grid grid-cols-2 gap-4">
                              <div>
+                               <label className="block text-sm font-medium mb-1">Internal Name</label>
+                               <input type="text" value={editForm.name} onChange={(e) => setEditForm({...editForm, name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                             </div>
+                             <div>
                                <label className="block text-sm font-medium mb-1">Company Name</label>
                                <input type="text" value={editForm.company_name} onChange={(e) => setEditForm({...editForm, company_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
                              </div>
@@ -329,6 +367,16 @@ export default function TenantDirectory() {
                              <div>
                                <label className="block text-sm font-medium mb-1">Contact Phone</label>
                                <input type="text" value={editForm.contact_phone} onChange={(e) => setEditForm({...editForm, contact_phone: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                             </div>
+                             <div className="grid grid-cols-2 gap-2">
+                               <div>
+                                 <label className="block text-sm font-medium mb-1">Country</label>
+                                 <input type="text" value={editForm.country} onChange={(e) => setEditForm({...editForm, country: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                               </div>
+                               <div>
+                                 <label className="block text-sm font-medium mb-1">Region/State</label>
+                                 <input type="text" value={editForm.region} onChange={(e) => setEditForm({...editForm, region: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                               </div>
                              </div>
                            </div>
                            <button onClick={handleSaveSettings} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors mt-2">
