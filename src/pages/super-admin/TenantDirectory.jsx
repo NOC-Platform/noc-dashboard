@@ -19,8 +19,11 @@ export default function TenantDirectory() {
   const [activeTab, setActiveTab] = useState('overview');
   const [activeAction, setActiveAction] = useState(null); 
   
+  // Data States
   const [admins, setAdmins] = useState([]);
   const [logs, setLogs] = useState([]);
+  const [utilizationData, setUtilizationData] = useState([]); 
+  
   const [editForm, setEditForm] = useState({ 
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '' 
   });
@@ -32,7 +35,6 @@ export default function TenantDirectory() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
 
-  // Handle Click Outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (modalRef.current && !modalRef.current.contains(event.target)) {
@@ -52,22 +54,36 @@ export default function TenantDirectory() {
 
   useEffect(() => { fetchTenants(); }, [token]);
 
-  // Smooth Open Modal
   const openModal = (tenant) => {
     setSelectedTenant(tenant);
     setActiveTab('overview');
     setActiveAction(null);
-    // Small delay to allow DOM to render before applying slide-in class
+    setUtilizationData([]); // Reset previous data
     setTimeout(() => setIsModalOpen(true), 10); 
   };
 
-  // Smooth Close Modal
   const closeModal = () => {
-    setIsModalOpen(false); // Triggers slide-out transition
+    setIsModalOpen(false); 
     setTimeout(() => {
       setSelectedTenant(null);
       setActiveAction(null);
-    }, 300); // Wait for transition to finish before unmounting
+    }, 300); 
+  };
+
+  const handleTabChange = async (tab) => {
+    setActiveTab(tab);
+    setActiveAction(null);
+
+    if (tab === 'utilization' && utilizationData.length === 0) {
+      try {
+        const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/utilization`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setUtilizationData(res.data);
+      } catch (err) {
+        console.error("Failed to load utilization", err);
+      }
+    }
   };
 
   const handleActionClick = async (action) => {
@@ -106,11 +122,8 @@ export default function TenantDirectory() {
     try {
       await axios.put(`${API_URL}/super-admin/tenants/${selectedTenant.id}`, editForm, { headers: { Authorization: `Bearer ${token}` } });
       setActionMessage('Settings saved successfully!');
-      
-      // Update local state immediately to reflect changes without closing modal
       setSelectedTenant(prev => ({ ...prev, ...editForm }));
       fetchTenants(); 
-      
       setTimeout(() => setActionMessage(''), 3000);
     } catch (err) {
       setActionMessage('Failed to save settings.');
@@ -151,15 +164,6 @@ export default function TenantDirectory() {
   };
 
   const filtered = tenants.filter(t => t.name.toLowerCase().includes(search.toLowerCase()));
-
-  const utilizationData = [
-    { name: 'Jan', tickets: 120, users: 45 },
-    { name: 'Feb', tickets: 230, users: 50 },
-    { name: 'Mar', tickets: 180, users: 48 },
-    { name: 'Apr', tickets: 310, users: 55 },
-    { name: 'May', tickets: 250, users: 60 },
-    { name: 'Jun', tickets: 400, users: 65 },
-  ];
 
   return (
     <div className="space-y-6">
@@ -235,7 +239,7 @@ export default function TenantDirectory() {
 
             <div className={`flex border-b px-6 gap-6 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
               {['overview', 'billing', 'utilization'].map(tab => (
-                <button key={tab} onClick={() => { setActiveTab(tab); setActiveAction(null); }} className={`py-4 text-sm font-medium capitalize border-b-2 transition-colors ${activeTab === tab ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}>{tab}</button>
+                <button key={tab} onClick={() => handleTabChange(tab)} className={`py-4 text-sm font-medium capitalize border-b-2 transition-colors ${activeTab === tab ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}>{tab}</button>
               ))}
             </div>
 
@@ -253,7 +257,6 @@ export default function TenantDirectory() {
                     </div>
                   </div>
 
-                  {/* COMPANY DETAILS (AUTO POPULATED) */}
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
                     <h3 className="font-bold mb-4">Company Details</h3>
                     <div className="space-y-3 text-sm">
@@ -435,38 +438,42 @@ export default function TenantDirectory() {
                 </div>
               )}
 
-              {/* UTILIZATION TAB */}
+              {/* UTILIZATION TAB (REAL DATA) */}
               {activeTab === 'utilization' && (
                 <div className="space-y-6 animate-fade-in">
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
                     <div className="flex justify-between items-center mb-6">
-                      <h3 className="font-bold">Platform Utilization</h3>
+                      <h3 className="font-bold">Platform Utilization (Last 6 Months)</h3>
                       <div className="flex gap-4 text-xs">
                         <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-full bg-indigo-500"></div> Tickets</div>
-                        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-full bg-emerald-500"></div> Users</div>
+                        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-full bg-emerald-500"></div> New Users</div>
                       </div>
                     </div>
                     <div className="h-64">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={utilizationData}>
-                          <defs>
-                            <linearGradient id="colorTickets" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3}/>
-                              <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
-                            </linearGradient>
-                            <linearGradient id="colorUsers" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                              <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#334155" : "#e2e8f0"} />
-                          <XAxis dataKey="name" stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} />
-                          <YAxis stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} />
-                          <Tooltip contentStyle={{ backgroundColor: isDark ? '#1e293b' : '#fff', borderColor: isDark ? '#334155' : '#e2e8f0', color: isDark ? '#fff' : '#000' }} />
-                          <Area type="monotone" dataKey="tickets" stroke="#6366f1" strokeWidth={2} fillOpacity={1} fill="url(#colorTickets)" />
-                          <Area type="monotone" dataKey="users" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorUsers)" />
-                        </AreaChart>
-                      </ResponsiveContainer>
+                      {utilizationData.length === 0 ? (
+                        <div className="flex items-center justify-center h-full text-slate-500 text-sm">Loading real utilization data...</div>
+                      ) : (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={utilizationData}>
+                            <defs>
+                              <linearGradient id="colorTickets" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3}/>
+                                <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                              </linearGradient>
+                              <linearGradient id="colorUsers" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+                                <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#334155" : "#e2e8f0"} />
+                            <XAxis dataKey="month" stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} />
+                            <YAxis stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} />
+                            <Tooltip contentStyle={{ backgroundColor: isDark ? '#1e293b' : '#fff', borderColor: isDark ? '#334155' : '#e2e8f0', color: isDark ? '#fff' : '#000' }} />
+                            <Area type="monotone" dataKey="tickets" stroke="#6366f1" strokeWidth={2} fillOpacity={1} fill="url(#colorTickets)" />
+                            <Area type="monotone" dataKey="users" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorUsers)" />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      )}
                     </div>
                   </div>
 
