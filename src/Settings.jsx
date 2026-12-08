@@ -28,6 +28,11 @@ export default function Settings() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
 
+  // ─── MFA STATE ───
+  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [mfaSetupData, setMfaSetupData] = useState(null);
+  const [mfaCode, setMfaCode] = useState('');
+
   // ─── THEME & SESSION ───
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
   const [autoLogoutTimeout, setAutoLogoutTimeout] = useState(
@@ -57,6 +62,7 @@ export default function Settings() {
         setOriginalFullName(meRes.data.full_name || '');
         setEmail(meRes.data.email || '');
         setRole(meRes.data.role === 'admin' ? 'Administrator' : (meRes.data.role || ''));
+        setMfaEnabled(meRes.data.mfa_enabled || false);
 
         if (meRes.data.avatar_url) {
           setAvatar(meRes.data.avatar_url);
@@ -202,6 +208,39 @@ export default function Settings() {
     localStorage.setItem('autoLogoutTimeout', autoLogoutTimeout);
     setSavedTimeout(autoLogoutTimeout);
     flash('success', `Auto-logout set to ${autoLogoutTimeout} minutes. Takes effect on next page load.`);
+  };
+
+  // ─── MFA ACTIONS ───
+  const startMfaSetup = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/mfa/setup`, { headers: { Authorization: `Bearer ${token}` } });
+      setMfaSetupData(res.data);
+    } catch (err) {
+      flash('error', 'Failed to initiate MFA setup.');
+    }
+  };
+
+  const verifyMfaSetup = async () => {
+    try {
+      await axios.post(`${API_URL}/mfa/enable`, { code: mfaCode }, { headers: { Authorization: `Bearer ${token}` } });
+      setMfaEnabled(true);
+      setMfaSetupData(null);
+      setMfaCode('');
+      flash('success', 'MFA enabled successfully!');
+    } catch (err) {
+      flash('error', err.response?.data?.detail || 'Invalid code.');
+    }
+  };
+
+  const disableMfa = async () => {
+    if (!window.confirm("Are you sure you want to disable MFA? This will make your account less secure.")) return;
+    try {
+      await axios.post(`${API_URL}/mfa/disable`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      setMfaEnabled(false);
+      flash('success', 'MFA disabled.');
+    } catch (err) {
+      flash('error', 'Failed to disable MFA.');
+    }
   };
 
   if (loading) {
@@ -414,10 +453,71 @@ export default function Settings() {
 
         {/* MFA */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-2">
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-            <Shield size={20} /> Multi-Factor Authentication (Coming Soon)
-          </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">MFA (Authenticator App, Email, SMS) will be available in the next release.</p>
+          <div className="flex justify-between items-start mb-4">
+            <div>
+              <h2 className="text-xl font-bold flex items-center gap-2 text-gray-900 dark:text-white">
+                <Shield size={20} /> Multi-Factor Authentication
+              </h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Secure your account with Google or Microsoft Authenticator.
+              </p>
+            </div>
+            {!mfaEnabled && (
+              <span className="px-3 py-1 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-xs font-bold rounded-full">
+                DISABLED
+              </span>
+            )}
+            {mfaEnabled && (
+              <span className="px-3 py-1 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs font-bold rounded-full">
+                ENABLED
+              </span>
+            )}
+          </div>
+
+          {!mfaEnabled ? (
+            <div>
+              {!mfaSetupData ? (
+                <button onClick={startMfaSetup} className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-bold transition">
+                  Setup MFA
+                </button>
+              ) : (
+                <div className="flex flex-col md:flex-row gap-6 items-start mt-4">
+                  <div className="bg-white p-2 rounded-lg border border-gray-200">
+                    <img src={mfaSetupData.qr_code_base64} alt="MFA QR Code" className="w-40 h-40" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm text-gray-700 dark:text-gray-300 mb-4">
+                      1. Open your Authenticator app.<br/>
+                      2. Scan the QR code.<br/>
+                      3. Enter the 6-digit code below to verify.
+                    </p>
+                    <div className="flex gap-2">
+                      <input 
+                        type="text" 
+                        placeholder="000000" 
+                        maxLength="6"
+                        value={mfaCode}
+                        onChange={(e) => setMfaCode(e.target.value)}
+                        className="w-32 p-2 text-center tracking-widest text-lg font-mono rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" 
+                      />
+                      <button onClick={verifyMfaSetup} disabled={mfaCode.length !== 6} className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg font-bold transition disabled:opacity-50">
+                        Verify & Enable
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-4">
+              <p className="text-sm text-green-600 dark:text-green-400 font-medium flex-1">
+                Your account is protected by Multi-Factor Authentication.
+              </p>
+              <button onClick={disableMfa} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg font-bold transition">
+                Disable MFA
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
