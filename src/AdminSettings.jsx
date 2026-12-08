@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, UserPlus, Search, CheckCircle, Trash2, Power, PowerOff, Edit, X, AlertCircle } from 'lucide-react';
@@ -19,6 +19,9 @@ export default function AdminSettings() {
   const navigate = useNavigate();
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
+  
+  // Use a ref to store the timeout ID so we can clear it if needed
+  const messageTimer = useRef(null);
 
   const fetchEngineers = async () => {
     try {
@@ -31,6 +34,22 @@ export default function AdminSettings() {
 
   useEffect(() => { fetchEngineers(); }, []);
 
+  // Cleanup timer on unmount
+  useEffect(() => {
+    return () => {
+      if (messageTimer.current) clearTimeout(messageTimer.current);
+    };
+  }, []);
+
+  // Helper to show message and auto-dismiss after 5 seconds
+  const showMessage = (type, text) => {
+    if (messageTimer.current) clearTimeout(messageTimer.current);
+    setMessage({ type, text });
+    messageTimer.current = setTimeout(() => {
+      setMessage({ type: '', text: '' });
+    }, 5000);
+  };
+
   const openCreateModal = () => {
     setEditingId(null);
     setForm({ name: '', email: '', region: 'Greater Accra', primary_phone: '', secondary_phone: '', specialty: 'fiber' });
@@ -39,7 +58,6 @@ export default function AdminSettings() {
 
   const openEditModal = (eng) => {
     setEditingId(eng.id);
-    // Strip the word "Region" if it exists so it matches the dropdown options
     let cleanRegion = eng.region ? eng.region.replace(' Region', '').trim() : 'Greater Accra';
     if (cleanRegion === 'Unknown') cleanRegion = 'Greater Accra';
 
@@ -57,9 +75,12 @@ export default function AdminSettings() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    
+    // Clear existing message/timer at start
+    if (messageTimer.current) clearTimeout(messageTimer.current);
     setMessage({ type: '', text: '' });
+
     try {
-      // Clean up the region string before sending to backend
       let cleanRegion = form.region.replace(' Region', '').trim();
       if (!cleanRegion || cleanRegion === 'Unknown') cleanRegion = 'Greater Accra';
 
@@ -72,20 +93,23 @@ export default function AdminSettings() {
         await axios.put(`${API_URL}/technicians/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        setMessage({ type: 'success', text: 'Engineer updated successfully!' });
+        showMessage('success', 'Engineer updated successfully!');
       } else {
         await axios.post(`${API_URL}/technicians/`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        setMessage({ type: 'success', text: 'Engineer added successfully!' });
+        showMessage('success', 'Engineer added successfully!');
       }
+      
       setShowModal(false);
-      fetchEngineers();
-
-      // AUTO-DISMISS MESSAGE AFTER 10 SECONDS
-      setTimeout(() => {
-        setMessage({ type: '', text: '' });
-      }, 10000);
+      
+      // Update the local state immediately so it doesn't wait for the fetch
+      // This prevents the "jump to bottom" issue
+      if (editingId) {
+        setEngineers(prev => prev.map(e => e.id === editingId ? { ...e, ...payload } : e));
+      }
+      
+      fetchEngineers(); // Fetch again to be safe
 
     } catch (err) {
       let errorMsg = 'Failed to save engineer.';
@@ -97,14 +121,8 @@ export default function AdminSettings() {
         errorMsg = detail[0].msg || JSON.stringify(detail[0]);
       }
 
-      setMessage({ type: 'error', text: errorMsg });
+      showMessage('error', errorMsg);
       console.error(err);
-
-      // AUTO-DISMISS ERROR MESSAGE AFTER 10 SECONDS
-      setTimeout(() => {
-        setMessage({ type: '', text: '' });
-      }, 10000);
-
     } finally {
       setLoading(false);
     }
@@ -135,13 +153,16 @@ export default function AdminSettings() {
     }
   };
 
-  const filteredEngineers = engineers
-    .filter(eng =>
-      eng.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      eng.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      eng.region.toLowerCase().includes(searchTerm.toLowerCase())
-    )
-    .sort((a, b) => a.name.localeCompare(b.name)); 
+  // MEMOIZED FILTER AND SORT
+  const filteredEngineers = useMemo(() => {
+    return engineers
+      .filter(eng =>
+        eng.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        eng.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        eng.region.toLowerCase().includes(searchTerm.toLowerCase())
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [engineers, searchTerm]);
 
   return (
     <div className="max-w-7xl mx-auto">
