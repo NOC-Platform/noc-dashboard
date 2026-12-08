@@ -250,10 +250,11 @@ export default function Settings() {
         { tier }, 
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      // Redirect to Paystack Checkout
       window.location.href = res.data.authorization_url;
     } catch (err) {
-      alert("Failed to start checkout. Please try again.");
+      // THIS WILL SHOW THE BACKEND ERROR
+      const errorMsg = err.response?.data?.detail || "Failed to start checkout.";
+      alert(errorMsg);
     }
   };
 
