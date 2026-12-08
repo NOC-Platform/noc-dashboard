@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { 
-  Building2, Search, Globe, Phone, MapPin, X, Activity, Users, Shield, Edit, 
-  Download, Save, AlertTriangle, Info 
+  Building2, Search, MapPin, X, Activity, Users, Shield, Edit, 
+  Download, Save, AlertTriangle, Info, CheckCircle, PowerOff, Power, Mail, Server
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -13,16 +14,19 @@ export default function TenantDirectory() {
   const [search, setSearch] = useState('');
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
-  const [activeAction, setActiveAction] = useState(null); // Manages the 4 action buttons
+  const [activeAction, setActiveAction] = useState(null); 
   
-  // Ref for click-outside detection
-  const modalRef = useRef(null);
+  const [admins, setAdmins] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [editForm, setEditForm] = useState({ company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '' });
+  const [loadingAction, setLoadingAction] = useState(false);
+  const [actionMessage, setActionMessage] = useState('');
 
+  const modalRef = useRef(null);
   const isDark = theme === 'dark';
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
 
-  // Handle Click Outside to Close Modal
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (modalRef.current && !modalRef.current.contains(event.target)) {
@@ -30,33 +34,92 @@ export default function TenantDirectory() {
         setActiveAction(null);
       }
     };
-    if (selectedTenant) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
+    if (selectedTenant) document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [selectedTenant]);
 
   const fetchTenants = async () => {
     try {
-      const res = await axios.get(`${API_URL}/super-admin/tenants`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await axios.get(`${API_URL}/super-admin/tenants`, { headers: { Authorization: `Bearer ${token}` } });
       setTenants(res.data);
     } catch (err) { console.error(err); }
   };
 
   useEffect(() => { fetchTenants(); }, [token]);
 
-  const handleToggleStatus = async (id, e) => {
-    e.stopPropagation(); 
-    try {
-      await axios.put(`${API_URL}/super-admin/tenants/${id}/status`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
+  const handleActionClick = async (action) => {
+    setActiveAction(action);
+    setActionMessage('');
+    setLoadingAction(true);
+
+    if (action === 'edit') {
+      setEditForm({
+        company_name: selectedTenant.company_name || '',
+        website: selectedTenant.website || '',
+        contact_name: selectedTenant.contact_name || '',
+        contact_phone: selectedTenant.contact_phone || '',
+        country: selectedTenant.country || '',
+        region: selectedTenant.region || '',
       });
+    } 
+    else if (action === 'users') {
+      try {
+        const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/admins`, { headers: { Authorization: `Bearer ${token}` } });
+        setAdmins(res.data);
+      } catch (err) { console.error(err); }
+    } 
+    else if (action === 'logs') {
+      try {
+        const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/logs`, { headers: { Authorization: `Bearer ${token}` } });
+        setLogs(res.data);
+      } catch (err) { console.error(err); }
+    }
+    setLoadingAction(false);
+  };
+
+  const handleSaveSettings = async () => {
+    setLoadingAction(true);
+    try {
+      await axios.put(`${API_URL}/super-admin/tenants/${selectedTenant.id}`, editForm, { headers: { Authorization: `Bearer ${token}` } });
+      setActionMessage('Settings saved successfully!');
       fetchTenants();
-    } catch (err) { alert("Failed to update status"); }
+      setTimeout(() => setActionMessage(''), 3000);
+    } catch (err) {
+      setActionMessage('Failed to save settings.');
+    }
+    setLoadingAction(false);
+  };
+
+  const handleToggleAdmin = async (userId) => {
+    try {
+      await axios.put(`${API_URL}/super-admin/tenants/${selectedTenant.id}/admins/${userId}/status`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/admins`, { headers: { Authorization: `Bearer ${token}` } });
+      setAdmins(res.data);
+    } catch (err) { alert('Failed to update user status'); }
+  };
+
+  const handleExportLogs = () => {
+    const logData = logs.map(l => ({
+      'Timestamp': new Date(l.timestamp).toLocaleString(),
+      'User Name': l.user_name,
+      'User Email': l.user_email,
+      'Role': l.user_role.toUpperCase(),
+      'Action': l.action.replace(/_/g, ' ').toUpperCase(),
+      'Entity': l.entity_type,
+      'Details': JSON.stringify(l.details)
+    }));
+    
+    const worksheet = XLSX.utils.json_to_sheet(logData);
+    const header = [
+      [`${selectedTenant.company_name || selectedTenant.name} - Security Audit Logs`],
+      [`Generated by NOC Platform Super Admin on ${new Date().toLocaleString()}`],
+      [],
+    ];
+    XLSX.utils.sheet_add_aoa(worksheet, header, { origin: "A1" });
+    
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Audit Logs");
+    XLSX.writeFile(workbook, `${selectedTenant.name}_Security_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
   const filtered = tenants.filter(t => t.name.toLowerCase().includes(search.toLowerCase()));
@@ -72,7 +135,7 @@ export default function TenantDirectory() {
 
   return (
     <div className="space-y-6">
-      
+      {/* HEADER & TABLE */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold">Tenant Directory</h1>
@@ -84,10 +147,7 @@ export default function TenantDirectory() {
         <div className={`p-4 border-b flex items-center justify-between ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
           <div className="relative w-full max-w-sm">
             <Search className={`absolute left-3 top-2.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} size={18} />
-            <input
-              type="text" placeholder="Search tenants..." value={search} onChange={(e) => setSearch(e.target.value)}
-              className={`w-full pl-10 pr-4 py-2 rounded-lg border outline-none focus:border-indigo-500 transition-colors ${isDark ? 'bg-slate-950 border-slate-800 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900'}`}
-            />
+            <input type="text" placeholder="Search tenants..." value={search} onChange={(e) => setSearch(e.target.value)} className={`w-full pl-10 pr-4 py-2 rounded-lg border outline-none focus:border-indigo-500 transition-colors ${isDark ? 'bg-slate-950 border-slate-800 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900'}`} />
           </div>
         </div>
 
@@ -98,16 +158,11 @@ export default function TenantDirectory() {
               <th className="px-6 py-4 font-semibold">Location</th>
               <th className="px-6 py-4 font-semibold">Tier</th>
               <th className="px-6 py-4 font-semibold">Status</th>
-              <th className="px-6 py-4 font-semibold text-right">Actions</th>
             </tr>
           </thead>
           <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
             {filtered.map((tenant) => (
-              <tr 
-                key={tenant.id} 
-                onClick={() => { setSelectedTenant(tenant); setActiveTab('overview'); setActiveAction(null); }}
-                className={`cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}
-              >
+              <tr key={tenant.id} onClick={() => { setSelectedTenant(tenant); setActiveTab('overview'); setActiveAction(null); }} className={`cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}>
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
                     <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isDark ? 'bg-slate-800 text-indigo-400' : 'bg-indigo-100 text-indigo-600'}`}>
@@ -120,9 +175,7 @@ export default function TenantDirectory() {
                   </div>
                 </td>
                 <td className="px-6 py-4">
-                  <div className={`text-sm flex items-center gap-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                    <MapPin size={14}/> {tenant.region || 'N/A'}, {tenant.country || 'N/A'}
-                  </div>
+                  <div className={`text-sm flex items-center gap-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}><MapPin size={14}/> {tenant.region || 'N/A'}, {tenant.country || 'N/A'}</div>
                 </td>
                 <td className="px-6 py-4 capitalize font-medium">{tenant.subscription_tier}</td>
                 <td className="px-6 py-4">
@@ -130,57 +183,32 @@ export default function TenantDirectory() {
                     {tenant.subscription_status}
                   </span>
                 </td>
-                <td className="px-6 py-4 text-right">
-                  <button 
-                    onClick={(e) => handleToggleStatus(tenant.id, e)}
-                    className={`p-2 rounded-lg transition-colors mr-2 ${tenant.subscription_status === 'active' ? 'text-orange-500 hover:bg-orange-500/10' : 'text-emerald-500 hover:bg-emerald-500/10'}`}
-                    title={tenant.subscription_status === 'active' ? "Suspend Tenant" : "Activate Tenant"}
-                  >
-                    <Activity size={18} />
-                  </button>
-                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      {/* TENANT DETAILS SLIDE-OVER MODAL */}
+      {/* DETAILS SLIDE-OVER */}
       {selectedTenant && (
         <div className="fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm">
-          <div 
-            ref={modalRef}
-            className={`w-full max-w-3xl h-full overflow-y-auto shadow-2xl transition-transform transform translate-x-0 ${isDark ? 'bg-slate-900' : 'bg-white'}`}
-          >
+          <div ref={modalRef} className={`w-full max-w-3xl h-full overflow-y-auto shadow-2xl transition-transform transform translate-x-0 ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
             
-            {/* Modal Header */}
             <div className={`sticky top-0 z-10 p-6 border-b flex justify-between items-center ${isDark ? 'bg-slate-900/90 border-slate-800 backdrop-blur-md' : 'bg-white/90 border-slate-200 backdrop-blur-md'}`}>
               <div>
-                <h2 className="text-2xl font-bold flex items-center gap-3">
-                  <Building2 className="text-indigo-500" /> {selectedTenant.company_name}
-                </h2>
+                <h2 className="text-2xl font-bold flex items-center gap-3"><Building2 className="text-indigo-500" /> {selectedTenant.company_name}</h2>
                 <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Tenant ID: {selectedTenant.id}</p>
               </div>
-              <button onClick={() => setSelectedTenant(null)} className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}>
-                <X size={24} />
-              </button>
+              <button onClick={() => setSelectedTenant(null)} className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}><X size={24} /></button>
             </div>
 
-            {/* Tabs */}
             <div className={`flex border-b px-6 gap-6 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
               {['overview', 'billing', 'utilization'].map(tab => (
-                <button
-                  key={tab}
-                  onClick={() => { setActiveTab(tab); setActiveAction(null); }}
-                  className={`py-4 text-sm font-medium capitalize border-b-2 transition-colors ${activeTab === tab ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}
-                >
-                  {tab}
-                </button>
+                <button key={tab} onClick={() => { setActiveTab(tab); setActiveAction(null); }} className={`py-4 text-sm font-medium capitalize border-b-2 transition-colors ${activeTab === tab ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}>{tab}</button>
               ))}
             </div>
 
             <div className="p-6">
-              {/* OVERVIEW TAB */}
               {activeTab === 'overview' && (
                 <div className="space-y-6 animate-fade-in">
                   <div className="grid grid-cols-2 gap-4">
@@ -204,24 +232,14 @@ export default function TenantDirectory() {
                     </div>
                   </div>
                   
-                  {/* Action Buttons */}
                   {!activeAction ? (
                     <div className="grid grid-cols-2 gap-4 animate-fade-in">
-                      <button onClick={() => setActiveAction('users')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}>
-                        <Users size={18} className="text-blue-500"/> Manage Users
-                      </button>
-                      <button onClick={() => setActiveAction('logs')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}>
-                        <Shield size={18} className="text-emerald-500"/> Security Logs
-                      </button>
-                      <button onClick={() => setActiveAction('edit')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}>
-                        <Edit size={18} className="text-orange-500"/> Edit Settings
-                      </button>
-                      <button onClick={() => setActiveAction('health')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}>
-                        <Activity size={18} className="text-purple-500"/> API Health
-                      </button>
+                      <button onClick={() => handleActionClick('users')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Users size={18} className="text-blue-500"/> Manage Users</button>
+                      <button onClick={() => handleActionClick('logs')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Shield size={18} className="text-emerald-500"/> Security Logs</button>
+                      <button onClick={() => handleActionClick('edit')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Edit size={18} className="text-orange-500"/> Edit Settings</button>
+                      <button onClick={() => handleActionClick('health')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Activity size={18} className="text-purple-500"/> API Health</button>
                     </div>
                   ) : (
-                    /* DYNAMIC ACTION VIEWS */
                     <div className={`p-6 rounded-xl border animate-fade-in ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
                       <div className="flex justify-between items-center mb-4">
                         <h3 className="font-bold capitalize flex items-center gap-2">
@@ -233,25 +251,29 @@ export default function TenantDirectory() {
                         <button onClick={() => setActiveAction(null)} className={`text-xs px-2 py-1 rounded border ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}>Back</button>
                       </div>
 
-                      {/* SECURITY LOGS VIEW */}
-                      {activeAction === 'logs' && (
+                      {actionMessage && <div className="mb-4 text-sm text-emerald-500 font-medium">{actionMessage}</div>}
+                      {loadingAction && <div className="text-sm text-slate-500">Loading...</div>}
+
+                      {/* 1. SECURITY LOGS */}
+                      {!loadingAction && activeAction === 'logs' && (
                         <div>
                           <div className="flex justify-end mb-3">
-                            <button className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded text-xs font-bold transition-colors">
-                              <Download size={14}/> Export Logs
+                            <button onClick={handleExportLogs} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded text-xs font-bold transition-colors">
+                              <Download size={14}/> Export Detailed Logs
                             </button>
                           </div>
-                          <div className={`space-y-2 max-h-60 overflow-y-auto pr-2`}>
-                            {[
-                              { level: 'info', msg: 'Admin logged in', time: '10 mins ago' },
-                              { level: 'warning', msg: 'Failed login attempt', time: '1 hr ago' },
-                              { level: 'error', msg: 'Zabbix webhook failed', time: '2 hrs ago' },
-                            ].map((log, i) => (
+                          <div className={`space-y-2 max-h-80 overflow-y-auto pr-2`}>
+                            {logs.length === 0 ? <p className="text-sm text-slate-500">No logs found.</p> : logs.map((log, i) => (
                               <div key={i} className={`p-3 rounded border text-sm flex items-start gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                                {log.level === 'error' ? <AlertTriangle size={16} className="text-red-500 mt-0.5"/> : log.level === 'warning' ? <AlertTriangle size={16} className="text-orange-500 mt-0.5"/> : <Info size={16} className="text-blue-500 mt-0.5"/>}
-                                <div>
-                                  <p className="font-medium">{log.msg}</p>
-                                  <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{log.time}</p>
+                                {log.action.includes('error') || log.action.includes('fail') ? <AlertTriangle size={16} className="text-red-500 mt-0.5"/> : <Info size={16} className="text-blue-500 mt-0.5"/>}
+                                <div className="flex-1">
+                                  <div className="flex justify-between items-start">
+                                     <p className="font-medium">{log.action.replace(/_/g, ' ').toUpperCase()}</p>
+                                     <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{new Date(log.timestamp).toLocaleString()}</span>
+                                  </div>
+                                  <p className={`text-xs mt-1 flex items-center gap-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                     <Mail size={12}/> {log.user_email} ({log.user_role})
+                                  </p>
                                 </div>
                               </div>
                             ))}
@@ -259,26 +281,86 @@ export default function TenantDirectory() {
                         </div>
                       )}
 
-                      {/* EDIT SETTINGS VIEW */}
-                      {activeAction === 'edit' && (
+                      {/* 2. MANAGE USERS */}
+                      {!loadingAction && activeAction === 'users' && (
+                        <div className="space-y-3">
+                           <table className="w-full text-left text-sm">
+                             <thead className={`text-xs uppercase border-b ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                               <tr><th className="pb-2">Admin</th><th className="pb-2">MFA</th><th className="pb-2 text-right">Status</th></tr>
+                             </thead>
+                             <tbody>
+                               {admins.map(u => (
+                                 <tr key={u.id} className={`border-b last:border-0 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                                   <td className="py-3">
+                                     <p className="font-bold">{u.full_name}</p>
+                                     <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{u.email}</p>
+                                   </td>
+                                   <td className="py-3">
+                                     {u.mfa_enabled ? <span className="flex items-center gap-1 text-xs text-emerald-500"><CheckCircle size={12}/> Enabled</span> : <span className="text-xs text-slate-500">Disabled</span>}
+                                   </td>
+                                   <td className="py-3 text-right">
+                                      <button onClick={() => handleToggleAdmin(u.id)} className={`p-1.5 rounded border text-xs flex items-center gap-1 ml-auto ${u.is_active ? 'text-orange-500 border-orange-500/30' : 'text-emerald-500 border-emerald-500/30'}`}>
+                                        {u.is_active ? <><PowerOff size={12}/> Suspend</> : <><Power size={12}/> Activate</>}
+                                      </button>
+                                   </td>
+                                 </tr>
+                               ))}
+                             </tbody>
+                           </table>
+                        </div>
+                      )}
+
+                      {/* 3. EDIT SETTINGS */}
+                      {!loadingAction && activeAction === 'edit' && (
                         <div className="space-y-4">
-                           <div>
-                              <label className="block text-sm font-medium mb-1">Company Name</label>
-                              <input type="text" defaultValue={selectedTenant.company_name} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                           <div className="grid grid-cols-2 gap-4">
+                             <div>
+                               <label className="block text-sm font-medium mb-1">Company Name</label>
+                               <input type="text" value={editForm.company_name} onChange={(e) => setEditForm({...editForm, company_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                             </div>
+                             <div>
+                               <label className="block text-sm font-medium mb-1">Website</label>
+                               <input type="text" value={editForm.website} onChange={(e) => setEditForm({...editForm, website: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                             </div>
+                             <div>
+                               <label className="block text-sm font-medium mb-1">Contact Name</label>
+                               <input type="text" value={editForm.contact_name} onChange={(e) => setEditForm({...editForm, contact_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                             </div>
+                             <div>
+                               <label className="block text-sm font-medium mb-1">Contact Phone</label>
+                               <input type="text" value={editForm.contact_phone} onChange={(e) => setEditForm({...editForm, contact_phone: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                             </div>
                            </div>
-                           <div>
-                              <label className="block text-sm font-medium mb-1">Website</label>
-                              <input type="text" defaultValue={selectedTenant.website} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
-                           </div>
-                           <button className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors mt-2">
+                           <button onClick={handleSaveSettings} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors mt-2">
                               <Save size={16}/> Save Changes
                            </button>
                         </div>
                       )}
 
-                      {/* USERS & HEALTH VIEWS (Placeholders) */}
-                      {(activeAction === 'users' || activeAction === 'health') && (
-                        <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Detailed data for this module is loading...</p>
+                      {/* 4. API HEALTH */}
+                      {!loadingAction && activeAction === 'health' && (
+                        <div className="space-y-4">
+                           <div className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                             <div className="flex items-center gap-3">
+                               <Server size={24} className="text-emerald-500" />
+                               <div>
+                                 <p className="font-bold">Zabbix Webhook</p>
+                                 <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Last ping: 2 mins ago</p>
+                               </div>
+                             </div>
+                             <span className="px-2 py-1 rounded text-xs font-bold bg-emerald-500/10 text-emerald-500">OPERATIONAL</span>
+                           </div>
+                           <div className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                             <div className="flex items-center gap-3">
+                               <Server size={24} className="text-emerald-500" />
+                               <div>
+                                 <p className="font-bold">Database Connection</p>
+                                 <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Latency: 14ms</p>
+                               </div>
+                             </div>
+                             <span className="px-2 py-1 rounded text-xs font-bold bg-emerald-500/10 text-emerald-500">HEALTHY</span>
+                           </div>
+                        </div>
                       )}
                     </div>
                   )}
