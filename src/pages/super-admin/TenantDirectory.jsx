@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Building2, Search, MoreVertical, Globe, Phone, MapPin, X, CreditCard, Activity, Users, Shield, Edit, Power } from 'lucide-react';
+import { 
+  Building2, Search, Globe, Phone, MapPin, X, Activity, Users, Shield, Edit, 
+  Download, Save, AlertTriangle, Info 
+} from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -10,10 +13,30 @@ export default function TenantDirectory() {
   const [search, setSearch] = useState('');
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
+  const [activeAction, setActiveAction] = useState(null); // Manages the 4 action buttons
   
+  // Ref for click-outside detection
+  const modalRef = useRef(null);
+
   const isDark = theme === 'dark';
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
+
+  // Handle Click Outside to Close Modal
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (modalRef.current && !modalRef.current.contains(event.target)) {
+        setSelectedTenant(null);
+        setActiveAction(null);
+      }
+    };
+    if (selectedTenant) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [selectedTenant]);
 
   const fetchTenants = async () => {
     try {
@@ -27,7 +50,7 @@ export default function TenantDirectory() {
   useEffect(() => { fetchTenants(); }, [token]);
 
   const handleToggleStatus = async (id, e) => {
-    e.stopPropagation(); // Prevent opening the modal when clicking the button
+    e.stopPropagation(); 
     try {
       await axios.put(`${API_URL}/super-admin/tenants/${id}/status`, {}, {
         headers: { Authorization: `Bearer ${token}` }
@@ -38,7 +61,6 @@ export default function TenantDirectory() {
 
   const filtered = tenants.filter(t => t.name.toLowerCase().includes(search.toLowerCase()));
 
-  // MOCK DATA FOR UTILIZATION CHART
   const utilizationData = [
     { name: 'Jan', tickets: 120, users: 45 },
     { name: 'Feb', tickets: 230, users: 50 },
@@ -51,7 +73,6 @@ export default function TenantDirectory() {
   return (
     <div className="space-y-6">
       
-      {/* HEADER & SEARCH */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold">Tenant Directory</h1>
@@ -59,7 +80,6 @@ export default function TenantDirectory() {
         </div>
       </div>
 
-      {/* TABLE */}
       <div className={`rounded-xl border shadow-sm overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className={`p-4 border-b flex items-center justify-between ${isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
           <div className="relative w-full max-w-sm">
@@ -85,7 +105,7 @@ export default function TenantDirectory() {
             {filtered.map((tenant) => (
               <tr 
                 key={tenant.id} 
-                onClick={() => { setSelectedTenant(tenant); setActiveTab('overview'); }}
+                onClick={() => { setSelectedTenant(tenant); setActiveTab('overview'); setActiveAction(null); }}
                 className={`cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}
               >
                 <td className="px-6 py-4">
@@ -116,7 +136,7 @@ export default function TenantDirectory() {
                     className={`p-2 rounded-lg transition-colors mr-2 ${tenant.subscription_status === 'active' ? 'text-orange-500 hover:bg-orange-500/10' : 'text-emerald-500 hover:bg-emerald-500/10'}`}
                     title={tenant.subscription_status === 'active' ? "Suspend Tenant" : "Activate Tenant"}
                   >
-                    <Power size={18} />
+                    <Activity size={18} />
                   </button>
                 </td>
               </tr>
@@ -128,7 +148,10 @@ export default function TenantDirectory() {
       {/* TENANT DETAILS SLIDE-OVER MODAL */}
       {selectedTenant && (
         <div className="fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm">
-          <div className={`w-full max-w-3xl h-full overflow-y-auto shadow-2xl transition-transform transform translate-x-0 ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
+          <div 
+            ref={modalRef}
+            className={`w-full max-w-3xl h-full overflow-y-auto shadow-2xl transition-transform transform translate-x-0 ${isDark ? 'bg-slate-900' : 'bg-white'}`}
+          >
             
             {/* Modal Header */}
             <div className={`sticky top-0 z-10 p-6 border-b flex justify-between items-center ${isDark ? 'bg-slate-900/90 border-slate-800 backdrop-blur-md' : 'bg-white/90 border-slate-200 backdrop-blur-md'}`}>
@@ -148,7 +171,7 @@ export default function TenantDirectory() {
               {['overview', 'billing', 'utilization'].map(tab => (
                 <button
                   key={tab}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => { setActiveTab(tab); setActiveAction(null); }}
                   className={`py-4 text-sm font-medium capitalize border-b-2 transition-colors ${activeTab === tab ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}
                 >
                   {tab}
@@ -181,13 +204,84 @@ export default function TenantDirectory() {
                     </div>
                   </div>
                   
-                  {/* Extra 4 Features Grid */}
-                  <div className="grid grid-cols-2 gap-4">
-                     <button className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Users size={18} className="text-blue-500"/> Manage Users</button>
-                     <button className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Shield size={18} className="text-emerald-500"/> Security Logs</button>
-                     <button className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Edit size={18} className="text-orange-500"/> Edit Settings</button>
-                     <button className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Activity size={18} className="text-purple-500"/> API Health</button>
-                  </div>
+                  {/* Action Buttons */}
+                  {!activeAction ? (
+                    <div className="grid grid-cols-2 gap-4 animate-fade-in">
+                      <button onClick={() => setActiveAction('users')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}>
+                        <Users size={18} className="text-blue-500"/> Manage Users
+                      </button>
+                      <button onClick={() => setActiveAction('logs')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}>
+                        <Shield size={18} className="text-emerald-500"/> Security Logs
+                      </button>
+                      <button onClick={() => setActiveAction('edit')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}>
+                        <Edit size={18} className="text-orange-500"/> Edit Settings
+                      </button>
+                      <button onClick={() => setActiveAction('health')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}>
+                        <Activity size={18} className="text-purple-500"/> API Health
+                      </button>
+                    </div>
+                  ) : (
+                    /* DYNAMIC ACTION VIEWS */
+                    <div className={`p-6 rounded-xl border animate-fade-in ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+                      <div className="flex justify-between items-center mb-4">
+                        <h3 className="font-bold capitalize flex items-center gap-2">
+                          {activeAction === 'logs' && <><Shield size={18} className="text-emerald-500"/> Security Logs</>}
+                          {activeAction === 'users' && <><Users size={18} className="text-blue-500"/> Manage Users</>}
+                          {activeAction === 'edit' && <><Edit size={18} className="text-orange-500"/> Edit Settings</>}
+                          {activeAction === 'health' && <><Activity size={18} className="text-purple-500"/> API Health</>}
+                        </h3>
+                        <button onClick={() => setActiveAction(null)} className={`text-xs px-2 py-1 rounded border ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}>Back</button>
+                      </div>
+
+                      {/* SECURITY LOGS VIEW */}
+                      {activeAction === 'logs' && (
+                        <div>
+                          <div className="flex justify-end mb-3">
+                            <button className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded text-xs font-bold transition-colors">
+                              <Download size={14}/> Export Logs
+                            </button>
+                          </div>
+                          <div className={`space-y-2 max-h-60 overflow-y-auto pr-2`}>
+                            {[
+                              { level: 'info', msg: 'Admin logged in', time: '10 mins ago' },
+                              { level: 'warning', msg: 'Failed login attempt', time: '1 hr ago' },
+                              { level: 'error', msg: 'Zabbix webhook failed', time: '2 hrs ago' },
+                            ].map((log, i) => (
+                              <div key={i} className={`p-3 rounded border text-sm flex items-start gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                                {log.level === 'error' ? <AlertTriangle size={16} className="text-red-500 mt-0.5"/> : log.level === 'warning' ? <AlertTriangle size={16} className="text-orange-500 mt-0.5"/> : <Info size={16} className="text-blue-500 mt-0.5"/>}
+                                <div>
+                                  <p className="font-medium">{log.msg}</p>
+                                  <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{log.time}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* EDIT SETTINGS VIEW */}
+                      {activeAction === 'edit' && (
+                        <div className="space-y-4">
+                           <div>
+                              <label className="block text-sm font-medium mb-1">Company Name</label>
+                              <input type="text" defaultValue={selectedTenant.company_name} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                           </div>
+                           <div>
+                              <label className="block text-sm font-medium mb-1">Website</label>
+                              <input type="text" defaultValue={selectedTenant.website} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                           </div>
+                           <button className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors mt-2">
+                              <Save size={16}/> Save Changes
+                           </button>
+                        </div>
+                      )}
+
+                      {/* USERS & HEALTH VIEWS (Placeholders) */}
+                      {(activeAction === 'users' || activeAction === 'health') && (
+                        <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Detailed data for this module is loading...</p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -211,11 +305,9 @@ export default function TenantDirectory() {
                 </div>
               )}
 
-              {/* UTILIZATION TAB (Matches your image) */}
+              {/* UTILIZATION TAB */}
               {activeTab === 'utilization' && (
                 <div className="space-y-6 animate-fade-in">
-                  
-                  {/* Area Chart */}
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
                     <div className="flex justify-between items-center mb-6">
                       <h3 className="font-bold">Platform Utilization</h3>
@@ -248,7 +340,6 @@ export default function TenantDirectory() {
                     </div>
                   </div>
 
-                  {/* Horizontal Bar Charts (50%, 90%, 70% from your image) */}
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
                      <h3 className="font-bold mb-6">Resource Consumption</h3>
                      <div className="space-y-5">
@@ -269,7 +360,6 @@ export default function TenantDirectory() {
                         ))}
                      </div>
                   </div>
-
                 </div>
               )}
             </div>
