@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useTheme } from '../../ThemeContext';
-import { 
-  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, 
-  PieChart, Pie, Cell 
+import {
+  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
+  PieChart, Pie, Cell
 } from 'recharts';
 import { Filter, Users, Clock, ShieldCheck, TrendingUp } from 'lucide-react';
 
@@ -70,7 +70,7 @@ export default function EngineerPerformance() {
       // Only calculate for resolved/closed
       if (t.status === 'resolved' || t.status === 'closed') {
         totalResolved++;
-        
+
         if (!t.sla_breached) slaMet++;
 
         if (t.created_at && t.resolved_at) {
@@ -96,8 +96,8 @@ export default function EngineerPerformance() {
     });
 
     const slaPercentage = totalResolved > 0 ? Math.round((slaMet / totalResolved) * 100) : 0;
-    const avgResolutionHrs = validResolutionTimes > 0 
-      ? (totalResolutionTimeMs / validResolutionTimes / (1000 * 60 * 60)).toFixed(1) 
+    const avgResolutionHrs = validResolutionTimes > 0
+      ? (totalResolutionTimeMs / validResolutionTimes / (1000 * 60 * 60)).toFixed(1)
       : 0;
 
     const areaChartData = Object.keys(dailyVolume)
@@ -134,45 +134,57 @@ export default function EngineerPerformance() {
     return <div className="p-8 text-center text-gray-500 animate-pulse text-lg">Loading performance data...</div>;
   }
 
-  const tooltipStyle = { 
-    backgroundColor: isDark ? '#1f2937' : '#fff', 
-    borderColor: isDark ? '#374151' : '#e5e7eb', 
+  const tooltipStyle = {
+    backgroundColor: isDark ? '#1f2937' : '#fff',
+    borderColor: isDark ? '#374151' : '#e5e7eb',
     color: isDark ? '#fff' : '#000',
     borderRadius: '8px'
   };
 
   return (
     <div className="flex flex-col h-[calc(100vh-130px)] overflow-y-auto pr-2 pb-8">
-      
+
       {/* HEADER & FILTERS */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 shrink-0">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Engineer Performance</h1>
           <p className="text-gray-500 dark:text-gray-400">Track KPIs, SLAs, and resolution density by engineer and region.</p>
         </div>
-        
+
         <div className="flex flex-wrap gap-2">
+          {/* Region Filter */}
           <div className="flex items-center gap-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 shadow-sm">
             <Filter size={16} className="text-gray-500" />
-            <select 
-              value={regionFilter} 
+            <select
+              value={regionFilter}
               onChange={(e) => setRegionFilter(e.target.value)}
               className="bg-transparent text-sm text-gray-900 dark:text-white outline-none cursor-pointer"
             >
-              <option value="all">All Regions</option>
-              {ALL_REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
+              {/* ADDED DARK MODE CLASSES TO OPTIONS */}
+              <option value="all" className="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">All Regions</option>
+              {ALL_REGIONS.map(r => (
+                <option key={r} value={r} className="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
+                  {r}
+                </option>
+              ))}
             </select>
           </div>
 
+          {/* Engineer Filter */}
           <div className="flex items-center gap-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 shadow-sm">
             <Users size={16} className="text-gray-500" />
-            <select 
-              value={engineerFilter} 
+            <select
+              value={engineerFilter}
               onChange={(e) => setEngineerFilter(e.target.value)}
               className="bg-transparent text-sm text-gray-900 dark:text-white outline-none cursor-pointer"
             >
-              <option value="all">All Engineers</option>
-              {engineers.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+              {/* ADDED DARK MODE CLASSES TO OPTIONS */}
+              <option value="all" className="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">All Engineers</option>
+              {engineers.map(e => (
+                <option key={e.id} value={e.id} className="bg-white text-gray-900 dark:bg-gray-800 dark:text-white">
+                  {e.name}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -225,7 +237,7 @@ export default function EngineerPerformance() {
 
           {/* CHARTS ROW */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-            
+
             {/* Area Chart (Density) */}
             <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Resolution Density</h2>
@@ -234,8 +246,8 @@ export default function EngineerPerformance() {
                   <AreaChart data={analytics.areaChartData}>
                     <defs>
                       <linearGradient id="colorTickets" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#374151" : "#e5e7eb"} />
