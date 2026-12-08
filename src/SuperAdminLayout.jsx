@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { 
   LayoutDashboard, Building2, CreditCard, FileText, 
-  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown
+  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -61,11 +61,12 @@ export default function SuperAdminLayout({ children }) {
   ];
 
   return (
+    // Added transition-colors duration-300 for smooth background switching
     <div className={`h-screen flex overflow-hidden font-sans transition-colors duration-300 ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
       
       {/* SIDEBAR */}
       <aside className={`w-64 border-r flex flex-col transition-colors duration-300 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-        <div className={`p-6 border-b flex items-center gap-3 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+        <div className={`p-6 border-b flex items-center gap-3 transition-colors duration-300 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
             <span className="font-bold text-white text-lg">SA</span>
           </div>
@@ -80,7 +81,7 @@ export default function SuperAdminLayout({ children }) {
             <button
               key={item.name}
               onClick={() => navigate(item.path)}
-              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
+              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200 font-medium text-sm ${
                 location.pathname === item.path
                   ? 'bg-indigo-600 text-white shadow-md'
                   : isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -96,13 +97,13 @@ export default function SuperAdminLayout({ children }) {
       {/* MAIN CONTENT AREA */}
       <main className={`flex-1 overflow-y-auto transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
         
-        {/* TOP HEADER */}
-        <div className={`sticky top-0 z-30 flex justify-end items-center gap-4 px-8 py-4 border-b ${isDark ? 'bg-slate-900/80 border-slate-800 backdrop-blur-md' : 'bg-slate-50/80 border-slate-200 backdrop-blur-md'}`}>
+        {/* TOP HEADER - Added backdrop-blur for smooth scrolling */}
+        <div className={`sticky top-0 z-30 flex justify-end items-center gap-4 px-8 py-4 border-b transition-colors duration-300 ${isDark ? 'bg-slate-900/80 border-slate-800 backdrop-blur-md' : 'bg-slate-50/80 border-slate-200 backdrop-blur-md'}`}>
            
            {/* Theme Toggle */}
            <button
              onClick={toggleTheme}
-             className={`p-2.5 rounded-full transition-colors border shadow-sm ${
+             className={`p-2.5 rounded-full transition-all duration-300 border shadow-sm ${
                isDark ? 'bg-slate-800 border-slate-700 text-yellow-400 hover:bg-slate-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
              }`}
              title="Toggle Theme"
@@ -113,7 +114,7 @@ export default function SuperAdminLayout({ children }) {
            {/* Onboard Button */}
            <button 
              onClick={() => setShowOnboard(true)}
-             className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg font-medium flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all"
+             className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg font-medium flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all duration-200"
            >
              <Plus size={18} /> Onboard New Tenant
            </button>
@@ -122,7 +123,7 @@ export default function SuperAdminLayout({ children }) {
            <div className="relative">
              <button
                onClick={() => setShowProfileMenu(!showProfileMenu)}
-               className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all ${
+               className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all duration-300 ${
                  isDark ? 'bg-indigo-900 border-indigo-500 text-indigo-300 hover:border-indigo-400' : 'bg-indigo-100 border-indigo-300 text-indigo-700 hover:border-indigo-500'
                }`}
              >
@@ -130,7 +131,7 @@ export default function SuperAdminLayout({ children }) {
              </button>
 
              {showProfileMenu && (
-               <div className={`absolute right-0 mt-2 w-56 rounded-xl shadow-xl overflow-hidden border z-50 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+               <div className={`absolute right-0 mt-2 w-56 rounded-xl shadow-xl overflow-hidden border z-50 transition-colors duration-300 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
                  <div className={`px-4 py-4 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
                    <p className="text-sm font-bold">Platform Owner</p>
                    <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>owner@nocplatform.com</p>
@@ -172,8 +173,8 @@ export default function SuperAdminLayout({ children }) {
 
       {/* ONBOARD MODAL */}
       {showOnboard && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className={`w-full max-w-2xl rounded-xl border shadow-2xl overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className={`w-full max-w-2xl rounded-xl border shadow-2xl overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
             <div className={`flex justify-between items-center p-5 border-b ${isDark ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-slate-50'}`}>
               <h2 className="text-lg font-bold">Onboard New Enterprise Tenant</h2>
               <button onClick={() => setShowOnboard(false)} className={isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}><X size={20} /></button>
@@ -190,19 +191,19 @@ export default function SuperAdminLayout({ children }) {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">Internal Name</label>
-                  <input type="text" required value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none focus:border-indigo-500 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="e.g. ecoband-gh" />
+                  <input type="text" required value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none focus:border-indigo-500 transition-colors ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="e.g. ecoband-gh" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Company Name</label>
-                  <input type="text" required value={form.company_name} onChange={(e) => setForm({...form, company_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none focus:border-indigo-500 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="e.g. Ecoband Networks" />
+                  <input type="text" required value={form.company_name} onChange={(e) => setForm({...form, company_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none focus:border-indigo-500 transition-colors ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="e.g. Ecoband Networks" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Website</label>
-                  <input type="url" value={form.website} onChange={(e) => setForm({...form, website: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="https://ecoband.net" />
+                  <input type="url" value={form.website} onChange={(e) => setForm({...form, website: e.target.value})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="https://ecoband.net" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Subscription Tier</label>
-                  <select value={form.subscription_tier} onChange={(e) => setForm({...form, subscription_tier: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`}>
+                  <select value={form.subscription_tier} onChange={(e) => setForm({...form, subscription_tier: e.target.value})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`}>
                     <option value="starter">Starter</option>
                     <option value="growth">Growth</option>
                     <option value="enterprise">Enterprise</option>
@@ -211,28 +212,28 @@ export default function SuperAdminLayout({ children }) {
               </div>
 
               {/* Contact Info */}
-              <div className={`p-4 rounded-lg border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+              <div className={`p-4 rounded-lg border transition-colors ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                 <h3 className="text-sm font-bold mb-3 text-indigo-500">Primary Representative</h3>
                 <div className="grid grid-cols-2 gap-4">
-                  <input type="text" value={form.contact_name} onChange={(e) => setForm({...form, contact_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Contact Name" />
-                  <input type="text" value={form.contact_phone} onChange={(e) => setForm({...form, contact_phone: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Contact Phone" />
+                  <input type="text" value={form.contact_name} onChange={(e) => setForm({...form, contact_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Contact Name" />
+                  <input type="text" value={form.contact_phone} onChange={(e) => setForm({...form, contact_phone: e.target.value})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Contact Phone" />
                 </div>
               </div>
 
               {/* Admin User */}
-              <div className={`p-4 rounded-lg border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+              <div className={`p-4 rounded-lg border transition-colors ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                 <h3 className="text-sm font-bold mb-3 text-indigo-500">First Admin User</h3>
                 <div className="grid grid-cols-2 gap-4">
-                  <input type="text" required value={form.admin_full_name} onChange={(e) => setForm({...form, admin_full_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Full Name" />
-                  <input type="email" required value={form.admin_email} onChange={(e) => setForm({...form, admin_email: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Admin Email" />
-                  <input type="password" required value={form.admin_password} onChange={(e) => setForm({...form, admin_password: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Temporary Password" />
-                  <input type="number" required value={form.max_users} onChange={(e) => setForm({...form, max_users: parseInt(e.target.value)})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Max Users" />
+                  <input type="text" required value={form.admin_full_name} onChange={(e) => setForm({...form, admin_full_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Full Name" />
+                  <input type="email" required value={form.admin_email} onChange={(e) => setForm({...form, admin_email: e.target.value})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Admin Email" />
+                  <input type="password" required value={form.admin_password} onChange={(e) => setForm({...form, admin_password: e.target.value})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Temporary Password" />
+                  <input type="number" required value={form.max_users} onChange={(e) => setForm({...form, max_users: parseInt(e.target.value)})} className={`w-full border rounded-lg p-2 outline-none transition-colors ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} placeholder="Max Users" />
                 </div>
               </div>
 
               <div className="pt-4 flex justify-end gap-3">
-                <button type="button" onClick={() => setShowOnboard(false)} className={`px-4 py-2 rounded-lg font-medium ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}>Cancel</button>
-                <button type="submit" disabled={loading} className="px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold disabled:opacity-50">
+                <button type="button" onClick={() => setShowOnboard(false)} className={`px-4 py-2 rounded-lg font-medium transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}>Cancel</button>
+                <button type="submit" disabled={loading} className="px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold disabled:opacity-50 transition-colors">
                   {loading ? 'Creating...' : 'Onboard Tenant'}
                 </button>
               </div>
