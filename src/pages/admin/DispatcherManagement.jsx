@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { UserPlus, Search, Power, PowerOff, Trash2, Edit } from 'lucide-react';
+import { UserPlus, Search, Power, PowerOff, Trash2, Edit, X } from 'lucide-react';
 
 export default function DispatcherManagement() {
   const [dispatchers, setDispatchers] = useState([]);
   const [search, setSearch] = useState('');
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState(null);
+  const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState({ type: '', text: '' });
 
   const [form, setForm] = useState({ full_name: '', email: '', phone: '', password: '' });
@@ -31,19 +31,45 @@ export default function DispatcherManagement() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleCreate = async (e) => {
+  const openCreateModal = () => {
+    setEditingId(null);
+    setForm({ full_name: '', email: '', phone: '', password: '' });
+    setShowModal(true);
+  };
+
+  const openEditModal = (d) => {
+    setEditingId(d.id);
+    setForm({
+      full_name: d.full_name || '',
+      email: d.email || '',
+      phone: d.phone || '',
+      password: '',
+    });
+    setShowModal(true);
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await axios.post(`${API_URL}/dispatchers/`, form, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setMessage({ type: 'success', text: 'Dispatcher created!' });
-      setForm({ full_name: '', email: '', phone: '', password: '' });
-      setShowForm(false);
+      if (editingId) {
+        const payload = { ...form };
+        if (!payload.password) delete payload.password;
+        
+        await axios.put(`${API_URL}/dispatchers/${editingId}`, payload, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setMessage({ type: 'success', text: 'Dispatcher updated!' });
+      } else {
+        await axios.post(`${API_URL}/dispatchers/`, form, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setMessage({ type: 'success', text: 'Dispatcher created!' });
+      }
+      setShowModal(false);
       fetchDispatchers();
       setTimeout(() => setMessage({ type: '', text: '' }), 3000);
     } catch (err) {
-      setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed' });
+      setMessage({ type: 'error', text: err.response?.data?.detail || 'Operation failed' });
     }
   };
 
@@ -82,8 +108,8 @@ export default function DispatcherManagement() {
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Dispatcher Management</h1>
           <p className="text-gray-500 dark:text-gray-400">Create, edit, suspend, or delete dispatcher accounts.</p>
         </div>
-        <button onClick={() => setShowForm(!showForm)} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2">
-          <UserPlus size={16} /> {showForm ? 'Cancel' : 'Add Dispatcher'}
+        <button onClick={openCreateModal} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2">
+          <UserPlus size={16} /> Add Dispatcher
         </button>
       </div>
 
@@ -91,19 +117,6 @@ export default function DispatcherManagement() {
         <div className={`mb-4 p-3 rounded-lg ${message.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700' : 'bg-red-100 border border-red-500 text-red-700'}`}>
           {message.text}
         </div>
-      )}
-
-      {showForm && (
-        <form onSubmit={handleCreate} className="mb-6 p-6 rounded-lg border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
-          <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">New Dispatcher</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <input type="text" required placeholder="Full Name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
-            <input type="email" required placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
-            <input type="text" required placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
-            <input type="password" required placeholder="Temporary Password (min 8 chars)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
-          </div>
-          <button type="submit" className="mt-4 bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-bold">Create Dispatcher</button>
-        </form>
       )}
 
       <div className="rounded-lg border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 overflow-hidden">
@@ -137,10 +150,13 @@ export default function DispatcherManagement() {
                   </span>
                 </td>
                 <td className="px-6 py-4 flex justify-end gap-2">
-                  <button onClick={() => handleToggle(d.id, d.is_active)} className={`p-1.5 rounded border ${d.is_active ? 'border-orange-500/50 text-orange-500' : 'border-green-500/50 text-green-500'}`}>
+                  <button onClick={() => openEditModal(d)} className="p-1.5 rounded border border-blue-500/50 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20" title="Edit">
+                    <Edit size={16} />
+                  </button>
+                  <button onClick={() => handleToggle(d.id, d.is_active)} className={`p-1.5 rounded border ${d.is_active ? 'border-orange-500/50 text-orange-500' : 'border-green-500/50 text-green-500'}`} title={d.is_active ? "Suspend" : "Activate"}>
                     {d.is_active ? <PowerOff size={16} /> : <Power size={16} />}
                   </button>
-                  <button onClick={() => handleDelete(d.id)} className="p-1.5 rounded border border-red-500/50 text-red-500">
+                  <button onClick={() => handleDelete(d.id)} className="p-1.5 rounded border border-red-500/50 text-red-500" title="Delete">
                     <Trash2 size={16} />
                   </button>
                 </td>
@@ -152,6 +168,51 @@ export default function DispatcherManagement() {
           </tbody>
         </table>
       </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                {editingId ? 'Edit Dispatcher' : 'Add New Dispatcher'}
+              </h2>
+              <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                <X size={20} />
+              </button>
+            </div>
+            
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Full Name</label>
+                <input type="text" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+                <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone</label>
+                <input type="text" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {editingId ? 'New Password (leave blank to keep)' : 'Temporary Password'}
+                </label>
+                <input type="password" required={!editingId} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              </div>
+              
+              <div className="pt-4 flex justify-end gap-3">
+                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 font-medium">
+                  Cancel
+                </button>
+                <button type="submit" className="px-6 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold">
+                  {editingId ? 'Save Changes' : 'Create Dispatcher'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
