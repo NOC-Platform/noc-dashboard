@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { 
-  Building2, Search, MapPin, X, Activity, Users, Shield, Edit, 
+import {
+  Building2, Search, MapPin, X, Activity, Users, Shield, Edit,
   Download, Save, AlertTriangle, Info, CheckCircle, PowerOff, Power, Mail, Server
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
@@ -12,22 +12,20 @@ export default function TenantDirectory() {
   const { theme } = useSuperAdminTheme();
   const [tenants, setTenants] = useState([]);
   const [search, setSearch] = useState('');
-  
-  // Modal State
+
   const [selectedTenant, setSelectedTenant] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false); 
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
-  const [activeAction, setActiveAction] = useState(null); 
-  
-  // Data States
+  const [activeAction, setActiveAction] = useState(null);
+
   const [admins, setAdmins] = useState([]);
   const [logs, setLogs] = useState([]);
-  const [utilizationData, setUtilizationData] = useState([]); 
+  const [utilizationData, setUtilizationData] = useState([]);
   const [resourceData, setResourceData] = useState({ storage: 0, bandwidth: 0, compute: 0 });
   const [invoices, setInvoices] = useState([]);
-  
-  const [editForm, setEditForm] = useState({ 
-    name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '' 
+
+  const [editForm, setEditForm] = useState({
+    name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: ''
   });
   const [loadingAction, setLoadingAction] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
@@ -63,31 +61,33 @@ export default function TenantDirectory() {
     setUtilizationData([]);
     setResourceData({ storage: 0, bandwidth: 0, compute: 0 });
     setInvoices([]);
-    setTimeout(() => setIsModalOpen(true), 10); 
+    setTimeout(() => setIsModalOpen(true), 10);
   };
 
   const closeModal = () => {
-    setIsModalOpen(false); 
+    setIsModalOpen(false);
     setTimeout(() => {
       setSelectedTenant(null);
       setActiveAction(null);
-    }, 300); 
+    }, 300);
   };
 
   const handleTabChange = async (tab) => {
     setActiveTab(tab);
     setActiveAction(null);
 
-    if (tab === 'utilization' && utilizationData.length === 0) {
+    if (tab === 'utilization') {
       try {
         const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/utilization`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        setUtilizationData(res.data.trend);
-        setResourceData(res.data.resources);
-        setInvoices(res.data.invoices); // Will be empty array for now
+        setUtilizationData(res.data?.trend || []);
+        setResourceData(res.data?.resources || { storage: 0, bandwidth: 0, compute: 0 });
+        setInvoices(res.data?.invoices || []);
       } catch (err) {
         console.error("Failed to load utilization", err);
+        setUtilizationData([]);
+        setResourceData({ storage: 0, bandwidth: 0, compute: 0 });
       }
     }
   };
@@ -107,13 +107,13 @@ export default function TenantDirectory() {
         country: selectedTenant.country || '',
         region: selectedTenant.region || '',
       });
-    } 
+    }
     else if (action === 'users') {
       try {
         const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/admins`, { headers: { Authorization: `Bearer ${token}` } });
         setAdmins(res.data);
       } catch (err) { console.error(err); }
-    } 
+    }
     else if (action === 'logs') {
       try {
         const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/logs`, { headers: { Authorization: `Bearer ${token}` } });
@@ -129,7 +129,7 @@ export default function TenantDirectory() {
       await axios.put(`${API_URL}/super-admin/tenants/${selectedTenant.id}`, editForm, { headers: { Authorization: `Bearer ${token}` } });
       setActionMessage('Settings saved successfully!');
       setSelectedTenant(prev => ({ ...prev, ...editForm }));
-      fetchTenants(); 
+      fetchTenants();
       setTimeout(() => setActionMessage(''), 3000);
     } catch (err) {
       setActionMessage('Failed to save settings.');
@@ -155,7 +155,7 @@ export default function TenantDirectory() {
       'Entity': l.entity_type,
       'Details': JSON.stringify(l.details)
     }));
-    
+
     const worksheet = XLSX.utils.json_to_sheet(logData);
     const header = [
       [`${selectedTenant.company_name || selectedTenant.name} - Security Audit Logs`],
@@ -163,7 +163,7 @@ export default function TenantDirectory() {
       [],
     ];
     XLSX.utils.sheet_add_aoa(worksheet, header, { origin: "A1" });
-    
+
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Audit Logs");
     XLSX.writeFile(workbook, `${selectedTenant.name}_Security_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
@@ -173,7 +173,6 @@ export default function TenantDirectory() {
 
   return (
     <div className="space-y-6">
-      {/* HEADER & TABLE */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold">Tenant Directory</h1>
@@ -213,7 +212,7 @@ export default function TenantDirectory() {
                   </div>
                 </td>
                 <td className="px-6 py-4">
-                  <div className={`text-sm flex items-center gap-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}><MapPin size={14}/> {tenant.region || 'N/A'}, {tenant.country || 'N/A'}</div>
+                  <div className={`text-sm flex items-center gap-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}><MapPin size={14} /> {tenant.region || 'N/A'}, {tenant.country || 'N/A'}</div>
                 </td>
                 <td className="px-6 py-4 capitalize font-medium">{tenant.subscription_tier}</td>
                 <td className="px-6 py-4">
@@ -230,11 +229,11 @@ export default function TenantDirectory() {
       {/* DETAILS SLIDE-OVER MODAL */}
       {selectedTenant && (
         <div className={`fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm transition-opacity duration-300 ${isModalOpen ? 'opacity-100' : 'opacity-0'}`}>
-          <div 
+          <div
             ref={modalRef}
             className={`w-full max-w-3xl h-full overflow-y-auto shadow-2xl transition-transform duration-300 transform ${isModalOpen ? 'translate-x-0' : 'translate-x-full'} ${isDark ? 'bg-slate-900' : 'bg-white'}`}
           >
-            
+
             <div className={`sticky top-0 z-10 p-6 border-b flex justify-between items-center ${isDark ? 'bg-slate-900/90 border-slate-800 backdrop-blur-md' : 'bg-white/90 border-slate-200 backdrop-blur-md'}`}>
               <div>
                 <h2 className="text-2xl font-bold flex items-center gap-3"><Building2 className="text-indigo-500" /> {selectedTenant.company_name}</h2>
@@ -274,22 +273,22 @@ export default function TenantDirectory() {
                       <div className="flex justify-between"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Location</span> <span>{selectedTenant.region || 'N/A'}, {selectedTenant.country || 'N/A'}</span></div>
                     </div>
                   </div>
-                  
+
                   {!activeAction ? (
                     <div className="grid grid-cols-2 gap-4 animate-fade-in">
-                      <button onClick={() => handleActionClick('users')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Users size={18} className="text-blue-500"/> Manage Users</button>
-                      <button onClick={() => handleActionClick('logs')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Shield size={18} className="text-emerald-500"/> Security Logs</button>
-                      <button onClick={() => handleActionClick('edit')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Edit size={18} className="text-orange-500"/> Edit Settings</button>
-                      <button onClick={() => handleActionClick('health')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Activity size={18} className="text-purple-500"/> API Health</button>
+                      <button onClick={() => handleActionClick('users')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Users size={18} className="text-blue-500" /> Manage Users</button>
+                      <button onClick={() => handleActionClick('logs')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Shield size={18} className="text-emerald-500" /> Security Logs</button>
+                      <button onClick={() => handleActionClick('edit')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Edit size={18} className="text-orange-500" /> Edit Settings</button>
+                      <button onClick={() => handleActionClick('health')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Activity size={18} className="text-purple-500" /> API Health</button>
                     </div>
                   ) : (
                     <div className={`p-6 rounded-xl border animate-fade-in ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
                       <div className="flex justify-between items-center mb-4">
                         <h3 className="font-bold capitalize flex items-center gap-2">
-                          {activeAction === 'logs' && <><Shield size={18} className="text-emerald-500"/> Security Logs</>}
-                          {activeAction === 'users' && <><Users size={18} className="text-blue-500"/> Manage Users</>}
-                          {activeAction === 'edit' && <><Edit size={18} className="text-orange-500"/> Edit Settings</>}
-                          {activeAction === 'health' && <><Activity size={18} className="text-purple-500"/> API Health</>}
+                          {activeAction === 'logs' && <><Shield size={18} className="text-emerald-500" /> Security Logs</>}
+                          {activeAction === 'users' && <><Users size={18} className="text-blue-500" /> Manage Users</>}
+                          {activeAction === 'edit' && <><Edit size={18} className="text-orange-500" /> Edit Settings</>}
+                          {activeAction === 'health' && <><Activity size={18} className="text-purple-500" /> API Health</>}
                         </h3>
                         <button onClick={() => setActiveAction(null)} className={`text-xs px-2 py-1 rounded border ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}>Back</button>
                       </div>
@@ -301,20 +300,20 @@ export default function TenantDirectory() {
                         <div>
                           <div className="flex justify-end mb-3">
                             <button onClick={handleExportLogs} className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded text-xs font-bold transition-colors">
-                              <Download size={14}/> Export Detailed Logs
+                              <Download size={14} /> Export Detailed Logs
                             </button>
                           </div>
                           <div className={`space-y-2 max-h-80 overflow-y-auto pr-2`}>
                             {logs.length === 0 ? <p className="text-sm text-slate-500">No logs found.</p> : logs.map((log, i) => (
                               <div key={i} className={`p-3 rounded border text-sm flex items-start gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                                {log.action.includes('error') || log.action.includes('fail') ? <AlertTriangle size={16} className="text-red-500 mt-0.5"/> : <Info size={16} className="text-blue-500 mt-0.5"/>}
+                                {log.action.includes('error') || log.action.includes('fail') ? <AlertTriangle size={16} className="text-red-500 mt-0.5" /> : <Info size={16} className="text-blue-500 mt-0.5" />}
                                 <div className="flex-1">
                                   <div className="flex justify-between items-start">
-                                     <p className="font-medium">{log.action.replace(/_/g, ' ').toUpperCase()}</p>
-                                     <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{new Date(log.timestamp).toLocaleString()}</span>
+                                    <p className="font-medium">{log.action.replace(/_/g, ' ').toUpperCase()}</p>
+                                    <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{new Date(log.timestamp).toLocaleString()}</span>
                                   </div>
                                   <p className={`text-xs mt-1 flex items-center gap-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                     <Mail size={12}/> {log.user_email} ({log.user_role})
+                                    <Mail size={12} /> {log.user_email} ({log.user_role})
                                   </p>
                                 </div>
                               </div>
@@ -325,94 +324,94 @@ export default function TenantDirectory() {
 
                       {!loadingAction && activeAction === 'users' && (
                         <div className="space-y-3">
-                           <table className="w-full text-left text-sm">
-                             <thead className={`text-xs uppercase border-b ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
-                               <tr><th className="pb-2">Admin</th><th className="pb-2">MFA</th><th className="pb-2 text-right">Status</th></tr>
-                             </thead>
-                             <tbody>
-                               {admins.map(u => (
-                                 <tr key={u.id} className={`border-b last:border-0 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
-                                   <td className="py-3">
-                                     <p className="font-bold">{u.full_name}</p>
-                                     <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{u.email}</p>
-                                   </td>
-                                   <td className="py-3">
-                                     {u.mfa_enabled ? <span className="flex items-center gap-1 text-xs text-emerald-500"><CheckCircle size={12}/> Enabled</span> : <span className="text-xs text-slate-500">Disabled</span>}
-                                   </td>
-                                   <td className="py-3 text-right">
-                                      <button onClick={() => handleToggleAdmin(u.id)} className={`p-1.5 rounded border text-xs flex items-center gap-1 ml-auto ${u.is_active ? 'text-orange-500 border-orange-500/30' : 'text-emerald-500 border-emerald-500/30'}`}>
-                                        {u.is_active ? <><PowerOff size={12}/> Suspend</> : <><Power size={12}/> Activate</>}
-                                      </button>
-                                   </td>
-                                 </tr>
-                               ))}
-                             </tbody>
-                           </table>
+                          <table className="w-full text-left text-sm">
+                            <thead className={`text-xs uppercase border-b ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                              <tr><th className="pb-2">Admin</th><th className="pb-2">MFA</th><th className="pb-2 text-right">Status</th></tr>
+                            </thead>
+                            <tbody>
+                              {admins.map(u => (
+                                <tr key={u.id} className={`border-b last:border-0 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                                  <td className="py-3">
+                                    <p className="font-bold">{u.full_name}</p>
+                                    <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{u.email}</p>
+                                  </td>
+                                  <td className="py-3">
+                                    {u.mfa_enabled ? <span className="flex items-center gap-1 text-xs text-emerald-500"><CheckCircle size={12} /> Enabled</span> : <span className="text-xs text-slate-500">Disabled</span>}
+                                  </td>
+                                  <td className="py-3 text-right">
+                                    <button onClick={() => handleToggleAdmin(u.id)} className={`p-1.5 rounded border text-xs flex items-center gap-1 ml-auto ${u.is_active ? 'text-orange-500 border-orange-500/30' : 'text-emerald-500 border-emerald-500/30'}`}>
+                                      {u.is_active ? <><PowerOff size={12} /> Suspend</> : <><Power size={12} /> Activate</>}
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       )}
 
                       {!loadingAction && activeAction === 'edit' && (
                         <div className="space-y-4">
-                           <div className="grid grid-cols-2 gap-4">
-                             <div>
-                               <label className="block text-sm font-medium mb-1">Internal Name</label>
-                               <input type="text" value={editForm.name} onChange={(e) => setEditForm({...editForm, name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
-                             </div>
-                             <div>
-                               <label className="block text-sm font-medium mb-1">Company Name</label>
-                               <input type="text" value={editForm.company_name} onChange={(e) => setEditForm({...editForm, company_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
-                             </div>
-                             <div>
-                               <label className="block text-sm font-medium mb-1">Website</label>
-                               <input type="text" value={editForm.website} onChange={(e) => setEditForm({...editForm, website: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
-                             </div>
-                             <div>
-                               <label className="block text-sm font-medium mb-1">Contact Name</label>
-                               <input type="text" value={editForm.contact_name} onChange={(e) => setEditForm({...editForm, contact_name: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
-                             </div>
-                             <div>
-                               <label className="block text-sm font-medium mb-1">Contact Phone</label>
-                               <input type="text" value={editForm.contact_phone} onChange={(e) => setEditForm({...editForm, contact_phone: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
-                             </div>
-                             <div className="grid grid-cols-2 gap-2">
-                               <div>
-                                 <label className="block text-sm font-medium mb-1">Country</label>
-                                 <input type="text" value={editForm.country} onChange={(e) => setEditForm({...editForm, country: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
-                               </div>
-                               <div>
-                                 <label className="block text-sm font-medium mb-1">Region/State</label>
-                                 <input type="text" value={editForm.region} onChange={(e) => setEditForm({...editForm, region: e.target.value})} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
-                               </div>
-                             </div>
-                           </div>
-                           <button onClick={handleSaveSettings} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors mt-2">
-                              <Save size={16}/> Save Changes
-                           </button>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-sm font-medium mb-1">Internal Name</label>
+                              <input type="text" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium mb-1">Company Name</label>
+                              <input type="text" value={editForm.company_name} onChange={(e) => setEditForm({ ...editForm, company_name: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium mb-1">Website</label>
+                              <input type="text" value={editForm.website} onChange={(e) => setEditForm({ ...editForm, website: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium mb-1">Contact Name</label>
+                              <input type="text" value={editForm.contact_name} onChange={(e) => setEditForm({ ...editForm, contact_name: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium mb-1">Contact Phone</label>
+                              <input type="text" value={editForm.contact_phone} onChange={(e) => setEditForm({ ...editForm, contact_phone: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="block text-sm font-medium mb-1">Country</label>
+                                <input type="text" value={editForm.country} onChange={(e) => setEditForm({ ...editForm, country: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium mb-1">Region/State</label>
+                                <input type="text" value={editForm.region} onChange={(e) => setEditForm({ ...editForm, region: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
+                              </div>
+                            </div>
+                          </div>
+                          <button onClick={handleSaveSettings} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors mt-2">
+                            <Save size={16} /> Save Changes
+                          </button>
                         </div>
                       )}
 
                       {!loadingAction && activeAction === 'health' && (
                         <div className="space-y-4">
-                           <div className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                             <div className="flex items-center gap-3">
-                               <Server size={24} className="text-emerald-500" />
-                               <div>
-                                 <p className="font-bold">Zabbix Webhook</p>
-                                 <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Last ping: 2 mins ago</p>
-                               </div>
-                             </div>
-                             <span className="px-2 py-1 rounded text-xs font-bold bg-emerald-500/10 text-emerald-500">OPERATIONAL</span>
-                           </div>
-                           <div className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                             <div className="flex items-center gap-3">
-                               <Server size={24} className="text-emerald-500" />
-                               <div>
-                                 <p className="font-bold">Database Connection</p>
-                                 <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Latency: 14ms</p>
-                               </div>
-                             </div>
-                             <span className="px-2 py-1 rounded text-xs font-bold bg-emerald-500/10 text-emerald-500">HEALTHY</span>
-                           </div>
+                          <div className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                            <div className="flex items-center gap-3">
+                              <Server size={24} className="text-emerald-500" />
+                              <div>
+                                <p className="font-bold">Zabbix Webhook</p>
+                                <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Last ping: 2 mins ago</p>
+                              </div>
+                            </div>
+                            <span className="px-2 py-1 rounded text-xs font-bold bg-emerald-500/10 text-emerald-500">OPERATIONAL</span>
+                          </div>
+                          <div className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                            <div className="flex items-center gap-3">
+                              <Server size={24} className="text-emerald-500" />
+                              <div>
+                                <p className="font-bold">Database Connection</p>
+                                <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Latency: 14ms</p>
+                              </div>
+                            </div>
+                            <span className="px-2 py-1 rounded text-xs font-bold bg-emerald-500/10 text-emerald-500">HEALTHY</span>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -420,7 +419,6 @@ export default function TenantDirectory() {
                 </div>
               )}
 
-              {/* BILLING TAB (EMPTY STATE) */}
               {activeTab === 'billing' && (
                 <div className={`animate-fade-in rounded-xl border p-12 text-center ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
                   <h3 className="text-lg font-bold mb-2">No Invoices Found</h3>
@@ -430,7 +428,6 @@ export default function TenantDirectory() {
                 </div>
               )}
 
-              {/* UTILIZATION TAB (REAL PROXY DATA) */}
               {activeTab === 'utilization' && (
                 <div className="space-y-6 animate-fade-in">
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
@@ -443,18 +440,18 @@ export default function TenantDirectory() {
                     </div>
                     <div className="h-64">
                       {utilizationData.length === 0 ? (
-                        <div className="flex items-center justify-center h-full text-slate-500 text-sm">Loading real utilization data...</div>
+                        <div className="flex items-center justify-center h-full text-slate-500 text-sm">No utilization data available.</div>
                       ) : (
                         <ResponsiveContainer width="100%" height="100%">
                           <AreaChart data={utilizationData}>
                             <defs>
                               <linearGradient id="colorTickets" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3}/>
-                                <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
+                                <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
                               </linearGradient>
                               <linearGradient id="colorUsers" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                                <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
+                                <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
                               </linearGradient>
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#334155" : "#e2e8f0"} />
@@ -470,24 +467,24 @@ export default function TenantDirectory() {
                   </div>
 
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-                     <h3 className="font-bold mb-6">Resource Consumption (Live)</h3>
-                     <div className="space-y-5">
-                        {[
-                          { label: 'Database Storage', percent: resourceData.storage, color: 'bg-orange-500' },
-                          { label: 'Bandwidth Usage', percent: resourceData.bandwidth, color: 'bg-indigo-600' },
-                          { label: 'Compute Power', percent: resourceData.compute, color: 'bg-purple-600' },
-                        ].map(stat => (
-                          <div key={stat.label}>
-                            <div className="flex justify-between text-sm mb-1 font-medium">
-                              <span>{stat.label}</span>
-                              <span>{stat.percent}%</span>
-                            </div>
-                            <div className={`w-full h-2.5 rounded-full ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
-                              <div className={`h-2.5 rounded-full ${stat.color}`} style={{ width: `${stat.percent}%` }}></div>
-                            </div>
+                    <h3 className="font-bold mb-6">Resource Consumption (Live)</h3>
+                    <div className="space-y-5">
+                      {[
+                        { label: 'Database Storage', percent: resourceData.storage, color: 'bg-orange-500' },
+                        { label: 'Bandwidth Usage', percent: resourceData.bandwidth, color: 'bg-indigo-600' },
+                        { label: 'Compute Power', percent: resourceData.compute, color: 'bg-purple-600' },
+                      ].map(stat => (
+                        <div key={stat.label}>
+                          <div className="flex justify-between text-sm mb-1 font-medium">
+                            <span>{stat.label}</span>
+                            <span>{stat.percent}%</span>
                           </div>
-                        ))}
-                     </div>
+                          <div className={`w-full h-2.5 rounded-full ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
+                            <div className={`h-2.5 rounded-full ${stat.color}`} style={{ width: `${stat.percent}%` }}></div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
