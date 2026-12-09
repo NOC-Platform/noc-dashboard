@@ -29,7 +29,7 @@ import EngineerLayout from './layouts/EngineerLayout';
 import DispatcherManagement from './pages/admin/DispatcherManagement';
 import TenantSupport from './pages/TenantSupport';
 
-// ─── NEW SETTINGS PAGES IMPORTS ───
+// ─── NEW TENANT SETTINGS PAGES IMPORTS ───
 import ProfileSettings from './pages/settings/ProfileSettings';
 import SubscriptionSettings from './pages/settings/SubscriptionSettings';
 import SecuritySettings from './pages/settings/SecuritySettings';
@@ -47,8 +47,11 @@ import GlobalUtilization from './pages/super-admin/GlobalUtilization';
 import GlobalLogs from './pages/super-admin/GlobalLogs';
 import SupportTickets from './pages/super-admin/SupportTickets';
 import ApiKeys from './pages/super-admin/ApiKeys';
-import PlatformSettings from './pages/super-admin/PlatformSettings';
 
+// ─── NEW SUPER ADMIN SETTINGS PAGES ───
+import PlatformSettingsProfile from './pages/super-admin/PlatformSettingsProfile';
+import PlatformSettingsConfig from './pages/super-admin/PlatformSettingsConfig';
+import PlatformSettingsDefaults from './pages/super-admin/PlatformSettingsDefaults';
 
 // Protected Route Component for Tenants
 const ProtectedRoute = ({ children }) => {
@@ -100,8 +103,15 @@ function App() {
           <Route path="/super-admin/logs" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalLogs /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/support" element={<SuperAdminProtectedRoute><SuperAdminLayout><SupportTickets /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/keys" element={<SuperAdminProtectedRoute><SuperAdminLayout><ApiKeys /></SuperAdminLayout></SuperAdminProtectedRoute>} />
-          <Route path="/super-admin/settings" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettings /></SuperAdminLayout></SuperAdminProtectedRoute>} />
-          <Route path="/super-admin/profile" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettings /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+
+          {/* NEW SUPER ADMIN SETTINGS ROUTES */}
+          <Route path="/super-admin/settings/profile" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettingsProfile /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/settings/config" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettingsConfig /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          <Route path="/super-admin/settings/defaults" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettingsDefaults /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+          
+          {/* Redirect old routes to new profile settings */}
+          <Route path="/super-admin/settings" element={<Navigate to="/super-admin/settings/profile" replace />} />
+          <Route path="/super-admin/profile" element={<Navigate to="/super-admin/settings/profile" replace />} />
 
           {/* ═══════════ TENANT LOGIN ═══════════ */}
           <Route path="/" element={<Login />} />
@@ -123,12 +133,12 @@ function App() {
           {/* TENANT SUPPORT ROUTE */}
           <Route path="/support" element={<ProtectedRoute><AdminLayout><TenantSupport /></AdminLayout></ProtectedRoute>} />
 
-          {/* ═══════════ SPLIT SETTINGS ROUTES ═══════════ */}
+          {/* ═══════════ SPLIT TENANT SETTINGS ROUTES ═══════════ */}
           <Route path="/settings/profile" element={<ProtectedRoute><AdminLayout><ProfileSettings /></AdminLayout></ProtectedRoute>} />
           <Route path="/settings/subscription" element={<ProtectedRoute><AdminLayout><SubscriptionSettings /></AdminLayout></ProtectedRoute>} />
           <Route path="/settings/security" element={<ProtectedRoute><AdminLayout><SecuritySettings /></AdminLayout></ProtectedRoute>} />
           
-          {/* Redirect old routes to the new profile tab */}
+          {/* Redirect old tenant routes */}
           <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
           <Route path="/profile" element={<Navigate to="/settings/profile" replace />} />
 
