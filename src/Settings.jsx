@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key, Camera, Eye, EyeOff, CreditCard, Copy, ShieldAlert } from 'lucide-react';
+import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key, Camera, Eye, EyeOff, CreditCard, Copy, ShieldAlert, ShieldCheck } from 'lucide-react';
 
 export default function Settings() {
   // ─── PROFILE STATE ───
@@ -18,8 +18,8 @@ export default function Settings() {
   const [originalLogoUrl, setOriginalLogoUrl] = useState('');
   const [zabbixKey, setZabbixKey] = useState('');
   const [savingBranding, setSavingBranding] = useState(false);
-  
-  // NEW: API KEY VISIBILITY & COPY STATE
+
+  // ─── API KEY VISIBILITY & COPY STATE ───
   const [showApiKey, setShowApiKey] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -53,6 +53,16 @@ export default function Settings() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
+  // FIX: Apply theme dynamically so the page doesn't get stuck
+  useEffect(() => {
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+
   // ─── LOAD ALL DATA ───
   useEffect(() => {
     const fetchAll = async () => {
@@ -77,7 +87,7 @@ export default function Settings() {
         setOriginalCompanyName(tenantRes.data.company_name || '');
         setLogoUrl(tenantRes.data.logo_url || '');
         setOriginalLogoUrl(tenantRes.data.logo_url || '');
-        setZabbixKey(tenantRes.data.zabbix_api_key || ''); // This might be null if revoked
+        setZabbixKey(tenantRes.data.zabbix_api_key || ''); 
       } catch (err) {
         console.error('Failed to load settings:', err);
         setMessage({ type: 'error', text: 'Failed to load settings.' });
@@ -198,14 +208,9 @@ export default function Settings() {
     }
   };
 
+  // FIX: The theme is now handled purely by the useEffect above
   const handleThemeChange = (newTheme) => {
     setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
-    if (newTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
   };
 
   const handleTimeoutSave = () => {
@@ -273,6 +278,7 @@ export default function Settings() {
   const hasBrandingChanges = companyName !== originalCompanyName || logoUrl !== originalLogoUrl;
   const hasTimeoutChanges = autoLogoutTimeout !== savedTimeout;
   const canChangePassword = currentPassword.length > 0 && newPassword.length >= 8;
+  const isApiKeyActive = !!zabbixKey;
 
   return (
     <div>
@@ -381,19 +387,30 @@ export default function Settings() {
               <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="e.g., Apex Networks Ghana" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
             </div>
 
-            {/* NEW API KEY SECTION */}
+            {/* UPDATED API KEY SECTION WITH STATUS */}
             <div>
-              <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Zabbix API Key</label>
-              
-              {zabbixKey ? (
-                <div className="flex items-center gap-2">
-                  <div className={`relative flex-1 flex items-center px-3 py-2 rounded-lg border ${theme === 'dark' ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
-                    <input
-                      type={showApiKey ? "text" : "password"}
-                      value={zabbixKey}
-                      readOnly
-                      className="w-full bg-transparent outline-none font-mono text-sm pr-8"
-                    />
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Zabbix API Key</label>
+                {isApiKeyActive ? (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 uppercase tracking-wider">
+                    <ShieldCheck size={12} /> Active
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 uppercase tracking-wider">
+                    <ShieldAlert size={12} /> Revoked
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className={`relative flex-1 flex items-center px-3 py-2 rounded-lg border ${theme === 'dark' ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
+                  <input
+                    type={showApiKey ? "text" : "password"}
+                    value={isApiKeyActive ? zabbixKey : "—"}
+                    readOnly
+                    className="w-full bg-transparent outline-none font-mono text-sm pr-8"
+                  />
+                  {isApiKeyActive && (
                     <button
                       type="button"
                       onClick={() => setShowApiKey(!showApiKey)}
@@ -401,8 +418,10 @@ export default function Settings() {
                     >
                       {showApiKey ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
-                  </div>
-                  
+                  )}
+                </div>
+                
+                {isApiKeyActive && (
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(zabbixKey);
@@ -416,19 +435,13 @@ export default function Settings() {
                     {copied ? <CheckCircle size={16} className="text-green-500" /> : <Copy size={16} />}
                     {copied ? 'Copied!' : 'Copy'}
                   </button>
-                </div>
-              ) : (
-                <div className={`flex items-center gap-2 px-4 py-3 rounded-lg border ${
-                  theme === 'dark' ? 'bg-red-900/20 border-red-900/50 text-red-400' : 'bg-red-50 border-red-200 text-red-600'
-                }`}>
-                  <ShieldAlert size={18} />
-                  <span className="text-sm font-bold">API Key Revoked</span>
-                  <span className="text-xs ml-auto">Contact Super Admin to regenerate</span>
-                </div>
-              )}
+                )}
+              </div>
               
-              <p className="text-xs text-gray-500 mt-2">
-                Used by Zabbix to send alerts. Keep this key secret.
+              <p className="text-xs text-gray-500 mt-1">
+                {isApiKeyActive 
+                  ? "Used by Zabbix to send alerts. Keep this key secret." 
+                  : "This key has been revoked by the platform admin. Contact support to restore access."}
               </p>
             </div>
 
