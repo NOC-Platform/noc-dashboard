@@ -17,8 +17,10 @@ export default function GlobalLogs() {
   const [loading, setLoading] = useState(true);
   const [isSilentRefreshing, setIsSilentRefreshing] = useState(false);
 
+  // Filters
   const [tierFilter, setTierFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [globalCategoryFilter, setGlobalCategoryFilter] = useState('all'); // New for System Logs
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const intervalRef = useRef(null);
@@ -38,7 +40,10 @@ export default function GlobalLogs() {
         );
         setTenantLogs(res.data);
       } else {
-        const res = await axios.get(`${API_URL}/super-admin/logs/global`, { headers });
+        const res = await axios.get(
+          `${API_URL}/super-admin/logs/global?category=${globalCategoryFilter}`, 
+          { headers }
+        );
         setGlobalLogs(res.data);
       }
     } catch (err) {
@@ -58,7 +63,7 @@ export default function GlobalLogs() {
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [isTenantView, tierFilter, categoryFilter]);
+  }, [isTenantView, tierFilter, categoryFilter, globalCategoryFilter]);
 
   const formatDate = (isoString) => {
     return new Date(isoString).toLocaleString(undefined, {
@@ -66,10 +71,10 @@ export default function GlobalLogs() {
     });
   };
 
-  // Universal color coding helper for both Tenant and Global logs
   const getLogStyle = (log) => {
     const text = `${log.level || ''} ${log.action || log.message || ''}`.toLowerCase();
     
+    // 1. Errors & Failed Logins (Red)
     if (text.includes('error') || text.includes('fail') || text.includes('blocked')) {
       return {
         icon: <AlertTriangle size={18} className="text-red-500" />,
@@ -77,6 +82,7 @@ export default function GlobalLogs() {
         text: isDark ? 'text-red-400' : 'text-red-700',
       };
     }
+    // 2. Success & Login (Green) - Excludes Logout
     if (text.includes('success') || (text.includes('login') && !text.includes('logout'))) {
       return {
         icon: <CheckCircle2 size={18} className="text-emerald-500" />,
@@ -84,7 +90,7 @@ export default function GlobalLogs() {
         text: isDark ? 'text-emerald-400' : 'text-emerald-700',
       };
     }
-    // NEW: Explicitly color Logouts Purple
+    // 3. Logouts (Purple)
     if (text.includes('logout')) {
       return {
         icon: <LogOut size={18} className="text-purple-500" />,
@@ -92,6 +98,7 @@ export default function GlobalLogs() {
         text: isDark ? 'text-purple-400' : 'text-purple-700',
       };
     }
+    // 4. Warnings & Updates (Amber)
     if (text.includes('warning') || text.includes('update') || text.includes('delete')) {
       return {
         icon: <AlertTriangle size={18} className="text-amber-500" />,
@@ -100,7 +107,7 @@ export default function GlobalLogs() {
       };
     }
     
-    // Default Info (Blue)
+    // 5. Default Info (Blue)
     return {
       icon: <Info size={18} className="text-blue-500" />,
       badge: isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600',
@@ -123,47 +130,56 @@ export default function GlobalLogs() {
         </p>
       </div>
 
-      {isTenantView && (
-        <div className={`p-4 rounded-xl border flex flex-wrap gap-4 items-center justify-between ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Filter size={16} className={isDark ? 'text-slate-400' : 'text-slate-500'} />
-              <span className="text-sm font-medium">Filters:</span>
-            </div>
-            
-            <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} className={`px-3 py-1.5 rounded-lg border text-sm outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`}>
-              <option value="all">All Plans (Tiers)</option>
-              <option value="starter">Starter</option>
-              <option value="growth">Growth</option>
-              <option value="enterprise">Enterprise</option>
-            </select>
-
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`px-3 py-1.5 rounded-lg border text-sm outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`}>
-              <option value="all">All Error Categories</option>
-              <option value="auth">Login & Auth Issues</option>
-              <option value="api">API Failures</option>
-              <option value="webhook">Webhook Failures</option>
-              <option value="database">Database Errors</option>
-              <option value="security">Security & MFA Alerts</option>
-              <option value="performance">Performance & Timeouts</option>
-            </select>
+      {/* FILTERS */}
+      <div className={`p-4 rounded-xl border flex flex-wrap gap-4 items-center justify-between ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Filter size={16} className={isDark ? 'text-slate-400' : 'text-slate-500'} />
+            <span className="text-sm font-medium">Filters:</span>
           </div>
+          
+          {isTenantView ? (
+            <>
+              <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} className={`px-3 py-1.5 rounded-lg border text-sm outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`}>
+                <option value="all">All Plans (Tiers)</option>
+                <option value="starter">Starter</option>
+                <option value="growth">Growth</option>
+                <option value="enterprise">Enterprise</option>
+              </select>
 
-          <div className="flex items-center gap-3">
-            {isSilentRefreshing && (
-              <span className={`text-xs flex items-center gap-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                <RefreshCw size={12} className="animate-spin" /> Syncing...
-              </span>
-            )}
-            <button 
-              onClick={() => fetchLogs(false)} 
-              className={`p-2 rounded-lg border transition-colors ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}
-            >
-              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-            </button>
-          </div>
+              <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`px-3 py-1.5 rounded-lg border text-sm outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`}>
+                <option value="all">All Error Categories</option>
+                <option value="auth">Login & Auth Issues</option>
+                <option value="api">API Failures</option>
+                <option value="webhook">Webhook Failures</option>
+                <option value="database">Database Errors</option>
+                <option value="security">Security & MFA Alerts</option>
+                <option value="performance">Performance & Timeouts</option>
+              </select>
+            </>
+          ) : (
+            <select value={globalCategoryFilter} onChange={(e) => setGlobalCategoryFilter(e.target.value)} className={`px-3 py-1.5 rounded-lg border text-sm outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`}>
+              <option value="all">All Event Types</option>
+              <option value="auth">Authentication (Logins)</option>
+              <option value="system">System Events</option>
+            </select>
+          )}
         </div>
-      )}
+
+        <div className="flex items-center gap-3">
+          {isSilentRefreshing && (
+            <span className={`text-xs flex items-center gap-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+              <RefreshCw size={12} className="animate-spin" /> Syncing...
+            </span>
+          )}
+          <button 
+            onClick={() => fetchLogs(false)} 
+            className={`p-2 rounded-lg border transition-colors ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}
+          >
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
+      </div>
 
       <div className={`rounded-xl border flex flex-col overflow-hidden ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className={`px-6 py-3 border-b flex justify-between text-xs font-semibold uppercase tracking-wider ${isDark ? 'bg-slate-900/50 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
