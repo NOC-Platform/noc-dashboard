@@ -1,8 +1,12 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key, Camera, Eye, EyeOff, CreditCard, Copy, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useTheme } from '../ThemeContext'; // <-- IMPORTED GLOBAL THEME CONTEXT
 
 export default function Settings() {
+  // ─── GLOBAL THEME ───
+  const { isDark, toggleTheme } = useTheme(); // <-- USE GLOBAL THEME
+  
   // ─── PROFILE STATE ───
   const [fullName, setFullName] = useState('');
   const [originalFullName, setOriginalFullName] = useState('');
@@ -37,8 +41,7 @@ export default function Settings() {
   const [mfaSetupData, setMfaSetupData] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
 
-  // ─── THEME & SESSION ───
-  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
+  // ─── SESSION ───
   const [autoLogoutTimeout, setAutoLogoutTimeout] = useState(
     () => localStorage.getItem('autoLogoutTimeout') || '60'
   );
@@ -52,17 +55,6 @@ export default function Settings() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
-
-  // FIX: Apply theme properly on the document element
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('theme', theme);
-  }, [theme]);
 
   // ─── LOAD ALL DATA ───
   useEffect(() => {
@@ -209,10 +201,6 @@ export default function Settings() {
     }
   };
 
-  const handleThemeChange = (newTheme) => {
-    setTheme(newTheme);
-  };
-
   const handleTimeoutSave = () => {
     localStorage.setItem('autoLogoutTimeout', autoLogoutTimeout);
     setSavedTimeout(autoLogoutTimeout);
@@ -348,10 +336,10 @@ export default function Settings() {
             <div>
               <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Appearance</label>
               <div className="flex gap-2">
-                <button type="button" onClick={() => handleThemeChange('light')} className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${theme === 'light' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+                <button type="button" onClick={() => { if (isDark) toggleTheme(); }} className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${!isDark ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
                   <Sun size={16} /> Light
                 </button>
-                <button type="button" onClick={() => handleThemeChange('dark')} className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${theme === 'dark' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+                <button type="button" onClick={() => { if (!isDark) toggleTheme(); }} className={`flex-1 py-2 px-4 rounded border text-sm font-medium flex items-center justify-center gap-2 transition ${isDark ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
                   <Moon size={16} /> Dark
                 </button>
               </div>
@@ -403,7 +391,7 @@ export default function Settings() {
               </div>
 
               <div className="flex items-center gap-2">
-                <div className={`relative flex-1 flex items-center px-3 py-2 rounded-lg border ${theme === 'dark' ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
+                <div className={`relative flex-1 flex items-center px-3 py-2 rounded-lg border ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
                   <input
                     type={showApiKey ? "text" : "password"}
                     value={isApiKeyActive ? zabbixKey : "—"}
@@ -429,7 +417,7 @@ export default function Settings() {
                       setTimeout(() => setCopied(false), 2000);
                     }}
                     className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors ${
-                      theme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
+                      isDark ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
                     }`}
                   >
                     {copied ? <CheckCircle size={16} className="text-green-500" /> : <Copy size={16} />}
