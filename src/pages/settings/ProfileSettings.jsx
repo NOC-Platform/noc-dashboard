@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { User, Building, Upload, CheckCircle, Camera } from 'lucide-react';
+import { User, Building, Upload, CheckCircle, Camera, Eye, EyeOff, Copy, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useTheme } from '../../ThemeContext';
 
 export default function ProfileSettings() {
@@ -18,6 +18,12 @@ export default function ProfileSettings() {
   const [logoUrl, setLogoUrl] = useState('');
   const [originalCompanyName, setOriginalCompanyName] = useState('');
   const [originalLogoUrl, setOriginalLogoUrl] = useState('');
+  
+  // API Key State
+  const [zabbixKey, setZabbixKey] = useState('');
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [copied, setCopied] = useState(false);
+
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingBranding, setSavingBranding] = useState(false);
 
@@ -43,6 +49,7 @@ export default function ProfileSettings() {
         setOriginalCompanyName(tenantRes.data.company_name || '');
         setLogoUrl(tenantRes.data.logo_url || '');
         setOriginalLogoUrl(tenantRes.data.logo_url || '');
+        setZabbixKey(tenantRes.data.zabbix_api_key || ''); // Fetch the API key
       } catch (err) {
         console.error(err);
       } finally {
@@ -109,6 +116,8 @@ export default function ProfileSettings() {
 
   if (loading) return <div className="p-8">Loading...</div>;
 
+  const isApiKeyActive = !!zabbixKey;
+
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div>
@@ -149,6 +158,65 @@ export default function ProfileSettings() {
               <label className="cursor-pointer bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition"><Upload size={14} /> Upload Logo<input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" /></label>
             </div>
             <div><label className="block text-sm font-medium mb-1">Company Name</label><input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900" /></div>
+            
+            {/* RESTORED API KEY SECTION */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Zabbix API Key</label>
+                {isApiKeyActive ? (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 uppercase tracking-wider">
+                    <ShieldCheck size={12} /> Active
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 uppercase tracking-wider">
+                    <ShieldAlert size={12} /> Revoked
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className={`relative flex-1 flex items-center px-3 py-2 rounded-lg border ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
+                  <input
+                    type={showApiKey ? "text" : "password"}
+                    value={isApiKeyActive ? zabbixKey : "—"}
+                    readOnly
+                    className="w-full bg-transparent outline-none font-mono text-sm pr-8"
+                  />
+                  {isApiKeyActive && (
+                    <button
+                      type="button"
+                      onClick={() => setShowApiKey(!showApiKey)}
+                      className="absolute right-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+                    >
+                      {showApiKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  )}
+                </div>
+                
+                {isApiKeyActive && (
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(zabbixKey);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                    className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors ${
+                      isDark ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
+                    }`}
+                  >
+                    {copied ? <CheckCircle size={16} className="text-green-500" /> : <Copy size={16} />}
+                    {copied ? 'Copied!' : 'Copy'}
+                  </button>
+                )}
+              </div>
+              
+              <p className="text-xs text-gray-500 mt-1">
+                {isApiKeyActive 
+                  ? "Used by Zabbix to send alerts. Keep this key secret." 
+                  : "This key has been revoked by the platform admin. Contact support to restore access."}
+              </p>
+            </div>
+
             <button onClick={handleBrandingSave} disabled={companyName === originalCompanyName && logoUrl === originalLogoUrl || savingBranding} className={`w-full py-2 rounded-lg font-bold ${companyName === originalCompanyName && logoUrl === originalLogoUrl ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>{savingBranding ? 'Saving...' : 'Save Branding'}</button>
           </div>
         </div>
