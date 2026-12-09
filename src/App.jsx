@@ -45,8 +45,6 @@ import SupportTickets from './pages/super-admin/SupportTickets';
 import ApiKeys from './pages/super-admin/ApiKeys';
 import PlatformSettings from './pages/super-admin/PlatformSettings';
 
-// ─── TENANT SUPPORT IMPORT ───
-import TenantSupport from './pages/TenantSupport'; // <--- ADDED THIS IMPORT
 
 // Protected Route Component for Tenants
 const ProtectedRoute = ({ children }) => {
