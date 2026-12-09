@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key, Camera, Eye, EyeOff, CreditCard } from 'lucide-react';
+import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key, Camera, Eye, EyeOff, CreditCard, Copy, ShieldAlert } from 'lucide-react';
 
 export default function Settings() {
   // ─── PROFILE STATE ───
@@ -18,6 +18,10 @@ export default function Settings() {
   const [originalLogoUrl, setOriginalLogoUrl] = useState('');
   const [zabbixKey, setZabbixKey] = useState('');
   const [savingBranding, setSavingBranding] = useState(false);
+  
+  // NEW: API KEY VISIBILITY & COPY STATE
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   // ─── PASSWORD STATE ───
   const [currentPassword, setCurrentPassword] = useState('');
@@ -73,7 +77,7 @@ export default function Settings() {
         setOriginalCompanyName(tenantRes.data.company_name || '');
         setLogoUrl(tenantRes.data.logo_url || '');
         setOriginalLogoUrl(tenantRes.data.logo_url || '');
-        setZabbixKey(tenantRes.data.zabbix_api_key || '');
+        setZabbixKey(tenantRes.data.zabbix_api_key || ''); // This might be null if revoked
       } catch (err) {
         console.error('Failed to load settings:', err);
         setMessage({ type: 'error', text: 'Failed to load settings.' });
@@ -252,7 +256,6 @@ export default function Settings() {
       );
       window.location.href = res.data.authorization_url;
     } catch (err) {
-      // THIS WILL SHOW THE BACKEND ERROR
       const errorMsg = err.response?.data?.detail || "Failed to start checkout.";
       alert(errorMsg);
     }
@@ -377,16 +380,58 @@ export default function Settings() {
               <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Company Name</label>
               <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="e.g., Apex Networks Ghana" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
             </div>
+
+            {/* NEW API KEY SECTION */}
             <div>
-              <label className="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Zabbix API Key</label>
-              <div className="flex items-center gap-2">
-                <input type="password" value={zabbixKey} disabled className="flex-1 p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed font-mono text-xs" />
-                <button type="button" onClick={() => { navigator.clipboard.writeText(zabbixKey); flash('success', 'API key copied!'); }} className="px-3 py-2 text-sm bg-gray-200 dark:bg-gray-700 rounded text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition">
-                  Copy
-                </button>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">Used by Zabbix to send alerts.</p>
+              <label className="block text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Zabbix API Key</label>
+              
+              {zabbixKey ? (
+                <div className="flex items-center gap-2">
+                  <div className={`relative flex-1 flex items-center px-3 py-2 rounded-lg border ${theme === 'dark' ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
+                    <input
+                      type={showApiKey ? "text" : "password"}
+                      value={zabbixKey}
+                      readOnly
+                      className="w-full bg-transparent outline-none font-mono text-sm pr-8"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowApiKey(!showApiKey)}
+                      className="absolute right-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+                    >
+                      {showApiKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(zabbixKey);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                    className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors ${
+                      theme === 'dark' ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
+                    }`}
+                  >
+                    {copied ? <CheckCircle size={16} className="text-green-500" /> : <Copy size={16} />}
+                    {copied ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+              ) : (
+                <div className={`flex items-center gap-2 px-4 py-3 rounded-lg border ${
+                  theme === 'dark' ? 'bg-red-900/20 border-red-900/50 text-red-400' : 'bg-red-50 border-red-200 text-red-600'
+                }`}>
+                  <ShieldAlert size={18} />
+                  <span className="text-sm font-bold">API Key Revoked</span>
+                  <span className="text-xs ml-auto">Contact Super Admin to regenerate</span>
+                </div>
+              )}
+              
+              <p className="text-xs text-gray-500 mt-2">
+                Used by Zabbix to send alerts. Keep this key secret.
+              </p>
             </div>
+
             <button onClick={handleBrandingSave} disabled={savingBranding || !hasBrandingChanges} className={`w-full py-2.5 rounded-lg font-bold transition ${savingBranding || !hasBrandingChanges ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}>
               {savingBranding ? 'Saving...' : hasBrandingChanges ? 'Save Branding Changes' : 'No Changes'}
             </button>
