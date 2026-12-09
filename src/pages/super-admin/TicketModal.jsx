@@ -7,16 +7,14 @@ export default function TicketModal({ ticket, isOpen, onClose, onRefresh, isTena
   const [loading, setLoading] = useState(false);
   const overlayRef = useRef(null);
   
-  // 1. Auto-refresh logic (2 seconds, no blinking)
   useEffect(() => {
     if (!isOpen) return;
     const interval = setInterval(() => {
-      onRefresh(true); // Pass true to indicate a silent refresh
+      onRefresh(true); 
     }, 2000);
     return () => clearInterval(interval);
   }, [isOpen, onRefresh]);
 
-  // 2. Collapse when clicking outside
   const handleOverlayClick = (e) => {
     if (e.target === overlayRef.current) {
       onClose();
@@ -61,27 +59,24 @@ export default function TicketModal({ ticket, isOpen, onClose, onRefresh, isTena
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm transition-opacity"
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm transition-opacity duration-300"
       ref={overlayRef}
       onClick={handleOverlayClick}
     >
       <div className="w-full max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col animate-slide-in">
         
-        {/* Header */}
         <div className="p-6 border-b dark:border-slate-800 flex justify-between items-start">
           <div>
             <h2 className="text-xl font-bold dark:text-white">{ticket.subject}</h2>
-            {/* 3. Improved visibility for metadata */}
             <p className={`text-sm mt-1 font-medium ${isTenant ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'}`}>
               <span className="font-bold text-slate-900 dark:text-white">{ticket.tenant_name}</span> • {new Date(ticket.created_at).toLocaleString()}
             </p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full">
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors">
             <X size={20} className="dark:text-white" />
           </button>
         </div>
 
-        {/* 4. Distinguish Active Status Button */}
         {!isTenant && (
           <div className="px-6 py-3 bg-slate-50 dark:bg-slate-950 border-b dark:border-slate-800 flex gap-2">
             <button 
@@ -111,11 +106,10 @@ export default function TicketModal({ ticket, isOpen, onClose, onRefresh, isTena
           </div>
         )}
 
-        {/* Comments Trail */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
           {ticket.comments.map((c) => (
             <div key={c.id} className={`flex flex-col ${c.author_role === 'super_admin' ? 'items-end' : 'items-start'}`}>
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">
                 {c.author_name} ({c.author_role}) • {new Date(c.created_at).toLocaleTimeString()}
               </span>
               <div className={`p-4 rounded-xl max-w-[85%] text-base leading-relaxed shadow-sm ${
@@ -129,7 +123,6 @@ export default function TicketModal({ ticket, isOpen, onClose, onRefresh, isTena
           ))}
         </div>
 
-        {/* Reply Box */}
         <div className="p-4 border-t dark:border-slate-800 bg-white dark:bg-slate-900">
           {isResolved ? (
             <div className="text-center p-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-slate-500 dark:text-slate-400 text-sm font-medium">
