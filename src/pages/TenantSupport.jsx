@@ -1,0 +1,167 @@
+import { useState, useEffect } from 'react';
+import axios from 'axios';
+import { LifeBuoy, Plus } from 'lucide-react';
+import { useTheme } from '../ThemeContext'; 
+import TicketModal from './super-admin/TicketModal'; 
+
+export default function TenantSupport() {
+  const { isDark } = useTheme();
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  
+  const [showCreate, setShowCreate] = useState(false);
+  const [newSubject, setNewSubject] = useState('');
+  const [newDesc, setNewDesc] = useState('');
+  const [newPriority, setNewPriority] = useState('normal');
+
+  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const token = localStorage.getItem('token');
+
+  const fetchTickets = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/tenants/support/tickets`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setTickets(res.data);
+      if (selectedTicket) {
+        const updated = res.data.find(t => t.id === selectedTicket.id);
+        if (updated) setSelectedTicket(updated);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTickets();
+  }, []);
+
+  const handleCreateTicket = async (e) => {
+    e.preventDefault();
+    try {
+      await axios.post(`${API_URL}/tenants/support/tickets`, {
+        subject: newSubject,
+        description: newDesc,
+        priority: newPriority
+      }, { headers: { Authorization: `Bearer ${token}` }});
+      setShowCreate(false);
+      setNewSubject('');
+      setNewDesc('');
+      fetchTickets();
+    } catch (err) {
+      alert("Failed to create ticket");
+    }
+  };
+
+  return (
+    <div className={`p-6 max-w-5xl mx-auto space-y-6 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+      
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-2xl font-bold">Support</h1>
+          <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            Need help? Create a ticket and our team will assist you.
+          </p>
+        </div>
+        <button 
+          onClick={() => setShowCreate(true)}
+          className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-colors"
+        >
+          <Plus size={16} /> New Ticket
+        </button>
+      </div>
+
+      <div className={`rounded-xl border overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+        {loading ? (
+          <div className="p-8 text-center text-slate-500">Loading tickets...</div>
+        ) : tickets.length === 0 ? (
+          <div className="p-8 text-center text-slate-500">You have no support tickets.</div>
+        ) : (
+          <div className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
+            {tickets.map((ticket) => (
+              <div 
+                key={ticket.id} 
+                onClick={() => setSelectedTicket(ticket)}
+                className={`p-4 flex items-center justify-between cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-50'}`}
+              >
+                <div className="flex items-center gap-4">
+                  <LifeBuoy size={20} className="text-blue-500" />
+                  <div>
+                    <p className="font-bold text-sm">{ticket.subject}</p>
+                    <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      {ticket.comments.length} comments
+                    </p>
+                  </div>
+                </div>
+                <span className={`text-xs font-bold px-2 py-1 rounded-md uppercase ${
+                  ticket.status === 'open' ? 'bg-orange-100 text-orange-700' :
+                  ticket.status === 'pending' ? 'bg-amber-100 text-amber-700' :
+                  'bg-emerald-100 text-emerald-700'
+                }`}>
+                  {ticket.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {showCreate && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className={`w-full max-w-lg rounded-xl border shadow-2xl overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+            <div className={`p-5 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+              <h2 className="text-lg font-bold">Create Support Ticket</h2>
+            </div>
+            <form onSubmit={handleCreateTicket} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Subject</label>
+                <input 
+                  type="text" required 
+                  value={newSubject} onChange={(e) => setNewSubject(e.target.value)} 
+                  className={`w-full border rounded-lg p-2 outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} 
+                  placeholder="Brief summary of the issue" 
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Priority</label>
+                <select 
+                  value={newPriority} onChange={(e) => setNewPriority(e.target.value)} 
+                  className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
+                >
+                  <option value="low">Low</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Description</label>
+                <textarea 
+                  required rows="4"
+                  value={newDesc} onChange={(e) => setNewDesc(e.target.value)} 
+                  className={`w-full border rounded-lg p-2 outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} 
+                  placeholder="Please describe the issue in detail..." 
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-3">
+                <button type="button" onClick={() => setShowCreate(false)} className={`px-4 py-2 rounded-lg font-medium ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}>Cancel</button>
+                <button type="submit" className="px-6 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold">Submit</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <TicketModal 
+        ticket={selectedTicket} 
+        isOpen={!!selectedTicket} 
+        onClose={() => setSelectedTicket(null)}
+        onRefresh={fetchTickets}
+        isTenant={true}
+      />
+    </div>
+  );
+}

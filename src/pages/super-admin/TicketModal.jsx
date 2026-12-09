@@ -1,0 +1,113 @@
+import { useState } from 'react';
+import { X, Send, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import axios from 'axios';
+
+export default function TicketModal({ ticket, isOpen, onClose, onRefresh, isTenant = false }) {
+  const [comment, setComment] = useState('');
+  const [loading, setLoading] = useState(false);
+  
+  if (!isOpen || !ticket) return null;
+
+  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const token = localStorage.getItem(isTenant ? 'token' : 'super_admin_token');
+  
+  const headers = { Authorization: `Bearer ${token}` };
+
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    if (!comment.trim()) return;
+    setLoading(true);
+    
+    const endpoint = isTenant 
+      ? `${API_URL}/tenants/support/tickets/${ticket.id}/comments` 
+      : `${API_URL}/super-admin/support/tickets/${ticket.id}/comments`;
+
+    try {
+      await axios.post(endpoint, { message: comment }, { headers });
+      setComment('');
+      onRefresh();
+    } catch (err) {
+      alert("Failed to add comment");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleStatusChange = async (newStatus) => {
+    try {
+      await axios.put(`${API_URL}/super-admin/support/tickets/${ticket.id}/status`, { status: newStatus }, { headers });
+      onRefresh();
+    } catch (err) {
+      alert("Failed to update status");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm">
+      <div className="w-full max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col animate-slide-in">
+        
+        <div className="p-6 border-b dark:border-slate-800 flex justify-between items-start">
+          <div>
+            <h2 className="text-xl font-bold dark:text-white">{ticket.subject}</h2>
+            <p className="text-sm text-slate-500 mt-1">
+              {ticket.tenant_name} • {new Date(ticket.created_at).toLocaleDateString()}
+            </p>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full">
+            <X size={20} className="dark:text-white" />
+          </button>
+        </div>
+
+        {!isTenant && (
+          <div className="px-6 py-3 bg-slate-50 dark:bg-slate-950 border-b dark:border-slate-800 flex gap-2">
+            <button onClick={() => handleStatusChange('pending')} className="flex items-center gap-1 text-xs font-bold px-3 py-1.5 bg-amber-100 text-amber-700 rounded-lg hover:bg-amber-200">
+              <Clock size={14} /> Pend
+            </button>
+            <button onClick={() => handleStatusChange('resolved')} className="flex items-center gap-1 text-xs font-bold px-3 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg hover:bg-emerald-200">
+              <CheckCircle size={14} /> Resolve
+            </button>
+            <button onClick={() => handleStatusChange('open')} className="flex items-center gap-1 text-xs font-bold px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200">
+              <AlertCircle size={14} /> Re-open
+            </button>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {ticket.comments.map((c) => (
+            <div key={c.id} className={`flex flex-col ${c.author_role === 'super_admin' ? 'items-end' : 'items-start'}`}>
+              <span className="text-[10px] text-slate-400 mb-1">
+                {c.author_name} ({c.author_role}) • {new Date(c.created_at).toLocaleTimeString()}
+              </span>
+              <div className={`p-3 rounded-xl max-w-[85%] text-sm ${
+                c.author_role === 'super_admin' 
+                  ? 'bg-indigo-600 text-white rounded-tr-none' 
+                  : 'bg-slate-100 dark:bg-slate-800 dark:text-slate-200 rounded-tl-none'
+              }`}>
+                {c.message}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="p-4 border-t dark:border-slate-800 bg-white dark:bg-slate-900">
+          <form onSubmit={handleAddComment} className="flex gap-2">
+            <input
+              type="text"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Type your reply..."
+              className="flex-1 bg-slate-50 dark:bg-slate-950 border dark:border-slate-800 rounded-xl px-4 py-2 text-sm dark:text-white focus:outline-none focus:border-indigo-500"
+            />
+            <button 
+              type="submit" 
+              disabled={loading}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white p-2.5 rounded-xl disabled:opacity-50"
+            >
+              <Send size={18} />
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

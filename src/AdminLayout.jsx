@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Wrench, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
   FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity, UserCog,
-  ChevronDown
+  ChevronDown, LifeBuoy
 } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
@@ -104,7 +104,6 @@ export default function AdminLayout({ children }) {
     }
   }, [isDark]);
 
-  // UPDATED: Call the logout endpoint before clearing local storage
   const handleLogout = useCallback(async () => {
     try {
       if (token) {
@@ -125,19 +124,20 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // UPDATED ADMIN NAV: We inject the dropdown right after "Engineers"
+  // ADDED SUPPORT TICKETS HERE
   const adminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
     { name: 'Pending Jobs', path: '/pending-jobs', icon: <Clock size={20} /> },
     { name: 'Engineers', path: '/admin', icon: <Users size={20} /> },
-    { name: 'Dispatcher Mgmt', isDropdown: true, icon: <UserCog size={20} /> }, // <--- MOVED HERE
+    { name: 'Dispatcher Mgmt', isDropdown: true, icon: <UserCog size={20} /> },
     { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} /> },
     { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} /> },
     { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} /> },
     { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} /> },
     { name: 'Customers', path: '/customers', icon: <Building size={20} /> },
     { name: 'System Logs', path: '/logs', icon: <FileText size={20} /> },
+    { name: 'Support', path: '/support', icon: <LifeBuoy size={20} /> }, // <--- NEW LINK
     { name: 'Settings', path: '/settings', icon: <Settings size={20} /> },
   ];
 
@@ -171,7 +171,6 @@ export default function AdminLayout({ children }) {
 
           <nav className="p-4 space-y-1">
             {adminNav.map((item) => {
-              // If the item is the dropdown, render it here
               if (item.isDropdown) {
                 return (
                   <div key={item.name} className="pt-1">
@@ -193,7 +192,6 @@ export default function AdminLayout({ children }) {
                       />
                     </button>
 
-                    {/* Dropdown Items */}
                     {dispatcherMenuOpen && (
                       <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
                         <button
@@ -224,7 +222,6 @@ export default function AdminLayout({ children }) {
                 );
               }
 
-              // Standard link for the rest
               return (
                 <button
                   key={item.name}
