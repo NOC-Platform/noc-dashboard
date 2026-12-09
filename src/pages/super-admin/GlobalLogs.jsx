@@ -8,13 +8,10 @@ export default function GlobalLogs() {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
 
-  // Read URL parameters (e.g., ?tab=tenant)
-  const [searchParams, setSearchParams] = useSearchParams();
-  const urlTab = searchParams.get('tab');
-  const isTenantView = urlTab === 'tenant';
+  // Read URL parameters to determine which view to show
+  const [searchParams] = useSearchParams();
+  const isTenantView = searchParams.get('tab') === 'tenant';
 
-  // If the URL has ?tab=tenant, default to tenant. Otherwise, default to global.
-  const [activeTab, setActiveTab] = useState(isTenantView ? 'tenant' : 'global');
   const [globalLogs, setGlobalLogs] = useState([]);
   const [tenantLogs, setTenantLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,11 +22,6 @@ export default function GlobalLogs() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
-
-  // Sync state if the URL changes (e.g., clicking from the sidebar)
-  useEffect(() => {
-    setActiveTab(isTenantView ? 'tenant' : 'global');
-  }, [isTenantView]);
 
   const fetchGlobalLogs = async () => {
     setLoading(true);
@@ -60,12 +52,12 @@ export default function GlobalLogs() {
   };
 
   useEffect(() => {
-    if (activeTab === 'global') {
-      fetchGlobalLogs();
-    } else {
+    if (isTenantView) {
       fetchTenantLogs();
+    } else {
+      fetchGlobalLogs();
     }
-  }, [activeTab, tierFilter, categoryFilter]);
+  }, [isTenantView, tierFilter, categoryFilter]);
 
   const formatDate = (isoString) => {
     return new Date(isoString).toLocaleString(undefined, {
@@ -73,49 +65,21 @@ export default function GlobalLogs() {
     });
   };
 
-  const handleTabSwitch = (tab) => {
-    setActiveTab(tab);
-    // Update the URL so the sidebar highlighting matches
-    if (tab === 'tenant') {
-      setSearchParams({ tab: 'tenant' });
-    } else {
-      setSearchParams({});
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">
-          {isTenantView ? 'Tenant Logs' : (activeTab === 'global' ? 'System Logs' : 'System Logs')}
+          {isTenantView ? 'Tenant Logs' : 'System Logs'}
         </h1>
         <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
           {isTenantView 
             ? 'Monitor platform-wide errors, security alerts, and issues for all tenants.' 
-            : 'Monitor platform-wide events, security alerts, and tenant errors.'}
+            : 'Monitor platform-wide events, security alerts, and Super Admin activity.'}
         </p>
       </div>
 
-      {/* Only show tabs if viewing the main System Logs page */}
-      {!isTenantView && (
-        <div className={`flex border-b gap-6 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-          <button
-            onClick={() => handleTabSwitch('global')}
-            className={`py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'global' ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}
-          >
-            Global & Super Admin Logs
-          </button>
-          <button
-            onClick={() => handleTabSwitch('tenant')}
-            className={`py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'tenant' ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}
-          >
-            Tenant Logs
-          </button>
-        </div>
-      )}
-
-      {/* FILTERS (Only show on Tenant Tab OR if URL is ?tab=tenant) */}
-      {activeTab === 'tenant' && (
+      {/* FILTERS (Only show on Tenant View) */}
+      {isTenantView && (
         <div className={`p-4 rounded-xl border flex flex-wrap gap-4 items-center ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="flex items-center gap-2">
             <Filter size={16} className={isDark ? 'text-slate-400' : 'text-slate-500'} />
@@ -151,10 +115,10 @@ export default function GlobalLogs() {
           
           {loading ? (
             <div className="p-8 text-center text-slate-500">Loading logs...</div>
-          ) : (activeTab === 'global' ? globalLogs.length === 0 : tenantLogs.length === 0) ? (
+          ) : (!isTenantView ? globalLogs.length === 0 : tenantLogs.length === 0) ? (
             <div className="p-8 text-center text-slate-500">No logs found matching your criteria.</div>
           ) : (
-            (activeTab === 'global' ? globalLogs : tenantLogs).map(log => (
+            (!isTenantView ? globalLogs : tenantLogs).map(log => (
               <div key={log.id} className={`p-4 flex items-start gap-4 ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}>
                 
                 {/* Icon based on level */}
@@ -166,9 +130,9 @@ export default function GlobalLogs() {
                   <div className="flex justify-between items-start">
                     <div className="flex items-center gap-2">
                       <p className="font-bold text-sm">
-                        {activeTab === 'global' ? log.service : `${log.tenant_name} (${log.tier})`}
+                        {!isTenantView ? log.service : `${log.tenant_name} (${log.tier})`}
                       </p>
-                      {activeTab === 'tenant' && (
+                      {isTenantView && (
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
                           {log.user_email}
                         </span>
@@ -180,7 +144,7 @@ export default function GlobalLogs() {
                   </div>
                   
                   <p className={`text-sm mt-1 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                    {activeTab === 'global' ? log.message : log.action.replace(/_/g, ' ').toUpperCase()}
+                    {!isTenantView ? log.message : log.action.replace(/_/g, ' ').toUpperCase()}
                   </p>
                   
                   {/* Show JSON details if they exist */}
