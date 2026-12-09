@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { User, Building, Shield, CheckCircle, Upload, Clock, Sun, Moon, Key, Camera, Eye, EyeOff, CreditCard, Copy, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { useTheme } from '../ThemeContext'; // <-- IMPORTED GLOBAL THEME CONTEXT
+import { useTheme } from './ThemeContext'; // <-- IMPORTED GLOBAL THEME CONTEXT
 
 export default function Settings() {
   // ─── GLOBAL THEME ───
