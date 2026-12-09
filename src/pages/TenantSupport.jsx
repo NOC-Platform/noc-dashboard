@@ -4,6 +4,18 @@ import { LifeBuoy, Plus } from 'lucide-react';
 import { useTheme } from '../ThemeContext'; 
 import TicketModal from './super-admin/TicketModal'; 
 
+const SUBJECT_OPTIONS = [
+  "Zabbix Integration Issue",
+  "Login or Authentication Issue",
+  "Billing or Subscription Inquiry",
+  "Missing or Incorrect Data",
+  "Dashboard or UI Bug",
+  "API Key or Webhook Problem",
+  "Performance or Latency Issue",
+  "Feature Request",
+  "Custom"
+];
+
 export default function TenantSupport() {
   const { isDark } = useTheme();
   const [tickets, setTickets] = useState([]);
@@ -11,7 +23,10 @@ export default function TenantSupport() {
   const [selectedTicket, setSelectedTicket] = useState(null);
   
   const [showCreate, setShowCreate] = useState(false);
-  const [newSubject, setNewSubject] = useState('');
+  
+  // Form State
+  const [selectedSubject, setSelectedSubject] = useState(SUBJECT_OPTIONS[0]);
+  const [customSubject, setCustomSubject] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newPriority, setNewPriority] = useState('normal');
 
@@ -29,7 +44,7 @@ export default function TenantSupport() {
         if (updated) setSelectedTicket(updated);
       }
     } catch (err) {
-      console.error(err);
+      console.error("Fetch Error:", err);
     } finally {
       setLoading(false);
     }
@@ -41,18 +56,32 @@ export default function TenantSupport() {
 
   const handleCreateTicket = async (e) => {
     e.preventDefault();
+    
+    // Determine the final subject text
+    const finalSubject = selectedSubject === "Custom" ? customSubject : selectedSubject;
+
+    if (!finalSubject.trim()) {
+      alert("Please provide a subject.");
+      return;
+    }
+
     try {
       await axios.post(`${API_URL}/tenants/support/tickets`, {
-        subject: newSubject,
+        subject: finalSubject,
         description: newDesc,
         priority: newPriority
       }, { headers: { Authorization: `Bearer ${token}` }});
+      
+      // Reset form and close
       setShowCreate(false);
-      setNewSubject('');
+      setSelectedSubject(SUBJECT_OPTIONS[0]);
+      setCustomSubject('');
       setNewDesc('');
       fetchTickets();
+      
     } catch (err) {
-      alert("Failed to create ticket");
+      console.error("Create Ticket Error:", err.response?.data || err.message);
+      alert(`Failed to create ticket: ${err.response?.data?.detail || err.message}`);
     }
   };
 
@@ -116,15 +145,34 @@ export default function TenantSupport() {
               <h2 className="text-lg font-bold">Create Support Ticket</h2>
             </div>
             <form onSubmit={handleCreateTicket} className="p-6 space-y-4">
+              
+              {/* Subject Dropdown */}
               <div>
-                <label className="block text-sm font-medium mb-1">Subject</label>
-                <input 
-                  type="text" required 
-                  value={newSubject} onChange={(e) => setNewSubject(e.target.value)} 
-                  className={`w-full border rounded-lg p-2 outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} 
-                  placeholder="Brief summary of the issue" 
-                />
+                <label className="block text-sm font-medium mb-1">Subject Category</label>
+                <select 
+                  value={selectedSubject} 
+                  onChange={(e) => setSelectedSubject(e.target.value)} 
+                  className={`w-full border rounded-lg p-2 outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
+                >
+                  {SUBJECT_OPTIONS.map(opt => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
               </div>
+
+              {/* Custom Subject Input (Only shows if "Custom" is selected) */}
+              {selectedSubject === "Custom" && (
+                <div>
+                  <label className="block text-sm font-medium mb-1">Custom Subject</label>
+                  <input 
+                    type="text" required 
+                    value={customSubject} onChange={(e) => setCustomSubject(e.target.value)} 
+                    className={`w-full border rounded-lg p-2 outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} 
+                    placeholder="Briefly describe the issue" 
+                  />
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-medium mb-1">Priority</label>
                 <select 
