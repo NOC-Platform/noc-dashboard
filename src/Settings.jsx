@@ -53,12 +53,13 @@ export default function Settings() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // FIX: Apply theme dynamically so the page doesn't get stuck
+  // FIX: Apply theme properly on the document element
   useEffect(() => {
+    const root = document.documentElement;
     if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
+      root.classList.add('dark');
     } else {
-      document.documentElement.classList.remove('dark');
+      root.classList.remove('dark');
     }
     localStorage.setItem('theme', theme);
   }, [theme]);
@@ -208,7 +209,6 @@ export default function Settings() {
     }
   };
 
-  // FIX: The theme is now handled purely by the useEffect above
   const handleThemeChange = (newTheme) => {
     setTheme(newTheme);
   };
@@ -387,7 +387,7 @@ export default function Settings() {
               <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="e.g., Apex Networks Ghana" className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
             </div>
 
-            {/* UPDATED API KEY SECTION WITH STATUS */}
+            {/* API KEY SECTION WITH STATUS */}
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Zabbix API Key</label>
@@ -451,7 +451,7 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* SUBSCRIPTION PLAN CARD */}
+        {/* SUBSCRIPTION PLAN CARD - FIXED STYLING FOR LIGHT MODE */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-2">
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
             <CreditCard size={20} /> Subscription Plan
@@ -464,15 +464,17 @@ export default function Settings() {
               { name: 'Growth', price: '499', features: ['20 Users', '3 Integrations', 'Advanced SLAs'] },
               { name: 'Enterprise', price: '999', features: ['Unlimited', 'Unlimited', 'Priority Support'] }
             ].map(plan => (
-              <div key={plan.name} className={`p-4 rounded-xl border ${theme === 'dark' ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
-                <h3 className="font-bold text-lg">{plan.name}</h3>
-                <p className="text-2xl font-black my-2">${plan.price}<span className="text-sm font-normal text-gray-500">/mo</span></p>
-                <ul className="text-xs space-y-1 mb-4 text-gray-500">
+              <div key={plan.name} className="p-4 rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 shadow-sm">
+                <h3 className="font-bold text-lg text-gray-900 dark:text-white">{plan.name}</h3>
+                <p className="text-2xl font-black my-2 text-gray-900 dark:text-white">
+                  ${plan.price}<span className="text-sm font-normal text-gray-500">/mo</span>
+                </p>
+                <ul className="text-xs space-y-1 mb-4 text-gray-500 dark:text-gray-400">
                   {plan.features.map(f => <li key={f}>✓ {f}</li>)}
                 </ul>
                 <button 
                   onClick={() => handleUpgrade(plan.name.toLowerCase())}
-                  className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold text-sm"
+                  className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold text-sm transition-colors"
                 >
                   Upgrade
                 </button>
