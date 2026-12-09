@@ -1,39 +1,31 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import { AlertTriangle, Info, Filter, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, Info, Filter, RefreshCw, CheckCircle2, LogOut } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 
 export default function GlobalLogs() {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
 
-  // Read URL parameters to determine which view to show
   const [searchParams] = useSearchParams();
   const isTenantView = searchParams.get('tab') === 'tenant';
 
   const [globalLogs, setGlobalLogs] = useState([]);
   const [tenantLogs, setTenantLogs] = useState([]);
   
-  // Loading states
   const [loading, setLoading] = useState(true);
   const [isSilentRefreshing, setIsSilentRefreshing] = useState(false);
 
-  // Filters for Tenant Logs
   const [tierFilter, setTierFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-  
-  // Use a ref to track the interval so we can clear it properly
   const intervalRef = useRef(null);
 
   const fetchLogs = async (isSilent = false) => {
-    if (isSilent) {
-      setIsSilentRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+    if (isSilent) setIsSilentRefreshing(true);
+    else setLoading(true);
 
     const token = localStorage.getItem('super_admin_token');
     const headers = { Authorization: `Bearer ${token}` };
@@ -57,17 +49,12 @@ export default function GlobalLogs() {
     }
   };
 
-  // Handle Polling (Auto-refresh every 5 seconds)
   useEffect(() => {
-    // 1. Initial fetch (shows the loading spinner)
     fetchLogs(false);
-
-    // 2. Set up silent polling
     intervalRef.current = setInterval(() => {
       fetchLogs(true);
     }, 5000);
 
-    // 3. Cleanup on unmount or when filters change
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
@@ -79,9 +66,9 @@ export default function GlobalLogs() {
     });
   };
 
-  // Color coding helper for Tenant Logs
+  // Universal color coding helper for both Tenant and Global logs
   const getLogStyle = (log) => {
-    const text = `${log.level} ${log.action}`.toLowerCase();
+    const text = `${log.level || ''} ${log.action || log.message || ''}`.toLowerCase();
     
     if (text.includes('error') || text.includes('fail') || text.includes('blocked')) {
       return {
@@ -90,11 +77,18 @@ export default function GlobalLogs() {
         text: isDark ? 'text-red-400' : 'text-red-700',
       };
     }
-    if (text.includes('success') || text.includes('login') || text.includes('created')) {
+    if (text.includes('success') || text.includes('login') && !text.includes('logout')) {
       return {
         icon: <CheckCircle2 size={18} className="text-emerald-500" />,
         badge: isDark ? 'bg-emerald-500/20 text-emerald-400' : 'bg-emerald-100 text-emerald-700',
         text: isDark ? 'text-emerald-400' : 'text-emerald-700',
+      };
+    }
+    if (text.includes('logout')) {
+      return {
+        icon: <LogOut size={18} className="text-slate-500" />,
+        badge: isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-600',
+        text: isDark ? 'text-slate-400' : 'text-slate-600',
       };
     }
     if (text.includes('warning') || text.includes('update') || text.includes('delete')) {
@@ -105,7 +99,6 @@ export default function GlobalLogs() {
       };
     }
     
-    // Default Info (Blue)
     return {
       icon: <Info size={18} className="text-blue-500" />,
       badge: isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600',
@@ -117,7 +110,6 @@ export default function GlobalLogs() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold">
           {isTenantView ? 'Tenant Logs' : 'System Logs'}
@@ -129,7 +121,6 @@ export default function GlobalLogs() {
         </p>
       </div>
 
-      {/* FILTERS (Only show on Tenant View) */}
       {isTenantView && (
         <div className={`p-4 rounded-xl border flex flex-wrap gap-4 items-center justify-between ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="flex flex-wrap items-center gap-4">
@@ -157,7 +148,6 @@ export default function GlobalLogs() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Silent Refresh Indicator */}
             {isSilentRefreshing && (
               <span className={`text-xs flex items-center gap-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                 <RefreshCw size={12} className="animate-spin" /> Syncing...
@@ -166,7 +156,6 @@ export default function GlobalLogs() {
             <button 
               onClick={() => fetchLogs(false)} 
               className={`p-2 rounded-lg border transition-colors ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}
-              title="Manual Refresh"
             >
               <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             </button>
@@ -174,16 +163,12 @@ export default function GlobalLogs() {
         </div>
       )}
 
-      {/* LOG LIST CONTAINER */}
       <div className={`rounded-xl border flex flex-col overflow-hidden ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-        
-        {/* Sticky Table Header */}
         <div className={`px-6 py-3 border-b flex justify-between text-xs font-semibold uppercase tracking-wider ${isDark ? 'bg-slate-900/50 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
           <span>Log Event</span>
           <span>Timestamp</span>
         </div>
 
-        {/* INNER SCROLL AREA */}
         <div className="max-h-[600px] overflow-y-auto custom-scrollbar">
           <div className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
             
@@ -193,22 +178,16 @@ export default function GlobalLogs() {
               <div className="p-8 text-center text-slate-500">No logs found matching your criteria.</div>
             ) : (
               activeLogs.map(log => {
-                // For Global View, use the simpler logic. For Tenant View, use the advanced color logic.
-                const styles = isTenantView ? getLogStyle(log) : {
-                  icon: log.level === 'error' ? <AlertTriangle size={18} className="text-red-500"/> : <Info size={18} className="text-blue-500" />,
-                  badge: isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600',
-                  text: isDark ? 'text-slate-300' : 'text-slate-600'
-                };
+                // Use the same color logic for BOTH global and tenant logs
+                const styles = getLogStyle(log);
 
                 return (
                   <div key={log.id} className={`p-5 flex items-start gap-4 transition-colors ${isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}`}>
                     
-                    {/* Icon */}
                     <div className="mt-0.5 flex-shrink-0">
                       {styles.icon}
                     </div>
 
-                    {/* Content */}
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between items-start mb-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -228,18 +207,15 @@ export default function GlobalLogs() {
                           )}
                         </div>
                         
-                        {/* Timestamp - UPDATED FOR HIGH VISIBILITY */}
                         <span className={`text-xs flex-shrink-0 font-bold tracking-wide ${isDark ? 'text-white' : 'text-slate-900'}`}>
                           {formatDate(log.timestamp)}
                         </span>
                       </div>
                       
-                      {/* Action/Message */}
                       <p className={`text-sm font-medium ${styles.text} ${!isTenantView ? (isDark ? 'text-slate-300' : 'text-slate-600') : ''}`}>
                         {!isTenantView ? log.message : log.action.replace(/_/g, ' ').toUpperCase()}
                       </p>
                       
-                      {/* JSON Details */}
                       {log.details && Object.keys(log.details).length > 0 && (
                         <div className={`mt-2 p-3 rounded-lg text-xs font-mono overflow-x-auto ${isDark ? 'bg-slate-900 text-slate-400 border border-slate-800' : 'bg-slate-100 text-slate-600 border border-slate-200'}`}>
                           {JSON.stringify(log.details, null, 2)}
@@ -255,7 +231,6 @@ export default function GlobalLogs() {
         </div>
       </div>
 
-      {/* Custom Scrollbar Styling */}
       <style>{`
         .custom-scrollbar::-webkit-scrollbar {
           width: 8px;

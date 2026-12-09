@@ -40,9 +40,18 @@ export default function SuperAdminLayout({ children }) {
   const token = localStorage.getItem('super_admin_token');
   const isDark = theme === 'dark';
 
-  const handleLogout = () => {
-    localStorage.removeItem('super_admin_token');
-    navigate('/super-admin/login');
+  // UPDATED: Call backend to log the logout event before clearing token
+  const handleLogout = async () => {
+    try {
+      await axios.post(`${API_URL}/super-admin/logout`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    } catch (err) {
+      console.error("Failed to record logout event:", err);
+    } finally {
+      localStorage.removeItem('super_admin_token');
+      navigate('/super-admin/login');
+    }
   };
 
   const handleOnboard = async (e) => {
