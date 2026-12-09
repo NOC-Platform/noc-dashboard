@@ -80,6 +80,19 @@ export default function GlobalBilling() {
     return `${CURRENCY_SYMBOLS[currency]}${converted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
+  // Date & Time Formatter Helper
+  const formatDateTime = (dateString) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -145,7 +158,7 @@ export default function GlobalBilling() {
               <th className="px-6 py-4 font-semibold">Tenant</th>
               <th className="px-6 py-4 font-semibold">Plan</th>
               <th className="px-6 py-4 font-semibold">Amount</th>
-              <th className="px-6 py-4 font-semibold">Date</th>
+              <th className="px-6 py-4 font-semibold">Date Issued / Paid</th>
               <th className="px-6 py-4 font-semibold">Status</th>
               <th className="px-6 py-4 text-right">Download</th>
             </tr>
@@ -162,7 +175,9 @@ export default function GlobalBilling() {
                   <td className="px-6 py-4 font-medium">{inv.tenant_name}</td>
                   <td className="px-6 py-4 capitalize">{inv.plan}</td>
                   <td className="px-6 py-4 font-bold">{formatCurrency(inv.amount)}</td>
-                  <td className="px-6 py-4">{new Date(inv.date).toLocaleDateString()}</td>
+                  <td className="px-6 py-4 text-xs">
+                    {formatDateTime(inv.date)}
+                  </td>
                   <td className="px-6 py-4">
                     <span className={`px-2 py-1 rounded text-xs font-bold flex items-center gap-1 w-fit ${inv.status === 'paid' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-orange-500/10 text-orange-500'}`}>
                       {inv.status === 'paid' && <CheckCircle size={12} />} {inv.status.toUpperCase()}
