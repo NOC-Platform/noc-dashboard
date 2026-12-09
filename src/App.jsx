@@ -142,6 +142,8 @@ function App() {
           <Route path="/engineer/performance" element={<ProtectedRoute><EngineerLayout><EngineerPerformance /></EngineerLayout></ProtectedRoute>} />
           <Route path="/engineer/profile" element={<ProtectedRoute><EngineerLayout><EngineerProfile /></EngineerLayout></ProtectedRoute>} />
 
+          
+
           {/* Catch all - redirect to login if route doesn't exist */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
