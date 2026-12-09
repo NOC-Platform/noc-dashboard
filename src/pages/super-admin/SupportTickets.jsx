@@ -4,17 +4,14 @@ import { LifeBuoy, Download, Filter, Clock } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import TicketModal from './TicketModal';
 
-// Improved Duration Formatter
 const getDuration = (start, end) => {
   if (!start) return '—';
   const startDate = new Date(start);
   const endDate = end ? new Date(end) : new Date();
   const diff = endDate - startDate;
-  
   const minutes = Math.floor(diff / (1000 * 60));
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
-
   if (days > 0) return `${days}d ${hours % 24}h`;
   if (hours > 0) return `${hours}h ${minutes % 60}m`;
   return `${minutes}m`;
@@ -61,10 +58,11 @@ export default function SupportTickets() {
   }, []);
 
   const handleExport = () => {
-    const headers = ["Ticket ID", "Subject", "Tenant", "Created At", "Resolved At", "Status", "Priority", "Duration"];
+    const headers = ["Ticket ID", "Subject", "Tenant", "Created At", "Pended At", "Resolved At", "Status", "Priority", "Total Duration"];
     const csvRows = filteredTickets.map(t => [
       t.id, `"${t.subject}"`, `"${t.tenant_name}"`, 
       new Date(t.created_at).toLocaleString(), 
+      t.pended_at ? new Date(t.pended_at).toLocaleString() : 'N/A',
       t.resolved_at ? new Date(t.resolved_at).toLocaleString() : 'N/A',
       t.status, t.priority,
       getDuration(t.created_at, t.resolved_at)
@@ -146,10 +144,9 @@ export default function SupportTickets() {
 
       <div className={`rounded-xl border flex flex-col overflow-hidden ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className={`hidden md:grid grid-cols-12 gap-4 px-6 py-3 text-xs font-bold uppercase tracking-wider border-b ${isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
-          <div className="col-span-3">Subject</div>
-          <div className="col-span-2">Tenant</div>
-          <div className="col-span-3">Created / Resolved</div>
-          <div className="col-span-2">Duration</div>
+          <div className="col-span-3">Subject / Tenant</div>
+          <div className="col-span-4">Timestamps (Created / Pended / Resolved)</div>
+          <div className="col-span-3">Duration</div>
           <div className="col-span-2 text-right">Status / Priority</div>
         </div>
 
@@ -162,7 +159,10 @@ export default function SupportTickets() {
             <div className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
               {filteredTickets.map((ticket) => {
                 const isClosed = ticket.status === 'resolved' || ticket.status === 'closed';
-                const duration = getDuration(ticket.created_at, isClosed ? ticket.resolved_at : null);
+                const isPending = ticket.status === 'pending';
+                
+                const totalDuration = getDuration(ticket.created_at, isClosed ? ticket.resolved_at : null);
+                const pendingDuration = isPending ? getDuration(ticket.pended_at, null) : null;
 
                 return (
                   <div 
@@ -170,27 +170,38 @@ export default function SupportTickets() {
                     onClick={() => setSelectedTicket(ticket)}
                     className={`grid grid-cols-1 md:grid-cols-12 gap-4 px-6 py-4 md:items-center cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-900' : 'hover:bg-slate-50'}`}
                   >
-                    <div className="col-span-3 flex items-center gap-3">
-                      <LifeBuoy size={18} className="text-indigo-500 flex-shrink-0" />
+                    <div className="col-span-3 flex flex-col">
                       <span className={`font-bold text-sm truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{ticket.subject}</span>
+                      <span className={`text-xs font-medium truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{ticket.tenant_name}</span>
                     </div>
 
-                    <div className={`col-span-2 text-sm font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                      {ticket.tenant_name}
-                    </div>
-
-                    {/* CREATED / RESOLVED */}
-                    <div className={`col-span-3 flex flex-col text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      <span>Created: {new Date(ticket.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                    {/* TIMESTAMPS COLUMN */}
+                    <div className="col-span-4 flex flex-col gap-1 text-[11px] font-medium">
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+                        Created: {new Date(ticket.created_at).toLocaleString()}
+                      </span>
+                      {ticket.pended_at && (
+                        <span className="text-amber-500 font-bold">
+                          Pended: {new Date(ticket.pended_at).toLocaleString()}
+                        </span>
+                      )}
                       {ticket.resolved_at && (
                         <span className="text-emerald-500 font-bold">
-                          Resolved: {new Date(ticket.resolved_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          Resolved: {new Date(ticket.resolved_at).toLocaleString()}
                         </span>
                       )}
                     </div>
 
-                    <div className={`col-span-2 flex items-center gap-1 text-xs font-bold ${isClosed ? 'text-emerald-500' : 'text-amber-500'}`}>
-                      <Clock size={14} /> {duration} {isClosed ? '(Done)' : '(Open)'}
+                    {/* DURATION COLUMN */}
+                    <div className="col-span-3 flex flex-col gap-1 text-xs font-bold">
+                      <span className={isClosed ? 'text-emerald-500' : 'text-blue-500'}>
+                        Total: {totalDuration} {isClosed ? '(Done)' : '(Open)'}
+                      </span>
+                      {isPending && (
+                        <span className="text-amber-500">
+                          Pending for: {pendingDuration}
+                        </span>
+                      )}
                     </div>
 
                     <div className="col-span-2 flex md:justify-end items-center gap-2">

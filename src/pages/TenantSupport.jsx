@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { LifeBuoy, Plus, Clock, CheckCircle } from 'lucide-react';
+import { LifeBuoy, Plus, Clock } from 'lucide-react';
 import { useTheme } from '../ThemeContext'; 
 import TicketModal from './super-admin/TicketModal'; 
 
@@ -10,17 +10,14 @@ const SUBJECT_OPTIONS = [
   "Performance or Latency Issue", "Feature Request", "Custom"
 ];
 
-// Improved Duration Formatter
 const getDuration = (start, end) => {
   if (!start) return '—';
   const startDate = new Date(start);
   const endDate = end ? new Date(end) : new Date();
   const diff = endDate - startDate;
-  
   const minutes = Math.floor(diff / (1000 * 60));
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
-
   if (days > 0) return `${days}d ${hours % 24}h`;
   if (hours > 0) return `${hours}h ${minutes % 60}m`;
   return `${minutes}m`;
@@ -69,12 +66,10 @@ export default function TenantSupport() {
     e.preventDefault();
     const finalSubject = selectedSubject === "Custom" ? customSubject : selectedSubject;
     if (!finalSubject.trim()) return alert("Please provide a subject.");
-
     try {
       await axios.post(`${API_URL}/tenants/support/tickets`, {
         subject: finalSubject, description: newDesc, priority: newPriority
       }, { headers: { Authorization: `Bearer ${token}` }});
-      
       setShowCreate(false);
       setSelectedSubject(SUBJECT_OPTIONS[0]);
       setCustomSubject('');
@@ -104,13 +99,11 @@ export default function TenantSupport() {
         
         <div className={`hidden md:grid grid-cols-12 gap-4 px-6 py-3 text-xs font-bold uppercase tracking-wider border-b ${isDark ? 'bg-slate-950 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
           <div className="col-span-4">Subject</div>
-          <div className="col-span-2">Created</div>
-          <div className="col-span-3">Resolved / Pending Time</div>
-          <div className="col-span-2">Duration</div>
+          <div className="col-span-4">Timestamps (Created / Pended / Resolved)</div>
+          <div className="col-span-3">Duration</div>
           <div className="col-span-1 text-right">Status</div>
         </div>
 
-        {/* Inner Scroll */}
         <div className="max-h-[600px] overflow-y-auto custom-scrollbar">
           {loading ? (
             <div className="p-8 text-center text-slate-500">Loading tickets...</div>
@@ -120,11 +113,10 @@ export default function TenantSupport() {
             <div className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
               {tickets.map((ticket) => {
                 const isClosed = ticket.status === 'resolved' || ticket.status === 'closed';
-                const duration = getDuration(ticket.created_at, isClosed ? ticket.resolved_at : null);
+                const isPending = ticket.status === 'pending';
                 
-                // Logic for SLA Color
-                const hoursTaken = (new Date(ticket.resolved_at || Date.now()) - new Date(ticket.created_at)) / (1000 * 60 * 60);
-                const isOverSLA = hoursTaken > 24;
+                const totalDuration = getDuration(ticket.created_at, isClosed ? ticket.resolved_at : null);
+                const pendingDuration = isPending ? getDuration(ticket.pended_at, null) : null;
 
                 return (
                   <div 
@@ -139,30 +131,33 @@ export default function TenantSupport() {
                       <p className={`font-bold text-sm truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{ticket.subject}</p>
                     </div>
 
-                    <div className={`col-span-2 text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                      <span className="md:hidden font-bold mr-2 text-slate-700 dark:text-slate-300">Created:</span>
-                      {new Date(ticket.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                    </div>
-
-                    {/* RESOLVED / PENDING TIME */}
-                    <div className={`col-span-3 text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                      <span className="md:hidden font-bold mr-2 text-slate-700 dark:text-slate-300">Updated:</span>
-                      {ticket.status === 'resolved' && ticket.resolved_at ? (
-                        <span className="text-emerald-500 font-bold">
-                          Resolved: {new Date(ticket.resolved_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      ) : ticket.status === 'pending' && ticket.updated_at ? (
+                    {/* TIMESTAMPS COLUMN */}
+                    <div className="col-span-4 flex flex-col gap-1 text-[11px] font-medium">
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+                        Created: {new Date(ticket.created_at).toLocaleString()}
+                      </span>
+                      {ticket.pended_at && (
                         <span className="text-amber-500 font-bold">
-                          Pended: {new Date(ticket.updated_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          Pended: {new Date(ticket.pended_at).toLocaleString()}
                         </span>
-                      ) : (
-                        '—'
+                      )}
+                      {ticket.resolved_at && (
+                        <span className="text-emerald-500 font-bold">
+                          Resolved: {new Date(ticket.resolved_at).toLocaleString()}
+                        </span>
                       )}
                     </div>
 
-                    {/* DURATION (SLA) */}
-                    <div className={`col-span-2 flex items-center gap-1 text-xs font-bold ${isOverSLA ? 'text-red-500' : 'text-emerald-500'}`}>
-                      <Clock size={14} /> {duration} {isOverSLA && '(Over SLA)'}
+                    {/* DURATION COLUMN */}
+                    <div className="col-span-3 flex flex-col gap-1 text-xs font-bold">
+                      <span className={isClosed ? 'text-emerald-500' : 'text-blue-500'}>
+                        Total: {totalDuration} {isClosed ? '(Resolved)' : '(Open)'}
+                      </span>
+                      {isPending && (
+                        <span className="text-amber-500">
+                          Pending for: {pendingDuration}
+                        </span>
+                      )}
                     </div>
 
                     <div className="col-span-1 flex justify-start md:justify-end">
@@ -182,7 +177,7 @@ export default function TenantSupport() {
         </div>
       </div>
 
-      {/* Create Modal (unchanged) */}
+      {/* Create Modal */}
       {showCreate && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
           <div className={`w-full max-w-lg rounded-xl border shadow-2xl overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
