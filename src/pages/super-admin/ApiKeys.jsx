@@ -61,13 +61,13 @@ export default function ApiKeys() {
     if (!actionModal.tenant) return;
     setActionLoading(true);
     try {
-      await axios.delete(`${API_URL}/super-admin/api-keys/${actionModal.tenant.tenant_id}`, {
+      // UPDATED URL: Added /revoke to the end
+      await axios.delete(`${API_URL}/super-admin/api-keys/${actionModal.tenant.tenant_id}/revoke`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       fetchKeys();
       setActionModal({ type: null, tenant: null });
     } catch (err) {
-      // Log the actual error from the server
       console.error("Revoke Error:", err.response?.data || err.message);
       alert(`Failed to revoke key: ${err.response?.data?.detail || err.message}`);
     } finally {
