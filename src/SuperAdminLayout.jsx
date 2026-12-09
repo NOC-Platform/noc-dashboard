@@ -17,6 +17,13 @@ export default function SuperAdminLayout({ children }) {
   const [showOnboard, setShowOnboard] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   
+  // State for admin profile (fetched from API)
+  const [profile, setProfile] = useState({ 
+    full_name: 'Platform Owner', 
+    email: 'owner@nocplatform.com', 
+    avatar_url: null 
+  });
+  
   const [showTenantMenu, setShowTenantMenu] = useState(() => {
     return location.pathname.startsWith('/super-admin/tenants') || 
            location.pathname.startsWith('/super-admin/billing') || 
@@ -27,7 +34,6 @@ export default function SuperAdminLayout({ children }) {
     return location.pathname.startsWith('/super-admin/logs');
   });
 
-  // NEW: Settings Dropdown state
   const [showSettingsMenu, setShowSettingsMenu] = useState(() => {
     return location.pathname.startsWith('/super-admin/settings');
   });
@@ -43,6 +49,25 @@ export default function SuperAdminLayout({ children }) {
 
   const token = localStorage.getItem('super_admin_token');
   const isDark = theme === 'dark';
+
+  // Fetch profile data so avatar shows in top right
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await axios.get(`${API_URL}/super-admin/profile`, { 
+          headers: { Authorization: `Bearer ${token}` } 
+        });
+        setProfile({ 
+          full_name: res.data.full_name || 'Platform Owner', 
+          email: res.data.email || 'owner@nocplatform.com',
+          avatar_url: res.data.avatar_url 
+        });
+      } catch (err) {
+        console.error('Failed to load profile:', err);
+      }
+    };
+    if (token) fetchProfile();
+  }, [token, location.pathname]); // refetch on page change so avatar updates after upload
 
   const handleLogout = async () => {
     try {
@@ -106,7 +131,7 @@ export default function SuperAdminLayout({ children }) {
     { 
       name: 'Platform Settings', 
       icon: <Settings size={20} />, 
-      isDropdown: true, // CHANGED TO DROPDOWN
+      isDropdown: true,
       isOpen: showSettingsMenu,
       toggle: () => setShowSettingsMenu(!showSettingsMenu),
       isActive: location.pathname.startsWith('/super-admin/settings'),
@@ -218,20 +243,26 @@ export default function SuperAdminLayout({ children }) {
            </button>
 
            <div className="relative">
+             {/* UPDATED: Profile button now shows the actual avatar image */}
              <button
                onClick={() => setShowProfileMenu(!showProfileMenu)}
-               className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all duration-300 ${
+               className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all duration-300 overflow-hidden ${
                  isDark ? 'bg-indigo-900 border-indigo-500 text-indigo-300 hover:border-indigo-400' : 'bg-indigo-100 border-indigo-300 text-indigo-700 hover:border-indigo-500'
                }`}
              >
-               <span className="font-bold text-sm">SA</span>
+               {profile.avatar_url ? (
+                 <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+               ) : (
+                 <span className="font-bold text-sm">{profile.full_name?.charAt(0) || 'SA'}</span>
+               )}
              </button>
 
              {showProfileMenu && (
                <div className={`absolute right-0 mt-2 w-56 rounded-xl shadow-xl overflow-hidden border z-50 transition-colors duration-300 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
                  <div className={`px-4 py-4 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-                   <p className="text-sm font-bold">Platform Owner</p>
-                   <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>owner@nocplatform.com</p>
+                   {/* UPDATED: Dynamic name and email */}
+                   <p className="text-sm font-bold">{profile.full_name}</p>
+                   <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{profile.email}</p>
                  </div>
                  <div className="p-2">
                    <button onClick={() => { navigate('/super-admin/settings/profile'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-700 hover:text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
