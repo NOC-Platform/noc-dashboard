@@ -97,10 +97,11 @@ export default function TenantSupport() {
 
       <div className={`rounded-xl border flex flex-col overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
         
+        {/* UPDATED HEADER */}
         <div className={`hidden md:grid grid-cols-12 gap-4 px-6 py-3 text-xs font-bold uppercase tracking-wider border-b ${isDark ? 'bg-slate-950 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
           <div className="col-span-4">Subject</div>
-          <div className="col-span-4">Timestamps (Created / Pended / Resolved)</div>
-          <div className="col-span-3">Duration</div>
+          <div className="col-span-4">Timeline (Created → Resolved)</div>
+          <div className="col-span-3">Duration / SLA</div>
           <div className="col-span-1 text-right">Status</div>
         </div>
 
@@ -131,32 +132,35 @@ export default function TenantSupport() {
                       <p className={`font-bold text-sm truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{ticket.subject}</p>
                     </div>
 
-                    {/* TIMESTAMPS COLUMN */}
+                    {/* TIMELINE */}
                     <div className="col-span-4 flex flex-col gap-1 text-[11px] font-medium">
-                      <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+                      <div className="flex items-center gap-2 text-slate-500">
+                        <span className="w-2 h-2 rounded-full bg-blue-500"></span>
                         Created: {new Date(ticket.created_at).toLocaleString()}
-                      </span>
+                      </div>
                       {ticket.pended_at && (
-                        <span className="text-amber-500 font-bold">
+                        <div className="flex items-center gap-2 text-amber-500 font-bold">
+                          <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                           Pended: {new Date(ticket.pended_at).toLocaleString()}
-                        </span>
+                        </div>
                       )}
                       {ticket.resolved_at && (
-                        <span className="text-emerald-500 font-bold">
+                        <div className="flex items-center gap-2 text-emerald-500 font-bold">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                           Resolved: {new Date(ticket.resolved_at).toLocaleString()}
-                        </span>
+                        </div>
                       )}
                     </div>
 
-                    {/* DURATION COLUMN */}
-                    <div className="col-span-3 flex flex-col gap-1 text-xs font-bold">
-                      <span className={isClosed ? 'text-emerald-500' : 'text-blue-500'}>
-                        Total: {totalDuration} {isClosed ? '(Resolved)' : '(Open)'}
-                      </span>
+                    {/* DURATION */}
+                    <div className="col-span-3 flex flex-col gap-1">
+                      <div className={`flex items-center gap-1 text-xs font-bold ${isClosed ? 'text-emerald-500' : 'text-blue-500'}`}>
+                        <Clock size={14} /> Total: {totalDuration} {isClosed ? '(Resolved)' : '(Open)'}
+                      </div>
                       {isPending && (
-                        <span className="text-amber-500">
-                          Pending for: {pendingDuration}
-                        </span>
+                        <div className="flex items-center gap-1 text-xs font-bold text-amber-500">
+                          <Clock size={14} /> Pending for: {pendingDuration}
+                        </div>
                       )}
                     </div>
 
