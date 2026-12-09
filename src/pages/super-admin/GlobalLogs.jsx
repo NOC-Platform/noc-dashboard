@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { FileText, AlertTriangle, Info, Filter, RefreshCw } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
@@ -7,7 +8,13 @@ export default function GlobalLogs() {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
 
-  const [activeTab, setActiveTab] = useState('global'); // 'global' | 'tenant'
+  // Read URL parameters (e.g., ?tab=tenant)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlTab = searchParams.get('tab');
+  const isTenantView = urlTab === 'tenant';
+
+  // If the URL has ?tab=tenant, default to tenant. Otherwise, default to global.
+  const [activeTab, setActiveTab] = useState(isTenantView ? 'tenant' : 'global');
   const [globalLogs, setGlobalLogs] = useState([]);
   const [tenantLogs, setTenantLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,6 +25,11 @@ export default function GlobalLogs() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
+
+  // Sync state if the URL changes (e.g., clicking from the sidebar)
+  useEffect(() => {
+    setActiveTab(isTenantView ? 'tenant' : 'global');
+  }, [isTenantView]);
 
   const fetchGlobalLogs = async () => {
     setLoading(true);
@@ -61,30 +73,48 @@ export default function GlobalLogs() {
     });
   };
 
+  const handleTabSwitch = (tab) => {
+    setActiveTab(tab);
+    // Update the URL so the sidebar highlighting matches
+    if (tab === 'tenant') {
+      setSearchParams({ tab: 'tenant' });
+    } else {
+      setSearchParams({});
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">System Logs</h1>
-        <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Monitor platform-wide events, security alerts, and tenant errors.</p>
+        <h1 className="text-2xl font-bold">
+          {isTenantView ? 'Tenant Logs' : (activeTab === 'global' ? 'System Logs' : 'System Logs')}
+        </h1>
+        <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          {isTenantView 
+            ? 'Monitor platform-wide errors, security alerts, and issues for all tenants.' 
+            : 'Monitor platform-wide events, security alerts, and tenant errors.'}
+        </p>
       </div>
 
-      {/* TABS */}
-      <div className={`flex border-b gap-6 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-        <button
-          onClick={() => setActiveTab('global')}
-          className={`py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'global' ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}
-        >
-          Global & Super Admin Logs
-        </button>
-        <button
-          onClick={() => setActiveTab('tenant')}
-          className={`py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'tenant' ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}
-        >
-          Tenant Logs
-        </button>
-      </div>
+      {/* Only show tabs if viewing the main System Logs page */}
+      {!isTenantView && (
+        <div className={`flex border-b gap-6 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+          <button
+            onClick={() => handleTabSwitch('global')}
+            className={`py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'global' ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}
+          >
+            Global & Super Admin Logs
+          </button>
+          <button
+            onClick={() => handleTabSwitch('tenant')}
+            className={`py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'tenant' ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}
+          >
+            Tenant Logs
+          </button>
+        </div>
+      )}
 
-      {/* FILTERS (Only show on Tenant Tab) */}
+      {/* FILTERS (Only show on Tenant Tab OR if URL is ?tab=tenant) */}
       {activeTab === 'tenant' && (
         <div className={`p-4 rounded-xl border flex flex-wrap gap-4 items-center ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="flex items-center gap-2">
