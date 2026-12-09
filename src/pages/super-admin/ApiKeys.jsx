@@ -67,7 +67,9 @@ export default function ApiKeys() {
       fetchKeys();
       setActionModal({ type: null, tenant: null });
     } catch (err) {
-      alert("Failed to revoke key");
+      // Log the actual error from the server
+      console.error("Revoke Error:", err.response?.data || err.message);
+      alert(`Failed to revoke key: ${err.response?.data?.detail || err.message}`);
     } finally {
       setActionLoading(false);
     }
