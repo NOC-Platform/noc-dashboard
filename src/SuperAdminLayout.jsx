@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { 
   LayoutDashboard, Building2, CreditCard, FileText, 
-  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown
+  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -17,11 +17,15 @@ export default function SuperAdminLayout({ children }) {
   const [showOnboard, setShowOnboard] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   
-  // Determine initial state of dropdown based on current path
+  // State for Dropdowns
   const [showTenantMenu, setShowTenantMenu] = useState(() => {
     return location.pathname.startsWith('/super-admin/tenants') || 
            location.pathname.startsWith('/super-admin/billing') || 
            location.pathname.startsWith('/super-admin/utilization');
+  });
+
+  const [showLogsMenu, setShowLogsMenu] = useState(() => {
+    return location.pathname.startsWith('/super-admin/logs');
   });
   
   const [form, setForm] = useState({
@@ -64,13 +68,27 @@ export default function SuperAdminLayout({ children }) {
       name: 'Tenants', 
       icon: <Building2 size={20} />, 
       isDropdown: true,
+      isOpen: showTenantMenu,
+      toggle: () => setShowTenantMenu(!showTenantMenu),
+      isActive: location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'),
       subItems: [
         { name: 'All Tenants', path: '/super-admin/tenants' },
         { name: 'Tenant Billing', path: '/super-admin/billing' },
         { name: 'Tenant Utilization', path: '/super-admin/utilization' },
       ]
     },
-    { name: 'Global Logs', path: '/super-admin/logs', icon: <FileText size={20} /> },
+    { 
+      name: 'Global Logs', 
+      icon: <FileText size={20} />, 
+      isDropdown: true,
+      isOpen: showLogsMenu,
+      toggle: () => setShowLogsMenu(!showLogsMenu),
+      isActive: location.pathname.startsWith('/super-admin/logs'),
+      subItems: [
+        { name: 'System Logs', path: '/super-admin/logs' },
+        { name: 'Tenant Logs', path: '/super-admin/logs?tab=tenant' }, // Route hint
+      ]
+    },
     { name: 'Support Tickets', path: '/super-admin/support', icon: <LifeBuoy size={20} /> },
     { name: 'API Keys', path: '/super-admin/keys', icon: <Key size={20} /> },
     { name: 'Platform Settings', path: '/super-admin/settings', icon: <Settings size={20} /> },
@@ -94,15 +112,12 @@ export default function SuperAdminLayout({ children }) {
         <nav className="p-4 space-y-1 flex-1 overflow-y-auto">
           {navItems.map((item) => {
             if (item.isDropdown) {
-              const isActive = location.pathname.startsWith('/super-admin/tenants') || 
-                               location.pathname.startsWith('/super-admin/billing') || 
-                               location.pathname.startsWith('/super-admin/utilization');
               return (
                 <div key={item.name} className="pt-1">
                   <button
-                    onClick={() => setShowTenantMenu(!showTenantMenu)}
+                    onClick={item.toggle}
                     className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
-                      isActive
+                      item.isActive
                         ? 'bg-indigo-600 text-white shadow-md'
                         : isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
@@ -113,22 +128,22 @@ export default function SuperAdminLayout({ children }) {
                     </div>
                     <ChevronDown 
                       size={16} 
-                      className={`transition-transform duration-200 ${showTenantMenu ? 'rotate-180' : ''}`} 
+                      className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} 
                       onClick={(e) => {
-                        e.stopPropagation(); // Prevent parent button click
-                        setShowTenantMenu(!showTenantMenu);
+                        e.stopPropagation(); 
+                        item.toggle();
                       }}
                     />
                   </button>
                   
-                  {showTenantMenu && (
+                  {item.isOpen && (
                     <div className={`mt-1 ml-4 pl-4 border-l-2 space-y-1 ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
                       {item.subItems.map(sub => (
                         <button
                           key={sub.name}
-                          onClick={() => { navigate(sub.path); /* Removed setShowTenantMenu(false) */ }}
+                          onClick={() => { navigate(sub.path); }}
                           className={`w-full text-left px-4 py-2 rounded-lg text-sm transition-colors ${
-                            location.pathname === sub.path
+                            location.pathname + location.search === sub.path || (!location.search && location.pathname === sub.path)
                               ? isDark ? 'text-indigo-400 font-bold bg-indigo-900/20' : 'text-indigo-600 font-bold bg-indigo-50'
                               : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                           }`}
