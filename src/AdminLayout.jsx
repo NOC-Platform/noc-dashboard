@@ -15,6 +15,11 @@ export default function AdminLayout({ children }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dispatcherMenuOpen, setDispatcherMenuOpen] = useState(false);
+  
+  // State for Settings dropdown
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(
+    location.pathname.startsWith('/settings')
+  );
 
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
@@ -124,7 +129,6 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // ADDED SUPPORT TICKETS HERE
   const adminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
     { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
@@ -137,8 +141,19 @@ export default function AdminLayout({ children }) {
     { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} /> },
     { name: 'Customers', path: '/customers', icon: <Building size={20} /> },
     { name: 'System Logs', path: '/logs', icon: <FileText size={20} /> },
-    { name: 'Support', path: '/support', icon: <LifeBuoy size={20} /> }, // <--- NEW LINK
-    { name: 'Settings', path: '/settings', icon: <Settings size={20} /> },
+    { name: 'Support', path: '/support', icon: <LifeBuoy size={20} /> },
+    { 
+      name: 'Settings', 
+      icon: <Settings size={20} />,
+      isSettingsDropdown: true,
+      isOpen: settingsMenuOpen,
+      toggle: () => setSettingsMenuOpen(!settingsMenuOpen),
+      subItems: [
+        { name: 'Profile & Branding', path: '/settings/profile' },
+        { name: 'Subscription', path: '/settings/subscription' },
+        { name: 'Security & MFA', path: '/settings/security' },
+      ]
+    },
   ];
 
   return (
@@ -222,6 +237,48 @@ export default function AdminLayout({ children }) {
                 );
               }
 
+              if (item.isSettingsDropdown) {
+                return (
+                  <div key={item.name} className="pt-1">
+                    <button
+                      onClick={item.toggle}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${
+                        location.pathname.startsWith('/settings')
+                          ? 'bg-blue-600 text-white shadow-md'
+                          : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        {item.icon}
+                        <span>{item.name}</span>
+                      </div>
+                      <ChevronDown 
+                        size={16} 
+                        className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} 
+                      />
+                    </button>
+
+                    {item.isOpen && (
+                      <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
+                        {item.subItems.map(sub => (
+                          <button
+                            key={sub.name}
+                            onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
+                            className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-colors text-sm ${
+                              location.pathname === sub.path
+                                ? 'text-blue-600 dark:text-blue-400 font-bold bg-blue-50 dark:bg-blue-900/20'
+                                : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'
+                            }`}
+                          >
+                            <span>{sub.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
               return (
                 <button
                   key={item.name}
@@ -281,7 +338,7 @@ export default function AdminLayout({ children }) {
                       <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{userInfo.name}</p>
                       <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
                     </div>
-                    <button onClick={() => navigate('/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                    <button onClick={() => navigate('/settings/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
                       <UserCircle size={16} /> Profile
                     </button>
                     <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">

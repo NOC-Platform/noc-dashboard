@@ -8,7 +8,6 @@ import Analytics from './Analytics';
 import SLAPage from './SLAPage';
 import Customers from './Customers';
 import SystemLogs from './SystemLogs';
-import Settings from './Settings';
 import ClosedJobs from './ClosedJobs';
 import EngineerHistory from './EngineerHistory';
 import EngineerJobs from './EngineerJobs';
@@ -29,6 +28,11 @@ import DispatcherLayout from './layouts/DispatcherLayout';
 import EngineerLayout from './layouts/EngineerLayout';
 import DispatcherManagement from './pages/admin/DispatcherManagement';
 import TenantSupport from './pages/TenantSupport';
+
+// ─── NEW SETTINGS PAGES IMPORTS ───
+import ProfileSettings from './pages/settings/ProfileSettings';
+import SubscriptionSettings from './pages/settings/SubscriptionSettings';
+import SecuritySettings from './pages/settings/SecuritySettings';
 
 // ─── SUPER ADMIN IMPORTS ───
 import SuperAdminLogin from './SuperAdminLogin';
@@ -114,12 +118,19 @@ function App() {
           <Route path="/customers" element={<ProtectedRoute><AdminLayout><Customers /></AdminLayout></ProtectedRoute>} />
           <Route path="/dispatcher-activity" element={<ProtectedRoute><AdminLayout><DispatcherActivity /></AdminLayout></ProtectedRoute>} />
           <Route path="/logs" element={<ProtectedRoute><AdminLayout><SystemLogsAudit /></AdminLayout></ProtectedRoute>} />
-          <Route path="/settings" element={<ProtectedRoute><AdminLayout><Settings /></AdminLayout></ProtectedRoute>} />
-          <Route path="/profile" element={<ProtectedRoute><AdminLayout><Settings /></AdminLayout></ProtectedRoute>} />
           <Route path="/dispatchers" element={<ProtectedRoute><AdminLayout><DispatcherManagement /></AdminLayout></ProtectedRoute>} />
           
           {/* TENANT SUPPORT ROUTE */}
-          <Route path="/support" element={<ProtectedRoute><AdminLayout><TenantSupport /></AdminLayout></ProtectedRoute>} /> {/* <--- ADDED THIS ROUTE */}
+          <Route path="/support" element={<ProtectedRoute><AdminLayout><TenantSupport /></AdminLayout></ProtectedRoute>} />
+
+          {/* ═══════════ SPLIT SETTINGS ROUTES ═══════════ */}
+          <Route path="/settings/profile" element={<ProtectedRoute><AdminLayout><ProfileSettings /></AdminLayout></ProtectedRoute>} />
+          <Route path="/settings/subscription" element={<ProtectedRoute><AdminLayout><SubscriptionSettings /></AdminLayout></ProtectedRoute>} />
+          <Route path="/settings/security" element={<ProtectedRoute><AdminLayout><SecuritySettings /></AdminLayout></ProtectedRoute>} />
+          
+          {/* Redirect old routes to the new profile tab */}
+          <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
+          <Route path="/profile" element={<Navigate to="/settings/profile" replace />} />
 
           {/* ═══════════ DISPATCHER ROUTES ═══════════ */}
           <Route path="/dispatcher" element={<ProtectedRoute><DispatcherLayout><DispatcherDashboard /></DispatcherLayout></ProtectedRoute>} />
@@ -141,8 +152,6 @@ function App() {
           <Route path="/engineer/history" element={<ProtectedRoute><EngineerLayout><EngineerHistory /></EngineerLayout></ProtectedRoute>} />
           <Route path="/engineer/performance" element={<ProtectedRoute><EngineerLayout><EngineerPerformance /></EngineerLayout></ProtectedRoute>} />
           <Route path="/engineer/profile" element={<ProtectedRoute><EngineerLayout><EngineerProfile /></EngineerLayout></ProtectedRoute>} />
-
-          
 
           {/* Catch all - redirect to login if route doesn't exist */}
           <Route path="*" element={<Navigate to="/" replace />} />
