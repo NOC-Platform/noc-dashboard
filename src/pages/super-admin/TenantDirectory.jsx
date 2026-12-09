@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import {
   Building2, Search, MapPin, X, Activity, Users, Shield, Edit,
-  Download, Save, AlertTriangle, Info, CheckCircle, PowerOff, Power, Mail, Server, CreditCard
+  Download, Save, AlertTriangle, Info, CheckCircle, PowerOff, Power, Mail, Server, Trash2
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
@@ -18,13 +18,11 @@ export default function TenantDirectory() {
   const [activeTab, setActiveTab] = useState('overview');
   const [activeAction, setActiveAction] = useState(null);
 
-  // Data States
   const [admins, setAdmins] = useState([]);
   const [logs, setLogs] = useState([]);
   const [utilizationData, setUtilizationData] = useState([]);
   const [resourceData, setResourceData] = useState({ storage: 0, bandwidth: 0, compute: 0 });
   const [invoices, setInvoices] = useState([]);
-  const [timeframe, setTimeframe] = useState('month'); // 'week', 'month', 'year'
 
   const [editForm, setEditForm] = useState({
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: ''
@@ -63,7 +61,6 @@ export default function TenantDirectory() {
     setUtilizationData([]);
     setResourceData({ storage: 0, bandwidth: 0, compute: 0 });
     setInvoices([]);
-    setTimeframe('month');
     setTimeout(() => setIsModalOpen(true), 10);
   };
 
@@ -92,30 +89,21 @@ export default function TenantDirectory() {
     }
 
     if (tab === 'utilization') {
-      fetchUtilization(timeframe);
+      try {
+        const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/utilization`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setUtilizationData(res.data?.trend || []);
+        setResourceData(res.data?.resources || { storage: 0, bandwidth: 0, compute: 0 });
+      } catch (err) {
+        console.error("Failed to load utilization", err);
+        setUtilizationData([]);
+        setResourceData({ storage: 0, bandwidth: 0, compute: 0 });
+      }
     }
   };
 
-  const fetchUtilization = async (filter) => {
-    try {
-      const res = await axios.get(`${API_URL}/super-admin/tenants/${selectedTenant.id}/utilization?timeframe=${filter}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setUtilizationData(res.data?.trend || []);
-      setResourceData(res.data?.resources || { storage: 0, bandwidth: 0, compute: 0 });
-    } catch (err) {
-      console.error("Failed to load utilization", err);
-      setUtilizationData([]);
-    }
-  };
-
-  const handleTimeframeChange = (e) => {
-    const newFilter = e.target.value;
-    setTimeframe(newFilter);
-    fetchUtilization(newFilter);
-  };
-
-  // Suspend / Activate Tenant Logic
+  // Suspend / Activate Logic
   const handleToggleTenantStatus = async () => {
     if (!window.confirm(`Are you sure you want to change the status for ${selectedTenant.company_name}?`)) return;
     
@@ -129,11 +117,30 @@ export default function TenantDirectory() {
       const newStatus = res.data.new_status;
       setSelectedTenant(prev => ({ ...prev, subscription_status: newStatus }));
       setActionMessage(`Tenant successfully set to ${newStatus.toUpperCase()}`);
-      fetchTenants(); // Refresh the main table list
+      fetchTenants();
       
       setTimeout(() => setActionMessage(''), 3000);
     } catch (err) {
       setActionMessage('Failed to toggle tenant status.');
+    }
+  };
+
+  // Delete Tenant Logic
+  const handleDeleteTenant = async () => {
+    const confirmDelete = window.confirm(
+      `WARNING: Are you absolutely sure you want to permanently delete ${selectedTenant.company_name}?\n\nThis will remove the tenant and all their data from the platform. This cannot be undone.`
+    );
+    if (!confirmDelete) return;
+
+    try {
+      await axios.delete(`${API_URL}/super-admin/tenants/${selectedTenant.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      closeModal();
+      fetchTenants(); // Refresh the list
+    } catch (err) {
+      console.error(err);
+      alert("Failed to delete tenant. They may have active tickets or users linked to their account (Foreign Key Constraint).");
     }
   };
 
@@ -298,24 +305,33 @@ export default function TenantDirectory() {
               {activeTab === 'overview' && (
                 <div className="space-y-6 animate-fade-in">
                   
-                  {/* Tenant Status Control */}
-                  <div className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                  {/* Tenant Status & Delete Control */}
+                  <div className={`p-4 rounded-xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <div>
                       <h3 className="font-bold">Account Status</h3>
                       <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         Currently: <span className={selectedTenant.subscription_status === 'active' ? 'text-emerald-500 font-bold uppercase' : 'text-red-500 font-bold uppercase'}>{selectedTenant.subscription_status}</span>
                       </p>
                     </div>
-                    <button 
-                      onClick={handleToggleTenantStatus}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white transition-colors ${
-                        selectedTenant.subscription_status === 'active' 
-                          ? 'bg-red-600 hover:bg-red-500' 
-                          : 'bg-emerald-600 hover:bg-emerald-500'
-                      }`}
-                    >
-                      {selectedTenant.subscription_status === 'active' ? <><PowerOff size={16}/> Suspend Tenant</> : <><Power size={16}/> Activate Tenant</>}
-                    </button>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={handleToggleTenantStatus}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white transition-colors ${
+                          selectedTenant.subscription_status === 'active' 
+                            ? 'bg-orange-600 hover:bg-orange-500' 
+                            : 'bg-emerald-600 hover:bg-emerald-500'
+                        }`}
+                      >
+                        {selectedTenant.subscription_status === 'active' ? <><PowerOff size={16}/> Suspend</> : <><Power size={16}/> Activate</>}
+                      </button>
+                      
+                      <button 
+                        onClick={handleDeleteTenant}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-600 hover:bg-red-500 transition-colors"
+                      >
+                        <Trash2 size={16}/> Delete Tenant
+                      </button>
+                    </div>
                   </div>
 
                   {actionMessage && <div className="text-sm text-emerald-500 font-medium">{actionMessage}</div>}
@@ -493,7 +509,6 @@ export default function TenantDirectory() {
                 <div className="animate-fade-in space-y-4">
                   {invoices.length === 0 ? (
                     <div className={`rounded-xl border p-12 text-center ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-                      <CreditCard size={48} className={`mx-auto mb-4 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
                       <h3 className="text-lg font-bold mb-2">No Invoices Found</h3>
                       <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         This tenant has not been billed yet. Click "Generate Invoices" on the main billing page to create one.
@@ -538,30 +553,16 @@ export default function TenantDirectory() {
               {activeTab === 'utilization' && (
                 <div className="space-y-6 animate-fade-in">
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-                    
-                    {/* Filter Controls */}
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                      <h3 className="font-bold">Platform Utilization</h3>
-                      <div className="flex items-center gap-4">
-                        <div className="flex gap-4 text-xs">
-                          <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-full bg-indigo-500"></div> Tickets</div>
-                          <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-full bg-emerald-500"></div> New Users</div>
-                        </div>
-                        <select 
-                          value={timeframe} 
-                          onChange={handleTimeframeChange}
-                          className={`px-3 py-1.5 rounded-lg border text-sm outline-none font-medium ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'}`}
-                        >
-                          <option value="week">Past 7 Days</option>
-                          <option value="month">Past 6 Months</option>
-                          <option value="year">Past Year</option>
-                        </select>
+                    <div className="flex justify-between items-center mb-6">
+                      <h3 className="font-bold">Platform Utilization (Last 6 Months)</h3>
+                      <div className="flex gap-4 text-xs">
+                        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-full bg-indigo-500"></div> Tickets</div>
+                        <div className="flex items-center gap-1"><div className="w-3 h-3 rounded-full bg-emerald-500"></div> New Users</div>
                       </div>
                     </div>
-
                     <div className="h-64">
                       {utilizationData.length === 0 ? (
-                        <div className="flex items-center justify-center h-full text-slate-500 text-sm">No utilization data available for this period.</div>
+                        <div className="flex items-center justify-center h-full text-slate-500 text-sm">No utilization data available.</div>
                       ) : (
                         <ResponsiveContainer width="100%" height="100%">
                           <AreaChart data={utilizationData}>
