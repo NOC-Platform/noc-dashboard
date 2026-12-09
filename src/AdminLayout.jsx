@@ -104,12 +104,24 @@ export default function AdminLayout({ children }) {
     }
   }, [isDark]);
 
-  const handleLogout = useCallback(() => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('tenant_branding');
-    localStorage.removeItem('avatar');
-    navigate('/');
-  }, [navigate]);
+  // UPDATED: Call the logout endpoint before clearing local storage
+  const handleLogout = useCallback(async () => {
+    try {
+      if (token) {
+        await fetch(`${API_URL}/auth/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      }
+    } catch (err) {
+      console.error("Failed to record logout audit log:", err);
+    } finally {
+      localStorage.removeItem('token');
+      localStorage.removeItem('tenant_branding');
+      localStorage.removeItem('avatar');
+      navigate('/');
+    }
+  }, [navigate, token]);
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
