@@ -4,13 +4,20 @@ import { LifeBuoy, Download, Filter, Clock } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import TicketModal from './TicketModal';
 
-// Helper to calculate duration
+// Improved Duration Formatter
 const getDuration = (start, end) => {
-  const diff = new Date(end || Date.now()) - new Date(start);
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  if (hours < 24) return `${hours}h`;
+  if (!start) return '—';
+  const startDate = new Date(start);
+  const endDate = end ? new Date(end) : new Date();
+  const diff = endDate - startDate;
+  
+  const minutes = Math.floor(diff / (1000 * 60));
+  const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
-  return `${days}d ${hours % 24}h`;
+
+  if (days > 0) return `${days}d ${hours % 24}h`;
+  if (hours > 0) return `${hours}h ${minutes % 60}m`;
+  return `${minutes}m`;
 };
 
 export default function SupportTickets() {
@@ -21,7 +28,6 @@ export default function SupportTickets() {
   const [loading, setLoading] = useState(true);
   const [selectedTicket, setSelectedTicket] = useState(null);
 
-  // Filter State
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterPriority, setFilterPriority] = useState('all');
   const [searchTenant, setSearchTenant] = useState('');
@@ -54,14 +60,14 @@ export default function SupportTickets() {
     return () => clearInterval(interval);
   }, []);
 
-  // Export to CSV (Excel)
   const handleExport = () => {
-    const headers = ["Ticket ID", "Subject", "Tenant", "Created At", "Resolved At", "Status", "Priority"];
+    const headers = ["Ticket ID", "Subject", "Tenant", "Created At", "Resolved At", "Status", "Priority", "Duration"];
     const csvRows = filteredTickets.map(t => [
       t.id, `"${t.subject}"`, `"${t.tenant_name}"`, 
       new Date(t.created_at).toLocaleString(), 
       t.resolved_at ? new Date(t.resolved_at).toLocaleString() : 'N/A',
-      t.status, t.priority
+      t.status, t.priority,
+      getDuration(t.created_at, t.resolved_at)
     ]);
 
     const csvContent = "data:text/csv;charset=utf-8," 
@@ -76,7 +82,6 @@ export default function SupportTickets() {
     document.body.removeChild(link);
   };
 
-  // Apply Filters
   const filteredTickets = tickets.filter(t => {
     const matchStatus = filterStatus === 'all' || t.status === filterStatus;
     const matchPriority = filterPriority === 'all' || t.priority === filterPriority;
@@ -100,7 +105,6 @@ export default function SupportTickets() {
         </button>
       </div>
 
-      {/* FILTER BAR */}
       <div className={`p-4 rounded-xl border flex flex-wrap gap-4 items-center ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className="flex items-center gap-2 text-sm font-medium text-slate-500">
           <Filter size={16} /> Filters:
@@ -141,15 +145,14 @@ export default function SupportTickets() {
       </div>
 
       <div className={`rounded-xl border flex flex-col overflow-hidden ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-        <div className={`hidden md:grid grid-cols-12 gap-4 px-6 py-3 text-xs font-bold uppercase tracking-wider border-b ${isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
-          <div className="col-span-4">Subject</div>
+        <div className={`hidden md:grid grid-cols-12 gap-4 px-6 py-3 text-xs font-bold uppercase tracking-wider border-b ${isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
+          <div className="col-span-3">Subject</div>
           <div className="col-span-2">Tenant</div>
-          <div className="col-span-2">Created / Resolved</div>
+          <div className="col-span-3">Created / Resolved</div>
           <div className="col-span-2">Duration</div>
           <div className="col-span-2 text-right">Status / Priority</div>
         </div>
 
-        {/* INNER SCROLL */}
         <div className="max-h-[600px] overflow-y-auto custom-scrollbar">
           {loading ? (
             <div className="p-8 text-center text-slate-500">Loading tickets...</div>
@@ -167,22 +170,27 @@ export default function SupportTickets() {
                     onClick={() => setSelectedTicket(ticket)}
                     className={`grid grid-cols-1 md:grid-cols-12 gap-4 px-6 py-4 md:items-center cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-900' : 'hover:bg-slate-50'}`}
                   >
-                    <div className="col-span-4 flex items-center gap-3">
+                    <div className="col-span-3 flex items-center gap-3">
                       <LifeBuoy size={18} className="text-indigo-500 flex-shrink-0" />
-                      <span className="font-bold text-sm truncate">{ticket.subject}</span>
+                      <span className={`font-bold text-sm truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{ticket.subject}</span>
                     </div>
 
                     <div className={`col-span-2 text-sm font-medium truncate ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                       {ticket.tenant_name}
                     </div>
 
-                    <div className={`col-span-2 flex flex-col text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      <span>Created: {new Date(ticket.created_at).toLocaleDateString()}</span>
-                      {ticket.resolved_at && <span className="text-emerald-500">Resolved: {new Date(ticket.resolved_at).toLocaleDateString()}</span>}
+                    {/* CREATED / RESOLVED */}
+                    <div className={`col-span-3 flex flex-col text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <span>Created: {new Date(ticket.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                      {ticket.resolved_at && (
+                        <span className="text-emerald-500 font-bold">
+                          Resolved: {new Date(ticket.resolved_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      )}
                     </div>
 
-                    <div className={`col-span-2 flex items-center gap-1 text-xs font-semibold ${isClosed ? 'text-emerald-500' : 'text-amber-500'}`}>
-                      <Clock size={12} /> {duration} {isClosed ? '(Done)' : '(Open)'}
+                    <div className={`col-span-2 flex items-center gap-1 text-xs font-bold ${isClosed ? 'text-emerald-500' : 'text-amber-500'}`}>
+                      <Clock size={14} /> {duration} {isClosed ? '(Done)' : '(Open)'}
                     </div>
 
                     <div className="col-span-2 flex md:justify-end items-center gap-2">
