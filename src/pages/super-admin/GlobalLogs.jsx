@@ -77,18 +77,19 @@ export default function GlobalLogs() {
         text: isDark ? 'text-red-400' : 'text-red-700',
       };
     }
-    if (text.includes('success') || text.includes('login') && !text.includes('logout')) {
+    if (text.includes('success') || (text.includes('login') && !text.includes('logout'))) {
       return {
         icon: <CheckCircle2 size={18} className="text-emerald-500" />,
         badge: isDark ? 'bg-emerald-500/20 text-emerald-400' : 'bg-emerald-100 text-emerald-700',
         text: isDark ? 'text-emerald-400' : 'text-emerald-700',
       };
     }
+    // NEW: Explicitly color Logouts Purple
     if (text.includes('logout')) {
       return {
-        icon: <LogOut size={18} className="text-slate-500" />,
-        badge: isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-600',
-        text: isDark ? 'text-slate-400' : 'text-slate-600',
+        icon: <LogOut size={18} className="text-purple-500" />,
+        badge: isDark ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-700',
+        text: isDark ? 'text-purple-400' : 'text-purple-700',
       };
     }
     if (text.includes('warning') || text.includes('update') || text.includes('delete')) {
@@ -99,6 +100,7 @@ export default function GlobalLogs() {
       };
     }
     
+    // Default Info (Blue)
     return {
       icon: <Info size={18} className="text-blue-500" />,
       badge: isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600',
@@ -178,7 +180,6 @@ export default function GlobalLogs() {
               <div className="p-8 text-center text-slate-500">No logs found matching your criteria.</div>
             ) : (
               activeLogs.map(log => {
-                // Use the same color logic for BOTH global and tenant logs
                 const styles = getLogStyle(log);
 
                 return (
