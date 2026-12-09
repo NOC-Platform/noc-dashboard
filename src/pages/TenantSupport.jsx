@@ -33,12 +33,18 @@ export default function TenantSupport() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  const fetchTickets = async () => {
+  // UPDATED: Handle silent refresh logic
+  const fetchTickets = async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
+    
     try {
       const res = await axios.get(`${API_URL}/tenants/support/tickets`, {
         headers: { Authorization: `Bearer ${token}` }
       });
+      
       setTickets(res.data);
+      
+      // Keep the open modal updated if a new comment or status arrives
       if (selectedTicket) {
         const updated = res.data.find(t => t.id === selectedTicket.id);
         if (updated) setSelectedTicket(updated);
@@ -46,18 +52,20 @@ export default function TenantSupport() {
     } catch (err) {
       console.error("Fetch Error:", err);
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   };
 
+  // UPDATED: Setup 2-second silent polling
   useEffect(() => {
-    fetchTickets();
+    fetchTickets(false); // Initial load
+    const interval = setInterval(() => fetchTickets(true), 2000); // Silent refresh every 2s
+    return () => clearInterval(interval);
   }, []);
 
   const handleCreateTicket = async (e) => {
     e.preventDefault();
     
-    // Determine the final subject text
     const finalSubject = selectedSubject === "Custom" ? customSubject : selectedSubject;
 
     if (!finalSubject.trim()) {
@@ -72,12 +80,11 @@ export default function TenantSupport() {
         priority: newPriority
       }, { headers: { Authorization: `Bearer ${token}` }});
       
-      // Reset form and close
       setShowCreate(false);
       setSelectedSubject(SUBJECT_OPTIONS[0]);
       setCustomSubject('');
       setNewDesc('');
-      fetchTickets();
+      fetchTickets(false);
       
     } catch (err) {
       console.error("Create Ticket Error:", err.response?.data || err.message);
@@ -86,7 +93,7 @@ export default function TenantSupport() {
   };
 
   return (
-    <div className={`p-6 max-w-5xl mx-auto space-y-6 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+    <div className={`p-6 max-w-6xl mx-auto space-y-6 ${isDark ? 'text-white' : 'text-slate-900'}`}>
       
       <div className="flex justify-between items-center">
         <div>
@@ -103,7 +110,17 @@ export default function TenantSupport() {
         </button>
       </div>
 
-      <div className={`rounded-xl border overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+      <div className={`rounded-xl border overflow-hidden flex flex-col ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+        
+        {/* UPDATED: Table Header */}
+        <div className={`hidden md:grid grid-cols-12 gap-4 px-6 py-3 text-xs font-bold uppercase tracking-wider border-b ${isDark ? 'bg-slate-950 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
+          <div className="col-span-5">Subject</div>
+          <div className="col-span-2">Created</div>
+          <div className="col-span-2">Resolved / Pending</div>
+          <div className="col-span-2">Status</div>
+          <div className="col-span-1 text-right">Replies</div>
+        </div>
+
         {loading ? (
           <div className="p-8 text-center text-slate-500">Loading tickets...</div>
         ) : tickets.length === 0 ? (
@@ -114,30 +131,53 @@ export default function TenantSupport() {
               <div 
                 key={ticket.id} 
                 onClick={() => setSelectedTicket(ticket)}
-                className={`p-4 flex items-center justify-between cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-50'}`}
+                className={`grid grid-cols-1 md:grid-cols-12 gap-4 px-6 py-4 md:items-center cursor-pointer transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-50'}`}
               >
-                <div className="flex items-center gap-4">
-                  <LifeBuoy size={20} className="text-blue-500" />
-                  <div>
-                    <p className="font-bold text-sm">{ticket.subject}</p>
-                    <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      {ticket.comments.length} comments
-                    </p>
+                {/* Subject */}
+                <div className="col-span-5 flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isDark ? 'bg-slate-800' : 'bg-blue-50'}`}>
+                    <LifeBuoy size={16} className="text-blue-500" />
                   </div>
+                  <p className="font-bold text-sm truncate">{ticket.subject}</p>
                 </div>
-                <span className={`text-xs font-bold px-2 py-1 rounded-md uppercase ${
-                  ticket.status === 'open' ? 'bg-orange-100 text-orange-700' :
-                  ticket.status === 'pending' ? 'bg-amber-100 text-amber-700' :
-                  'bg-emerald-100 text-emerald-700'
-                }`}>
-                  {ticket.status}
-                </span>
+
+                {/* Created Date */}
+                <div className={`col-span-2 text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <span className="md:hidden font-bold mr-2 text-slate-700 dark:text-slate-300">Created:</span>
+                  {new Date(ticket.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </div>
+
+                {/* Resolved Date / Pending */}
+                <div className={`col-span-2 text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <span className="md:hidden font-bold mr-2 text-slate-700 dark:text-slate-300">Updated:</span>
+                  {ticket.resolved_at 
+                    ? new Date(ticket.resolved_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) 
+                    : '—'}
+                </div>
+
+                {/* Status */}
+                <div className="col-span-2">
+                  <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider ${
+                    ticket.status === 'open' ? 'bg-orange-100 text-orange-700' :
+                    ticket.status === 'pending' ? 'bg-amber-100 text-amber-700' :
+                    'bg-emerald-100 text-emerald-700'
+                  }`}>
+                    {ticket.status}
+                  </span>
+                </div>
+
+                {/* Replies */}
+                <div className={`col-span-1 text-left md:text-right text-xs font-bold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                  <span className="md:hidden mr-2">Replies:</span>
+                  {ticket.comments.length}
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
 
+      {/* Create Ticket Modal */}
       {showCreate && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
           <div className={`w-full max-w-lg rounded-xl border shadow-2xl overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
@@ -146,7 +186,6 @@ export default function TenantSupport() {
             </div>
             <form onSubmit={handleCreateTicket} className="p-6 space-y-4">
               
-              {/* Subject Dropdown */}
               <div>
                 <label className="block text-sm font-medium mb-1">Subject Category</label>
                 <select 
@@ -160,7 +199,6 @@ export default function TenantSupport() {
                 </select>
               </div>
 
-              {/* Custom Subject Input (Only shows if "Custom" is selected) */}
               {selectedSubject === "Custom" && (
                 <div>
                   <label className="block text-sm font-medium mb-1">Custom Subject</label>
@@ -185,6 +223,7 @@ export default function TenantSupport() {
                   <option value="urgent">Urgent</option>
                 </select>
               </div>
+              
               <div>
                 <label className="block text-sm font-medium mb-1">Description</label>
                 <textarea 
@@ -194,6 +233,7 @@ export default function TenantSupport() {
                   placeholder="Please describe the issue in detail..." 
                 />
               </div>
+              
               <div className="pt-2 flex justify-end gap-3">
                 <button type="button" onClick={() => setShowCreate(false)} className={`px-4 py-2 rounded-lg font-medium ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}>Cancel</button>
                 <button type="submit" className="px-6 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold">Submit</button>
@@ -203,6 +243,7 @@ export default function TenantSupport() {
         </div>
       )}
 
+      {/* Ticket Details Slide-over */}
       <TicketModal 
         ticket={selectedTicket} 
         isOpen={!!selectedTicket} 
