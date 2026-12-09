@@ -7,7 +7,7 @@ import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 export default function PlatformSettingsProfile() {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
-  
+
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState({ type: '', text: '' });
 
@@ -75,7 +75,7 @@ export default function PlatformSettingsProfile() {
         current_password: currentPassword || null,
         new_password: newPassword || null
       }, { headers: { Authorization: `Bearer ${token}` } });
-      
+
       setCurrentPassword('');
       setNewPassword('');
       flash('success', 'Profile updated successfully!');
@@ -104,10 +104,9 @@ export default function PlatformSettingsProfile() {
     setMfaLoading(true);
     try {
       await axios.post(`${API_URL}/super-admin/mfa/enable`, {
-        code: mfaCode,
-        secret: mfaSetupData.secret
+        code: mfaCode   // ← REMOVED the `secret` field
       }, { headers: { Authorization: `Bearer ${token}` } });
-      
+
       setMfaEnabled(true);
       setMfaSetupData(null);
       setMfaCode('');
@@ -153,8 +152,8 @@ export default function PlatformSettingsProfile() {
       <div className="grid grid-cols-1 gap-6">
         {/* PROFILE & AVATAR CARD */}
         <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><User size={20} className="text-indigo-500"/> My Profile</h2>
-          
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><User size={20} className="text-indigo-500" /> My Profile</h2>
+
           <div className="flex items-center gap-4 pb-4 mb-4 border-b border-slate-200 dark:border-slate-700">
             <div className="relative">
               {avatarUrl ? (
@@ -191,12 +190,12 @@ export default function PlatformSettingsProfile() {
             <div>
               <label className="block text-sm font-medium mb-1">Current Password</label>
               <div className="relative">
-                <input 
-                  type={showCurrent ? "text" : "password"} 
-                  value={currentPassword} 
-                  onChange={(e) => setCurrentPassword(e.target.value)} 
+                <input
+                  type={showCurrent ? "text" : "password"}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Leave blank to keep current"
-                  className={`w-full border rounded-lg p-2 pr-10 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} 
+                  className={`w-full border rounded-lg p-2 pr-10 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
                 />
                 <button type="button" onClick={() => setShowCurrent(!showCurrent)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
                   {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -206,12 +205,12 @@ export default function PlatformSettingsProfile() {
             <div>
               <label className="block text-sm font-medium mb-1">New Password</label>
               <div className="relative">
-                <input 
-                  type={showNew ? "text" : "password"} 
-                  value={newPassword} 
-                  onChange={(e) => setNewPassword(e.target.value)} 
+                <input
+                  type={showNew ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Min 8 characters"
-                  className={`w-full border rounded-lg p-2 pr-10 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} 
+                  className={`w-full border rounded-lg p-2 pr-10 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
                 />
                 <button type="button" onClick={() => setShowNew(!showNew)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
                   {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -229,7 +228,7 @@ export default function PlatformSettingsProfile() {
         <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="flex justify-between items-start mb-4">
             <div>
-              <h2 className="text-xl font-bold flex items-center gap-2"><Shield size={20} className="text-emerald-500"/> Multi-Factor Authentication</h2>
+              <h2 className="text-xl font-bold flex items-center gap-2"><Shield size={20} className="text-emerald-500" /> Multi-Factor Authentication</h2>
               <p className="text-sm text-slate-500 mt-1">Secure your admin account with Google or Microsoft Authenticator.</p>
             </div>
             {mfaEnabled ? (
@@ -256,18 +255,18 @@ export default function PlatformSettingsProfile() {
                   </div>
                   <div className="flex-1">
                     <p className="text-sm text-slate-700 dark:text-slate-300 mb-4">
-                      1. Open your Authenticator app (e.g., Google Authenticator).<br/>
-                      2. Scan the QR code on the left.<br/>
+                      1. Open your Authenticator app (e.g., Google Authenticator).<br />
+                      2. Scan the QR code on the left.<br />
                       3. Enter the 6-digit code generated by the app.
                     </p>
                     <div className="flex gap-2">
-                      <input 
-                        type="text" 
-                        placeholder="000000" 
+                      <input
+                        type="text"
+                        placeholder="000000"
                         maxLength="6"
                         value={mfaCode}
                         onChange={(e) => setMfaCode(e.target.value)}
-                        className={`w-32 p-2 text-center tracking-widest text-lg font-mono rounded border ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} 
+                        className={`w-32 p-2 text-center tracking-widest text-lg font-mono rounded border ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
                       />
                       <button onClick={verifyMfaSetup} disabled={mfaCode.length !== 6 || mfaLoading} className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg font-bold disabled:opacity-50">
                         Verify & Enable
