@@ -228,8 +228,8 @@ export default function GlobalLogs() {
                           )}
                         </div>
                         
-                        {/* Timestamp */}
-                        <span className={`text-xs flex-shrink-0 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                        {/* Timestamp - UPDATED FOR HIGH VISIBILITY */}
+                        <span className={`text-xs flex-shrink-0 font-bold tracking-wide ${isDark ? 'text-white' : 'text-slate-900'}`}>
                           {formatDate(log.timestamp)}
                         </span>
                       </div>
