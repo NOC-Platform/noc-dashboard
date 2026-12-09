@@ -28,6 +28,7 @@ import AdminLayout from './AdminLayout';
 import DispatcherLayout from './layouts/DispatcherLayout';
 import EngineerLayout from './layouts/EngineerLayout';
 import DispatcherManagement from './pages/admin/DispatcherManagement';
+import TenantSupport from './pages/TenantSupport';
 
 // ─── SUPER ADMIN IMPORTS ───
 import SuperAdminLogin from './SuperAdminLogin';
@@ -43,6 +44,9 @@ import GlobalLogs from './pages/super-admin/GlobalLogs';
 import SupportTickets from './pages/super-admin/SupportTickets';
 import ApiKeys from './pages/super-admin/ApiKeys';
 import PlatformSettings from './pages/super-admin/PlatformSettings';
+
+// ─── TENANT SUPPORT IMPORT ───
+import TenantSupport from './pages/TenantSupport'; // <--- ADDED THIS IMPORT
 
 // Protected Route Component for Tenants
 const ProtectedRoute = ({ children }) => {
@@ -115,6 +119,9 @@ function App() {
           <Route path="/settings" element={<ProtectedRoute><AdminLayout><Settings /></AdminLayout></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><AdminLayout><Settings /></AdminLayout></ProtectedRoute>} />
           <Route path="/dispatchers" element={<ProtectedRoute><AdminLayout><DispatcherManagement /></AdminLayout></ProtectedRoute>} />
+          
+          {/* TENANT SUPPORT ROUTE */}
+          <Route path="/support" element={<ProtectedRoute><AdminLayout><TenantSupport /></AdminLayout></ProtectedRoute>} /> {/* <--- ADDED THIS ROUTE */}
 
           {/* ═══════════ DISPATCHER ROUTES ═══════════ */}
           <Route path="/dispatcher" element={<ProtectedRoute><DispatcherLayout><DispatcherDashboard /></DispatcherLayout></ProtectedRoute>} />
