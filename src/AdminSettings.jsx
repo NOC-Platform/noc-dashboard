@@ -12,15 +12,15 @@ export default function AdminSettings() {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
+  // Added 'password' to the form state
   const [form, setForm] = useState({
-    name: '', email: '', region: 'Greater Accra', primary_phone: '', secondary_phone: '', specialty: 'fiber'
+    name: '', email: '', password: '', region: 'Greater Accra', primary_phone: '', secondary_phone: '', specialty: 'fiber'
   });
 
   const navigate = useNavigate();
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
   
-  // Use a ref to store the timeout ID so we can clear it if needed
   const messageTimer = useRef(null);
 
   const fetchEngineers = async () => {
@@ -34,14 +34,12 @@ export default function AdminSettings() {
 
   useEffect(() => { fetchEngineers(); }, []);
 
-  // Cleanup timer on unmount
   useEffect(() => {
     return () => {
       if (messageTimer.current) clearTimeout(messageTimer.current);
     };
   }, []);
 
-  // Helper to show message and auto-dismiss after 5 seconds
   const showMessage = (type, text) => {
     if (messageTimer.current) clearTimeout(messageTimer.current);
     setMessage({ type, text });
@@ -52,7 +50,7 @@ export default function AdminSettings() {
 
   const openCreateModal = () => {
     setEditingId(null);
-    setForm({ name: '', email: '', region: 'Greater Accra', primary_phone: '', secondary_phone: '', specialty: 'fiber' });
+    setForm({ name: '', email: '', password: '', region: 'Greater Accra', primary_phone: '', secondary_phone: '', specialty: 'fiber' });
     setShowModal(true);
   };
 
@@ -64,6 +62,7 @@ export default function AdminSettings() {
     setForm({
       name: eng.name || '',
       email: eng.email || '',
+      password: '', // Leave password blank when editing
       region: cleanRegion,
       primary_phone: eng.primary_phone || '',
       secondary_phone: eng.secondary_phone || '',
@@ -76,7 +75,6 @@ export default function AdminSettings() {
     e.preventDefault();
     setLoading(true);
     
-    // Clear existing message/timer at start
     if (messageTimer.current) clearTimeout(messageTimer.current);
     setMessage({ type: '', text: '' });
 
@@ -90,6 +88,8 @@ export default function AdminSettings() {
       };
 
       if (editingId) {
+        // Don't send password on edit
+        delete payload.password;
         await axios.put(`${API_URL}/technicians/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
@@ -98,18 +98,16 @@ export default function AdminSettings() {
         await axios.post(`${API_URL}/technicians/`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        showMessage('success', 'Engineer added successfully!');
+        showMessage('success', 'Engineer added successfully! They can now log in with their email and password.');
       }
       
       setShowModal(false);
       
-      // Update the local state immediately so it doesn't wait for the fetch
-      // This prevents the "jump to bottom" issue
       if (editingId) {
         setEngineers(prev => prev.map(e => e.id === editingId ? { ...e, ...payload } : e));
       }
       
-      fetchEngineers(); // Fetch again to be safe
+      fetchEngineers();
 
     } catch (err) {
       let errorMsg = 'Failed to save engineer.';
@@ -142,7 +140,7 @@ export default function AdminSettings() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure? This will permanently delete this engineer.")) return;
+    if (!window.confirm("Are you sure? This will permanently delete this engineer and their login account.")) return;
     try {
       await axios.delete(`${API_URL}/technicians/${id}`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -153,7 +151,6 @@ export default function AdminSettings() {
     }
   };
 
-  // MEMOIZED FILTER AND SORT
   const filteredEngineers = useMemo(() => {
     return engineers
       .filter(eng =>
@@ -288,6 +285,22 @@ export default function AdminSettings() {
                 <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Email Address</label>
                 <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full border rounded p-2 outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white focus:border-blue-500" />
               </div>
+              
+              {/* Password field (Only shows when creating) */}
+              {!editingId && (
+                <div>
+                  <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Login Password</label>
+                  <input 
+                    type="text" 
+                    required 
+                    value={form.password} 
+                    onChange={(e) => setForm({ ...form, password: e.target.value })} 
+                    placeholder="Set a password for the engineer"
+                    className="w-full border rounded p-2 outline-none bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white focus:border-blue-500" 
+                  />
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium mb-1 uppercase tracking-wide text-gray-600 dark:text-gray-400">Region</label>
