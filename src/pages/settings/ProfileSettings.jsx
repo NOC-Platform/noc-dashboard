@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { User, Building, Upload, CheckCircle, Camera, Eye, EyeOff, Copy, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useTheme } from '../../ThemeContext';
@@ -29,34 +29,54 @@ export default function ProfileSettings() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
+  
+  // Use a ref to keep track of the latest state without triggering re-renders in the interval
+  const stateRef = useRef({ companyName, fullName, zabbixKey });
+  stateRef.current = { companyName, fullName, zabbixKey };
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [meRes, tenantRes] = await Promise.all([
-          axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } }),
-          axios.get(`${API_URL}/tenants/me`, { headers: { Authorization: `Bearer ${token}` } }),
-        ]);
+  const fetchData = async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
+    try {
+      const [meRes, tenantRes] = await Promise.all([
+        axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API_URL}/tenants/me`, { headers: { Authorization: `Bearer ${token}` } }),
+      ]);
+
+      // Only update fields if they haven't been edited by the user, or if it's the initial load
+      if (!isSilent || stateRef.current.fullName === originalFullName) {
         setFullName(meRes.data.full_name || '');
         setOriginalFullName(meRes.data.full_name || '');
-        setEmail(meRes.data.email || '');
-        setRole(meRes.data.role === 'admin' ? 'Administrator' : (meRes.data.role || ''));
-        if (meRes.data.avatar_url) {
-          setAvatar(meRes.data.avatar_url);
-          localStorage.setItem('avatar', meRes.data.avatar_url);
-        }
+      }
+      
+      setEmail(meRes.data.email || '');
+      setRole(meRes.data.role === 'admin' ? 'Administrator' : (meRes.data.role || ''));
+      
+      if (meRes.data.avatar_url) {
+        setAvatar(meRes.data.avatar_url);
+        localStorage.setItem('avatar', meRes.data.avatar_url);
+      }
+
+      // Only update company name if the user isn't currently editing it
+      if (!isSilent || stateRef.current.companyName === originalCompanyName) {
         setCompanyName(tenantRes.data.company_name || '');
         setOriginalCompanyName(tenantRes.data.company_name || '');
-        setLogoUrl(tenantRes.data.logo_url || '');
-        setOriginalLogoUrl(tenantRes.data.logo_url || '');
-        setZabbixKey(tenantRes.data.zabbix_api_key || ''); // Fetch the API key
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
       }
-    };
-    fetchData();
+      
+      setLogoUrl(tenantRes.data.logo_url || '');
+      setOriginalLogoUrl(tenantRes.data.logo_url || '');
+      setZabbixKey(tenantRes.data.zabbix_api_key || ''); // This updates the API key status in real-time
+      
+    } catch (err) {
+      console.error(err);
+    } finally {
+      if (!isSilent) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData(false); // Initial load
+    const interval = setInterval(() => fetchData(true), 2000); // Silent refresh every 2s
+    return () => clearInterval(interval);
   }, [token]);
 
   const flash = (type, text) => {
@@ -159,7 +179,7 @@ export default function ProfileSettings() {
             </div>
             <div><label className="block text-sm font-medium mb-1">Company Name</label><input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900" /></div>
             
-            {/* RESTORED API KEY SECTION */}
+            {/* API KEY SECTION WITH REAL-TIME STATUS */}
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Zabbix API Key</label>
