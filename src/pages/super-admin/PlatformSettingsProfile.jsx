@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { User, Save, CheckCircle } from 'lucide-react';
+import { User, Shield, Save, CheckCircle, Camera, Eye, EyeOff, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 
 export default function PlatformSettingsProfile() {
@@ -9,23 +10,43 @@ export default function PlatformSettingsProfile() {
   
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState({ type: '', text: '' });
+
+  // Profile State
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState('');
+
+  // Password State
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // MFA State
+  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [mfaSetupData, setMfaSetupData] = useState(null); // { secret, qr_code_uri }
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaLoading, setMfaLoading] = useState(false);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
 
+  const fetchProfile = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/super-admin/profile`, { headers: { Authorization: `Bearer ${token}` } });
+      setFullName(res.data.full_name || 'Platform Owner');
+      setEmail(res.data.email || '');
+      setAvatarUrl(res.data.avatar_url || '');
+      setMfaEnabled(res.data.mfa_enabled || false);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const res = await axios.get(`${API_URL}/super-admin/profile`, { headers: { Authorization: `Bearer ${token}` } });
-        setFullName(res.data.full_name || 'Platform Owner');
-        setEmail(res.data.email || '');
-      } catch (err) { console.error(err); }
-      finally { setLoading(false); }
-    };
     fetchProfile();
   }, [token]);
 
@@ -34,25 +55,93 @@ export default function PlatformSettingsProfile() {
     setTimeout(() => setMessage({ type: '', text: '' }), 4000);
   };
 
-  const handleSave = async () => {
-    setSaving(true);
+  // ─── AVATAR UPLOAD ───
+  const handleAvatarUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) return flash('error', 'Picture must be smaller than 500KB.');
+    const reader = new FileReader();
+    reader.onloadend = () => setAvatarUrl(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  // ─── SAVE PROFILE & PASSWORD ───
+  const handleSaveProfile = async () => {
+    setSavingProfile(true);
     try {
       await axios.put(`${API_URL}/super-admin/profile`, {
-        full_name: fullName, email, password: password || null
+        full_name: fullName,
+        avatar_url: avatarUrl,
+        current_password: currentPassword || null,
+        new_password: newPassword || null
       }, { headers: { Authorization: `Bearer ${token}` } });
-      setPassword('');
+      
+      setCurrentPassword('');
+      setNewPassword('');
       flash('success', 'Profile updated successfully!');
-    } catch (err) { flash('error', 'Failed to update profile.'); }
-    finally { setSaving(false); }
+    } catch (err) {
+      flash('error', err.response?.data?.detail || 'Failed to update profile.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // ─── MFA SETUP ───
+  const startMfaSetup = async () => {
+    setMfaLoading(true);
+    try {
+      const res = await axios.get(`${API_URL}/super-admin/mfa/setup`, { headers: { Authorization: `Bearer ${token}` } });
+      setMfaSetupData(res.data);
+    } catch (err) {
+      flash('error', 'Failed to initiate MFA setup.');
+    } finally {
+      setMfaLoading(false);
+    }
+  };
+
+  const verifyMfaSetup = async () => {
+    if (!mfaSetupData || mfaCode.length !== 6) return;
+    setMfaLoading(true);
+    try {
+      await axios.post(`${API_URL}/super-admin/mfa/enable`, {
+        code: mfaCode,
+        secret: mfaSetupData.secret
+      }, { headers: { Authorization: `Bearer ${token}` } });
+      
+      setMfaEnabled(true);
+      setMfaSetupData(null);
+      setMfaCode('');
+      flash('success', 'MFA enabled successfully!');
+    } catch (err) {
+      flash('error', err.response?.data?.detail || 'Invalid code.');
+    } finally {
+      setMfaLoading(false);
+    }
+  };
+
+  const disableMfa = async () => {
+    if (!window.confirm("Are you sure you want to disable MFA? This will make your account less secure.")) return;
+    setMfaLoading(true);
+    try {
+      await axios.post(`${API_URL}/super-admin/mfa/disable`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      setMfaEnabled(false);
+      flash('success', 'MFA disabled.');
+    } catch (err) {
+      flash('error', 'Failed to disable MFA.');
+    } finally {
+      setMfaLoading(false);
+    }
   };
 
   if (loading) return <div className="p-8 text-center text-slate-500">Loading...</div>;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Admin Profile & Security</h1>
-        <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Update your name, email, and password.</p>
+        <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          Manage your account details, password, and multi-factor authentication.
+        </p>
       </div>
 
       {message.text && (
@@ -61,23 +150,143 @@ export default function PlatformSettingsProfile() {
         </div>
       )}
 
-      <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Full Name</label>
-            <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
+      <div className="grid grid-cols-1 gap-6">
+        {/* PROFILE & AVATAR CARD */}
+        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><User size={20} className="text-indigo-500"/> My Profile</h2>
+          
+          <div className="flex items-center gap-4 pb-4 mb-4 border-b border-slate-200 dark:border-slate-700">
+            <div className="relative">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Avatar" className="w-20 h-20 rounded-full object-cover border-4 border-indigo-500" />
+              ) : (
+                <div className="w-20 h-20 rounded-full bg-indigo-600 flex items-center justify-center text-white text-2xl font-bold">
+                  {fullName.charAt(0)}
+                </div>
+              )}
+              <label htmlFor="avatar-upload" className="absolute bottom-0 right-0 w-7 h-7 bg-white dark:bg-slate-700 border-2 border-slate-200 dark:border-slate-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-slate-100 shadow-md">
+                <Camera size={14} className="text-slate-700 dark:text-slate-300" />
+                <input id="avatar-upload" type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+              </label>
+            </div>
+            <div>
+              <p className="font-bold text-lg">{fullName}</p>
+              <p className="text-sm text-slate-500">{email}</p>
+            </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Email Address</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Full Name</label>
+              <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Email Address (Read Only)</label>
+              <input type="email" value={email} disabled className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-800 border-slate-700 text-slate-500' : 'bg-slate-100 border-slate-300 text-slate-500'}`} />
+            </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">New Password <span className="text-slate-400 font-normal">(Leave blank to keep current)</span></label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
+
+          <h3 className="text-sm font-bold mt-6 mb-2 text-indigo-500">Change Password</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Current Password</label>
+              <div className="relative">
+                <input 
+                  type={showCurrent ? "text" : "password"} 
+                  value={currentPassword} 
+                  onChange={(e) => setCurrentPassword(e.target.value)} 
+                  placeholder="Leave blank to keep current"
+                  className={`w-full border rounded-lg p-2 pr-10 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} 
+                />
+                <button type="button" onClick={() => setShowCurrent(!showCurrent)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                  {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">New Password</label>
+              <div className="relative">
+                <input 
+                  type={showNew ? "text" : "password"} 
+                  value={newPassword} 
+                  onChange={(e) => setNewPassword(e.target.value)} 
+                  placeholder="Min 8 characters"
+                  className={`w-full border rounded-lg p-2 pr-10 outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} 
+                />
+                <button type="button" onClick={() => setShowNew(!showNew)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                  {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
           </div>
-          <button onClick={handleSave} disabled={saving} className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 disabled:opacity-50">
-            <Save size={16} /> {saving ? 'Saving...' : 'Save Profile'}
+
+          <button onClick={handleSaveProfile} disabled={savingProfile} className="mt-6 bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-lg font-medium flex items-center gap-2 disabled:opacity-50">
+            <Save size={16} /> {savingProfile ? 'Saving...' : 'Save Profile'}
           </button>
+        </div>
+
+        {/* MFA CARD */}
+        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <div className="flex justify-between items-start mb-4">
+            <div>
+              <h2 className="text-xl font-bold flex items-center gap-2"><Shield size={20} className="text-emerald-500"/> Multi-Factor Authentication</h2>
+              <p className="text-sm text-slate-500 mt-1">Secure your admin account with Google or Microsoft Authenticator.</p>
+            </div>
+            {mfaEnabled ? (
+              <span className="flex items-center gap-1 px-3 py-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 text-xs font-bold rounded-full">
+                <ShieldCheck size={14} /> ENABLED
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 px-3 py-1 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-xs font-bold rounded-full">
+                <ShieldAlert size={14} /> DISABLED
+              </span>
+            )}
+          </div>
+
+          {!mfaEnabled ? (
+            <div>
+              {!mfaSetupData ? (
+                <button onClick={startMfaSetup} disabled={mfaLoading} className="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-2 rounded-lg font-bold disabled:opacity-50">
+                  {mfaLoading ? 'Loading...' : 'Setup MFA'}
+                </button>
+              ) : (
+                <div className="flex flex-col md:flex-row gap-6 items-start mt-4">
+                  <div className="bg-white p-4 rounded-lg border border-slate-200">
+                    <QRCodeSVG value={mfaSetupData.qr_code_uri} size={160} />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm text-slate-700 dark:text-slate-300 mb-4">
+                      1. Open your Authenticator app (e.g., Google Authenticator).<br/>
+                      2. Scan the QR code on the left.<br/>
+                      3. Enter the 6-digit code generated by the app.
+                    </p>
+                    <div className="flex gap-2">
+                      <input 
+                        type="text" 
+                        placeholder="000000" 
+                        maxLength="6"
+                        value={mfaCode}
+                        onChange={(e) => setMfaCode(e.target.value)}
+                        className={`w-32 p-2 text-center tracking-widest text-lg font-mono rounded border ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} 
+                      />
+                      <button onClick={verifyMfaSetup} disabled={mfaCode.length !== 6 || mfaLoading} className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg font-bold disabled:opacity-50">
+                        Verify & Enable
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-4 bg-emerald-500/10 p-4 rounded-lg border border-emerald-500/20">
+              <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium flex-1">
+                Your Super Admin account is protected by Multi-Factor Authentication.
+              </p>
+              <button onClick={disableMfa} disabled={mfaLoading} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg font-bold disabled:opacity-50">
+                Disable MFA
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
