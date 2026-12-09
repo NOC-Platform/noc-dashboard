@@ -137,22 +137,41 @@ export default function SecuritySettings() {
           </div>
         </div>
 
-        {/* MFA */}
+        {/* MFA - RESTORED INSTRUCTIONS HERE */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-2">
           <div className="flex justify-between items-start mb-4">
             <h2 className="text-xl font-bold flex items-center gap-2 text-gray-900 dark:text-white"><Shield size={20} /> Multi-Factor Authentication</h2>
             {!mfaEnabled ? <span className="px-3 py-1 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-xs font-bold rounded-full">DISABLED</span> : <span className="px-3 py-1 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs font-bold rounded-full">ENABLED</span>}
           </div>
+          
           {!mfaEnabled ? (
             <div>
-              {!mfaSetupData ? <button onClick={startMfaSetup} className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-bold">Setup MFA</button> : (
+              {!mfaSetupData ? (
+                <button onClick={startMfaSetup} className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-bold">Setup MFA</button>
+              ) : (
                 <div className="flex flex-col md:flex-row gap-6 items-start mt-4">
-                  <div className="bg-white p-2 rounded-lg border border-gray-200"><img src={mfaSetupData.qr_code_base64} alt="QR" className="w-40 h-40" /></div>
+                  <div className="bg-white p-2 rounded-lg border border-gray-200">
+                    <img src={mfaSetupData.qr_code_base64} alt="MFA QR Code" className="w-40 h-40" />
+                  </div>
                   <div className="flex-1">
-                    <p className="text-sm mb-4">Scan the QR code and enter the 6-digit code.</p>
+                    {/* RESTORED INSTRUCTIONS */}
+                    <p className="text-sm text-gray-700 dark:text-gray-300 mb-4">
+                      1. Open your Authenticator app.<br/>
+                      2. Scan the QR code.<br/>
+                      3. Enter the 6-digit code below to verify.
+                    </p>
                     <div className="flex gap-2">
-                      <input type="text" placeholder="000000" maxLength="6" value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} className="w-32 p-2 text-center tracking-widest text-lg font-mono rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900" />
-                      <button onClick={verifyMfaSetup} disabled={mfaCode.length !== 6} className="bg-green-600 text-white px-4 py-2 rounded-lg font-bold disabled:opacity-50">Verify</button>
+                      <input 
+                        type="text" 
+                        placeholder="000000" 
+                        maxLength="6"
+                        value={mfaCode}
+                        onChange={(e) => setMfaCode(e.target.value)}
+                        className="w-32 p-2 text-center tracking-widest text-lg font-mono rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" 
+                      />
+                      <button onClick={verifyMfaSetup} disabled={mfaCode.length !== 6} className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg font-bold transition disabled:opacity-50">
+                        Verify & Enable
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -160,8 +179,12 @@ export default function SecuritySettings() {
             </div>
           ) : (
             <div className="flex items-center gap-4">
-              <p className="text-sm text-green-600 dark:text-green-400 font-medium flex-1">Your account is protected by MFA.</p>
-              <button onClick={disableMfa} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg font-bold">Disable MFA</button>
+              <p className="text-sm text-green-600 dark:text-green-400 font-medium flex-1">
+                Your account is protected by Multi-Factor Authentication.
+              </p>
+              <button onClick={disableMfa} className="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg font-bold transition">
+                Disable MFA
+              </button>
             </div>
           )}
         </div>
