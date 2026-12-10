@@ -29,6 +29,7 @@ import EngineerLayout from './layouts/EngineerLayout';
 import DispatcherManagement from './pages/admin/DispatcherManagement';
 import TenantSupport from './pages/TenantSupport';
 import MaintenanceGuard from './MaintenanceGuard';
+import IndustryProfiles from './pages/super-admin/IndustryProfiles';
 
 // ─── NEW TENANT SETTINGS PAGES IMPORTS ───
 import ProfileSettings from './pages/settings/ProfileSettings';
@@ -83,18 +84,18 @@ function App() {
         <Routes>
           {/* ═══════════ SUPER ADMIN ROUTES ═══════════ */}
           <Route path="/super-admin/login" element={<SuperAdminLogin />} />
-          
-          <Route 
-            path="/super-admin/dashboard" 
+
+          <Route
+            path="/super-admin/dashboard"
             element={
               <SuperAdminProtectedRoute>
                 <SuperAdminLayout>
                   <SuperAdminDashboard />
                 </SuperAdminLayout>
               </SuperAdminProtectedRoute>
-            } 
+            }
           />
-          
+
           <Route path="/super-admin/tenants" element={<SuperAdminProtectedRoute><SuperAdminLayout><TenantDirectory /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/billing" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalBilling /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/utilization" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalUtilization /></SuperAdminLayout></SuperAdminProtectedRoute>} />
@@ -105,7 +106,7 @@ function App() {
           <Route path="/super-admin/settings/profile" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettingsProfile /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/settings/config" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettingsConfig /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/settings/defaults" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettingsDefaults /></SuperAdminLayout></SuperAdminProtectedRoute>} />
-          
+
           <Route path="/super-admin/settings" element={<Navigate to="/super-admin/settings/profile" replace />} />
           <Route path="/super-admin/profile" element={<Navigate to="/super-admin/settings/profile" replace />} />
 
@@ -131,7 +132,7 @@ function App() {
           <Route path="/settings/profile" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><ProfileSettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
           <Route path="/settings/subscription" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><SubscriptionSettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
           <Route path="/settings/security" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><SecuritySettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-          
+
           <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
           <Route path="/profile" element={<Navigate to="/settings/profile" replace />} />
 
@@ -155,6 +156,8 @@ function App() {
           <Route path="/engineer/history" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerHistory /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
           <Route path="/engineer/performance" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerPerformance /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
           <Route path="/engineer/profile" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerProfile /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
+
+          <Route path="/super-admin/industries" element={<SuperAdminProtectedRoute><SuperAdminLayout><IndustryProfiles /></SuperAdminLayout></SuperAdminProtectedRoute>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

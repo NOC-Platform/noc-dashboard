@@ -4,7 +4,7 @@ import axios from 'axios';
 import { 
   LayoutDashboard, Building2, CreditCard, FileText, 
   LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert, Upload,
-  Eye, EyeOff, RefreshCw
+  Eye, EyeOff, RefreshCw, Briefcase 
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -189,6 +189,7 @@ export default function SuperAdminLayout({ children }) {
     { name: 'Support Tickets', path: '/super-admin/support', icon: <LifeBuoy size={20} /> },
     { name: 'API Keys', path: '/super-admin/keys', icon: <Key size={20} /> },
     { name: 'Platform Settings', icon: <Settings size={20} />, isDropdown: true, isOpen: showSettingsMenu, toggle: () => setShowSettingsMenu(!showSettingsMenu), isActive: location.pathname.startsWith('/super-admin/settings'), subItems: [{ name: 'Admin Profile', path: '/super-admin/settings/profile' }, { name: 'Global Config', path: '/super-admin/settings/config' }, { name: 'Platform Defaults', path: '/super-admin/settings/defaults' }] },
+    { name: 'Industry Profiles', path: '/super-admin/industries', icon: <Briefcase size={20} /> },
   ];
 
   return (
