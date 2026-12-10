@@ -28,6 +28,7 @@ import DispatcherLayout from './layouts/DispatcherLayout';
 import EngineerLayout from './layouts/EngineerLayout';
 import DispatcherManagement from './pages/admin/DispatcherManagement';
 import TenantSupport from './pages/TenantSupport';
+import MaintenanceGuard from './MaintenanceGuard';
 
 // ─── NEW TENANT SETTINGS PAGES IMPORTS ───
 import ProfileSettings from './pages/settings/ProfileSettings';
@@ -94,76 +95,67 @@ function App() {
             } 
           />
           
-          {/* Tenant Dropdown Routes */}
           <Route path="/super-admin/tenants" element={<SuperAdminProtectedRoute><SuperAdminLayout><TenantDirectory /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/billing" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalBilling /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/utilization" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalUtilization /></SuperAdminLayout></SuperAdminProtectedRoute>} />
-
-          {/* Other Super Admin Routes */}
           <Route path="/super-admin/logs" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalLogs /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/support" element={<SuperAdminProtectedRoute><SuperAdminLayout><SupportTickets /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/keys" element={<SuperAdminProtectedRoute><SuperAdminLayout><ApiKeys /></SuperAdminLayout></SuperAdminProtectedRoute>} />
 
-          {/* NEW SUPER ADMIN SETTINGS ROUTES */}
           <Route path="/super-admin/settings/profile" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettingsProfile /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/settings/config" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettingsConfig /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           <Route path="/super-admin/settings/defaults" element={<SuperAdminProtectedRoute><SuperAdminLayout><PlatformSettingsDefaults /></SuperAdminLayout></SuperAdminProtectedRoute>} />
           
-          {/* Redirect old routes to new profile settings */}
           <Route path="/super-admin/settings" element={<Navigate to="/super-admin/settings/profile" replace />} />
           <Route path="/super-admin/profile" element={<Navigate to="/super-admin/settings/profile" replace />} />
 
           {/* ═══════════ TENANT LOGIN ═══════════ */}
           <Route path="/" element={<Login />} />
 
-          {/* ═══════════ ADMIN ROUTES ═══════════ */}
-          <Route path="/dashboard" element={<ProtectedRoute><AdminLayout><Dashboard /></AdminLayout></ProtectedRoute>} />
-          <Route path="/jobs" element={<ProtectedRoute><AdminLayout><ActiveJobs /></AdminLayout></ProtectedRoute>} />
-          <Route path="/pending-jobs" element={<ProtectedRoute><AdminLayout><PendingJobs /></AdminLayout></ProtectedRoute>} />
-          <Route path="/admin" element={<ProtectedRoute><AdminLayout><AdminSettings /></AdminLayout></ProtectedRoute>} />
-          <Route path="/closed-jobs" element={<ProtectedRoute><AdminLayout><ClosedJobs /></AdminLayout></ProtectedRoute>} />
-          <Route path="/analytics" element={<ProtectedRoute><AdminLayout><Analytics /></AdminLayout></ProtectedRoute>} />
-          <Route path="/performance" element={<ProtectedRoute><AdminLayout><EngineerPerformanceAdmin /></AdminLayout></ProtectedRoute>} />
-          <Route path="/sla" element={<ProtectedRoute><AdminLayout><SLAPage /></AdminLayout></ProtectedRoute>} />
-          <Route path="/customers" element={<ProtectedRoute><AdminLayout><Customers /></AdminLayout></ProtectedRoute>} />
-          <Route path="/dispatcher-activity" element={<ProtectedRoute><AdminLayout><DispatcherActivity /></AdminLayout></ProtectedRoute>} />
-          <Route path="/logs" element={<ProtectedRoute><AdminLayout><SystemLogsAudit /></AdminLayout></ProtectedRoute>} />
-          <Route path="/dispatchers" element={<ProtectedRoute><AdminLayout><DispatcherManagement /></AdminLayout></ProtectedRoute>} />
-          
-          {/* TENANT SUPPORT ROUTE */}
-          <Route path="/support" element={<ProtectedRoute><AdminLayout><TenantSupport /></AdminLayout></ProtectedRoute>} />
+          {/* ═══════════ ADMIN ROUTES (wrapped in MaintenanceGuard) ═══════════ */}
+          <Route path="/dashboard" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><Dashboard /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/jobs" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><ActiveJobs /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/pending-jobs" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PendingJobs /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/admin" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><AdminSettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/closed-jobs" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><ClosedJobs /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/analytics" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><Analytics /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/performance" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><EngineerPerformanceAdmin /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/sla" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><SLAPage /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/customers" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><Customers /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher-activity" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><DispatcherActivity /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/logs" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><SystemLogsAudit /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatchers" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><DispatcherManagement /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/support" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><TenantSupport /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
 
           {/* ═══════════ SPLIT TENANT SETTINGS ROUTES ═══════════ */}
-          <Route path="/settings/profile" element={<ProtectedRoute><AdminLayout><ProfileSettings /></AdminLayout></ProtectedRoute>} />
-          <Route path="/settings/subscription" element={<ProtectedRoute><AdminLayout><SubscriptionSettings /></AdminLayout></ProtectedRoute>} />
-          <Route path="/settings/security" element={<ProtectedRoute><AdminLayout><SecuritySettings /></AdminLayout></ProtectedRoute>} />
+          <Route path="/settings/profile" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><ProfileSettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/settings/subscription" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><SubscriptionSettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/settings/security" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><SecuritySettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
           
-          {/* Redirect old tenant routes */}
           <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
           <Route path="/profile" element={<Navigate to="/settings/profile" replace />} />
 
           {/* ═══════════ DISPATCHER ROUTES ═══════════ */}
-          <Route path="/dispatcher" element={<ProtectedRoute><DispatcherLayout><DispatcherDashboard /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/jobs" element={<ProtectedRoute><DispatcherLayout><DispatcherJobs /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/pending-jobs" element={<ProtectedRoute><DispatcherLayout><PendingJobs /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/engineers" element={<ProtectedRoute><DispatcherLayout><DispatcherEngineers /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/profile" element={<ProtectedRoute><DispatcherLayout><DispatcherProfile /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/closed-jobs" element={<ProtectedRoute><DispatcherLayout><ClosedJobs /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/analytics" element={<ProtectedRoute><DispatcherLayout><Analytics /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/performance" element={<ProtectedRoute><DispatcherLayout><EngineerPerformanceAdmin /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/sla-breaches" element={<ProtectedRoute><DispatcherLayout><DispatcherSLA /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/customers" element={<ProtectedRoute><DispatcherLayout><Customers /></DispatcherLayout></ProtectedRoute>} />
-          <Route path="/dispatcher/logs" element={<ProtectedRoute><DispatcherLayout><SystemLogs /></DispatcherLayout></ProtectedRoute>} />
+          <Route path="/dispatcher" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherDashboard /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/jobs" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherJobs /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/pending-jobs" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><PendingJobs /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/engineers" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherEngineers /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/profile" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherProfile /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/closed-jobs" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><ClosedJobs /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/analytics" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><Analytics /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/performance" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><EngineerPerformanceAdmin /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/sla-breaches" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherSLA /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/customers" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><Customers /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/dispatcher/logs" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><SystemLogs /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
 
           {/* ═══════════ ENGINEER ROUTES ═══════════ */}
-          <Route path="/engineer" element={<ProtectedRoute><EngineerLayout><EngineerDashboard /></EngineerLayout></ProtectedRoute>} />
-          <Route path="/engineer/jobs" element={<ProtectedRoute><EngineerLayout><EngineerJobs /></EngineerLayout></ProtectedRoute>} />
-          <Route path="/engineer/jobs/:id" element={<ProtectedRoute><EngineerLayout><EngineerJobDetail /></EngineerLayout></ProtectedRoute>} />
-          <Route path="/engineer/history" element={<ProtectedRoute><EngineerLayout><EngineerHistory /></EngineerLayout></ProtectedRoute>} />
-          <Route path="/engineer/performance" element={<ProtectedRoute><EngineerLayout><EngineerPerformance /></EngineerLayout></ProtectedRoute>} />
-          <Route path="/engineer/profile" element={<ProtectedRoute><EngineerLayout><EngineerProfile /></EngineerLayout></ProtectedRoute>} />
+          <Route path="/engineer" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerDashboard /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/engineer/jobs" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerJobs /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/engineer/jobs/:id" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerJobDetail /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/engineer/history" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerHistory /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/engineer/performance" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerPerformance /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
+          <Route path="/engineer/profile" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerProfile /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
 
-          {/* Catch all - redirect to login if route doesn't exist */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
