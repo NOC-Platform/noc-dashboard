@@ -442,17 +442,27 @@ export default function TenantDirectory() {
                             </button>
                           </div>
 
-                          {/* CHANGED max-h-80 to max-h-[600px] */}
                           <div className={`space-y-2 max-h-[600px] overflow-y-auto pr-2`}>
                             {logs.length === 0 ? <p className="text-sm text-slate-500">No logs found.</p> : logs.map((log, i) => (
                               <div key={i} className={`p-3 rounded border text-sm flex items-start gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                                 {log.action.includes('error') || log.action.includes('fail') ? <AlertTriangle size={16} className="text-red-500 mt-0.5" /> : <Info size={16} className="text-blue-500 mt-0.5" />}
                                 <div className="flex-1">
                                   <div className="flex justify-between items-start">
-                                    <p className="font-medium">{log.action.replace(/_/g, ' ').toUpperCase()}</p>
-                                    <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{new Date(log.timestamp).toLocaleString()}</span>
+                                    <p className={`font-medium ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                      {log.action.replace(/_/g, ' ').toUpperCase()}
+                                    </p>
+
+                                    {/* NEW DATE FORMAT & COLOR */}
+                                    <span className={`text-xs font-medium ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                      {new Date(log.timestamp).toLocaleString('en-US', {
+                                        month: 'short', day: 'numeric', year: 'numeric',
+                                        hour: '2-digit', minute: '2-digit'
+                                      })}
+                                    </span>
                                   </div>
-                                  <p className={`text-xs mt-1 flex items-center gap-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+
+                                  {/* NEW EMAIL COLOR */}
+                                  <p className={`text-xs mt-1 flex items-center gap-2 ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
                                     <Mail size={12} /> {log.user_email} ({log.user_role})
                                   </p>
                                 </div>
