@@ -15,6 +15,7 @@ export default function DispatcherLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
+  const [enabledModules, setEnabledModules] = useState([]); // NEW
   const [tenant, setTenant] = useState(() => {
     try {
       const cached = localStorage.getItem('tenant_branding');
@@ -41,6 +42,14 @@ export default function DispatcherLayout({ children }) {
           };
           setTenant(newTenant);
           localStorage.setItem('tenant_branding', JSON.stringify(newTenant));
+
+          // NEW: Extract enabled modules
+          const modules = data.industry_profile?.enabled_modules;
+          if (Array.isArray(modules) && modules.length > 0) {
+            setEnabledModules(modules);
+          } else {
+            setEnabledModules([]);
+          }
         }
       } catch (err) {}
     };
@@ -101,19 +110,24 @@ export default function DispatcherLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // UPDATED DISPATCHER NAV — added Pending Jobs, Performance
-  const dispatcherNav = [
-    { name: 'Dashboard', path: '/dispatcher', icon: <LayoutDashboard size={20} /> },
-    { name: 'Active Jobs', path: '/dispatcher/jobs', icon: <Wrench size={20} /> },
-    { name: 'Pending Jobs', path: '/dispatcher/pending-jobs', icon: <Clock size={20} /> },
-    { name: 'Engineers', path: '/dispatcher/engineers', icon: <Users size={20} /> },
-    { name: 'Closed Jobs', path: '/dispatcher/closed-jobs', icon: <CheckCircle size={20} /> },
-    { name: 'Analytics', path: '/dispatcher/analytics', icon: <BarChart2 size={20} /> },
-    { name: 'Performance', path: '/dispatcher/performance', icon: <TrendingUp size={20} /> },
-    { name: 'SLA Breaches', path: '/dispatcher/sla-breaches', icon: <Clock size={20} /> },
-    { name: 'Customers', path: '/dispatcher/customers', icon: <Building size={20} /> },
-    { name: 'System Logs', path: '/dispatcher/logs', icon: <FileText size={20} /> },
+  // Full dispatcher nav with module keys
+  const allDispatcherNav = [
+    { name: 'Dashboard', path: '/dispatcher', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
+    { name: 'Active Jobs', path: '/dispatcher/jobs', icon: <Wrench size={20} />, module: 'jobs' },
+    { name: 'Pending Jobs', path: '/dispatcher/pending-jobs', icon: <Clock size={20} />, module: 'pending-jobs' },
+    { name: 'Engineers', path: '/dispatcher/engineers', icon: <Users size={20} />, module: 'engineers' },
+    { name: 'Closed Jobs', path: '/dispatcher/closed-jobs', icon: <CheckCircle size={20} />, module: 'closed-jobs' },
+    { name: 'Analytics', path: '/dispatcher/analytics', icon: <BarChart2 size={20} />, module: 'analytics' },
+    { name: 'Performance', path: '/dispatcher/performance', icon: <TrendingUp size={20} />, module: 'performance' },
+    { name: 'SLA Breaches', path: '/dispatcher/sla-breaches', icon: <Clock size={20} />, module: 'sla' },
+    { name: 'Customers', path: '/dispatcher/customers', icon: <Building size={20} />, module: 'customers' },
+    { name: 'System Logs', path: '/dispatcher/logs', icon: <FileText size={20} />, module: 'logs' },
   ];
+
+  // NEW: Filter nav based on enabled modules
+  const dispatcherNav = enabledModules.length > 0
+    ? allDispatcherNav.filter(item => enabledModules.includes(item.module))
+    : allDispatcherNav;
 
   return (
     <ThemeContext.Provider value={{ isDark }}>

@@ -14,6 +14,7 @@ export default function EngineerLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
+  const [enabledModules, setEnabledModules] = useState([]); // NEW
   const [tenant, setTenant] = useState(() => {
     try {
       const cached = localStorage.getItem('tenant_branding');
@@ -26,7 +27,6 @@ export default function EngineerLayout({ children }) {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // Fetch tenant branding
   useEffect(() => {
     const fetchTenant = async () => {
       try {
@@ -41,13 +41,20 @@ export default function EngineerLayout({ children }) {
           };
           setTenant(newTenant);
           localStorage.setItem('tenant_branding', JSON.stringify(newTenant));
+
+          // NEW: Extract enabled modules
+          const modules = data.industry_profile?.enabled_modules;
+          if (Array.isArray(modules) && modules.length > 0) {
+            setEnabledModules(modules);
+          } else {
+            setEnabledModules([]);
+          }
         }
       } catch (err) {}
     };
     if (token) fetchTenant();
   }, [token]);
 
-  // Fetch engineer profile + avatar
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -73,7 +80,6 @@ export default function EngineerLayout({ children }) {
     if (token) fetchProfile();
   }, [location.pathname, token]);
 
-  // Re-read avatar
   useEffect(() => {
     const handler = () => setAvatar(localStorage.getItem('avatar'));
     window.addEventListener('storage', handler);
@@ -103,13 +109,19 @@ export default function EngineerLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  const engineerNav = [
-    { name: 'Dashboard', path: '/engineer', icon: <Home size={20} /> },
-    { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} /> },
-    { name: 'History', path: '/engineer/history', icon: <History size={20} /> },
-    { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} /> },
-    { name: 'Profile', path: '/engineer/profile', icon: <UserCircle size={20} /> },
+  // Full engineer nav with module keys (engineers usually only need 'jobs' + 'performance')
+  const allEngineerNav = [
+    { name: 'Dashboard', path: '/engineer', icon: <Home size={20} />, module: 'dashboard' },
+    { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} />, module: 'jobs' },
+    { name: 'History', path: '/engineer/history', icon: <History size={20} />, module: 'closed-jobs' },
+    { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} />, module: 'performance' },
+    { name: 'Profile', path: '/engineer/profile', icon: <UserCircle size={20} />, module: 'settings' },
   ];
+
+  // NEW: Filter nav based on enabled modules
+  const engineerNav = enabledModules.length > 0
+    ? allEngineerNav.filter(item => enabledModules.includes(item.module))
+    : allEngineerNav;
 
   const engineerMobileNav = [
     { name: 'Home', path: '/engineer', icon: <Home size={22} /> },

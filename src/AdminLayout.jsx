@@ -13,6 +13,7 @@ export default function AdminLayout({ children }) {
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(location.pathname.startsWith('/settings'));
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
+  const [enabledModules, setEnabledModules] = useState([]); // NEW
   const [tenant, setTenant] = useState(() => {
     try { const c = localStorage.getItem('tenant_branding'); if (c) return JSON.parse(c); } catch (e) {}
     return { company_name: 'NOC Platform', logo_url: null, primary_color: '#2563EB', secondary_color: '#1E40AF' };
@@ -44,6 +45,14 @@ export default function AdminLayout({ children }) {
           document.documentElement.style.setProperty('--tenant-heading', newTenant.heading_color);
           document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
           document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
+
+          // NEW: Extract enabled modules from industry profile
+          const modules = data.industry_profile?.enabled_modules;
+          if (Array.isArray(modules) && modules.length > 0) {
+            setEnabledModules(modules);
+          } else {
+            setEnabledModules([]); // No industry → show all
+          }
         }
       } catch (err) { console.error('Failed tenant:', err); }
     })();
@@ -83,22 +92,28 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  const adminNav = [
-    { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
-    { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} /> },
-    { name: 'Pending Jobs', path: '/pending-jobs', icon: <Clock size={20} /> },
-    { name: 'Engineers', path: '/admin', icon: <Users size={20} /> },
-    { name: 'Dispatcher Mgmt', isDropdown: true, icon: <UserCog size={20} /> },
-    { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} /> },
-    { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} /> },
-    { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} /> },
-    { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} /> },
-    { name: 'Customers', path: '/customers', icon: <Building size={20} /> },
-    { name: 'System Logs', path: '/logs', icon: <FileText size={20} /> },
-    { name: 'Support', path: '/support', icon: <LifeBuoy size={20} /> },
-    { name: 'Settings', icon: <Settings size={20} />, isSettingsDropdown: true, isOpen: settingsMenuOpen, toggle: () => setSettingsMenuOpen(!settingsMenuOpen),
+  // Full admin nav with module keys
+  const allAdminNav = [
+    { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
+    { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} />, module: 'jobs' },
+    { name: 'Pending Jobs', path: '/pending-jobs', icon: <Clock size={20} />, module: 'pending-jobs' },
+    { name: 'Engineers', path: '/admin', icon: <Users size={20} />, module: 'engineers' },
+    { name: 'Dispatcher Mgmt', isDropdown: true, icon: <UserCog size={20} />, module: 'dispatchers' },
+    { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} />, module: 'closed-jobs' },
+    { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics' },
+    { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance' },
+    { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla' },
+    { name: 'Customers', path: '/customers', icon: <Building size={20} />, module: 'customers' },
+    { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs' },
+    { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support' },
+    { name: 'Settings', icon: <Settings size={20} />, isSettingsDropdown: true, isOpen: settingsMenuOpen, toggle: () => setSettingsMenuOpen(!settingsMenuOpen), module: 'settings',
       subItems: [{ name: 'Profile & Branding', path: '/settings/profile' }, { name: 'Subscription', path: '/settings/subscription' }, { name: 'Security & MFA', path: '/settings/security' }] },
   ];
+
+  // NEW: Filter nav based on enabled modules (if industry assigned)
+  const adminNav = enabledModules.length > 0
+    ? allAdminNav.filter(item => enabledModules.includes(item.module))
+    : allAdminNav; // No industry → show all
 
   return (
     <ThemeContext.Provider value={{ isDark }}>
