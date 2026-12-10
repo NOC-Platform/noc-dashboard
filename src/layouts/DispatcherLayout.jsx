@@ -15,7 +15,7 @@ export default function DispatcherLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
-  const [enabledModules, setEnabledModules] = useState([]); // NEW
+  const [enabledModules, setEnabledModules] = useState([]);
   const [tenant, setTenant] = useState(() => {
     try {
       const cached = localStorage.getItem('tenant_branding');
@@ -39,11 +39,30 @@ export default function DispatcherLayout({ children }) {
           const newTenant = {
             company_name: data.company_name || 'NOC Platform',
             logo_url: data.logo_url || null,
+            primary_color: data.primary_color || '#2563EB',
+            secondary_color: data.secondary_color || '#1E40AF',
+            accent_color: data.accent_color || '#EAB308',
+            bg_color: data.bg_color || '#F9F9F9',
+            alt_bg_color: data.alt_bg_color || '#FFFFFF',
+            card_bg_color: data.card_bg_color || '#FFFFFF',
+            heading_color: data.heading_color || '#1A1A2E',
+            body_text_color: data.body_text_color || '#444444',
+            muted_text_color: data.muted_text_color || '#687280',
           };
           setTenant(newTenant);
           localStorage.setItem('tenant_branding', JSON.stringify(newTenant));
 
-          // NEW: Extract enabled modules
+          // Set CSS variables globally
+          document.documentElement.style.setProperty('--tenant-primary', newTenant.primary_color);
+          document.documentElement.style.setProperty('--tenant-secondary', newTenant.secondary_color);
+          document.documentElement.style.setProperty('--tenant-accent', newTenant.accent_color);
+          document.documentElement.style.setProperty('--tenant-bg', newTenant.bg_color);
+          document.documentElement.style.setProperty('--tenant-alt-bg', newTenant.alt_bg_color);
+          document.documentElement.style.setProperty('--tenant-card-bg', newTenant.card_bg_color);
+          document.documentElement.style.setProperty('--tenant-heading', newTenant.heading_color);
+          document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
+          document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
+
           const modules = data.industry_profile?.enabled_modules;
           if (Array.isArray(modules) && modules.length > 0) {
             setEnabledModules(modules);
@@ -110,7 +129,6 @@ export default function DispatcherLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // Full dispatcher nav with module keys
   const allDispatcherNav = [
     { name: 'Dashboard', path: '/dispatcher', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
     { name: 'Active Jobs', path: '/dispatcher/jobs', icon: <Wrench size={20} />, module: 'jobs' },
@@ -124,7 +142,6 @@ export default function DispatcherLayout({ children }) {
     { name: 'System Logs', path: '/dispatcher/logs', icon: <FileText size={20} />, module: 'logs' },
   ];
 
-  // NEW: Filter nav based on enabled modules
   const dispatcherNav = enabledModules.length > 0
     ? allDispatcherNav.filter(item => enabledModules.includes(item.module))
     : allDispatcherNav;
@@ -142,13 +159,13 @@ export default function DispatcherLayout({ children }) {
               {tenant.logo_url ? (
                 <img src={tenant.logo_url} alt={tenant.company_name} className="w-9 h-9 rounded-lg object-contain flex-shrink-0" />
               ) : (
-                <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center flex-shrink-0">
+                <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'var(--tenant-primary)' }}>
                   <span className="text-white font-bold text-sm">
                     {(tenant.company_name || 'N').charAt(0).toUpperCase()}
                   </span>
                 </div>
               )}
-              <h1 className="text-sm font-black tracking-wider text-blue-600 dark:text-blue-500 truncate">
+              <h1 className="text-sm font-black tracking-wider truncate" style={{ color: 'var(--tenant-primary)' }}>
                 {(tenant.company_name || 'NOC PLATFORM').toUpperCase()}
               </h1>
             </div>
@@ -162,10 +179,8 @@ export default function DispatcherLayout({ children }) {
               <button
                 key={item.name}
                 onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                  }`}
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
               >
                 {item.icon}
                 <span>{item.name}</span>
@@ -191,7 +206,8 @@ export default function DispatcherLayout({ children }) {
             <div className="flex items-center gap-2 md:gap-4">
               <button
                 onClick={() => setIsDark(!isDark)}
-                className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}
+                className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200'}`}
+                style={!isDark ? { color: 'var(--tenant-primary)' } : {}}
               >
                 {isDark ? <Sun size={20} /> : <Moon size={20} />}
               </button>
@@ -202,9 +218,9 @@ export default function DispatcherLayout({ children }) {
                   className="flex items-center gap-2 focus:outline-none"
                 >
                   {avatar ? (
-                    <img src={avatar} alt="Profile" className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover shadow-lg border-2 border-blue-500" />
+                    <img src={avatar} alt="Profile" className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover shadow-lg border-2" style={{ borderColor: 'var(--tenant-primary)' }} />
                   ) : (
-                    <div className="w-9 h-9 md:w-10 md:h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                    <div className="w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center text-white font-bold shadow-lg" style={{ backgroundColor: 'var(--tenant-primary)' }}>
                       D
                     </div>
                   )}
@@ -248,7 +264,7 @@ export default function DispatcherLayout({ children }) {
                 {countdown === 1 ? 'second' : 'seconds'} due to inactivity.
               </p>
               <div className="flex gap-3">
-                <button onClick={abortLogout} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg font-bold transition">
+                <button onClick={abortLogout} className="flex-1 text-white py-2.5 rounded-lg font-bold transition" style={{ backgroundColor: 'var(--tenant-primary)' }}>
                   Stay Logged In
                 </button>
                 <button onClick={handleLogout} className="flex-1 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold transition">
