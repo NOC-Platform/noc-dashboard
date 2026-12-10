@@ -416,7 +416,7 @@ export default function TenantDirectory() {
                     </div>
                   ) : (
                     <div className={`p-6 rounded-xl border animate-fade-in ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-                      
+
                       {/* BREADCRUMB BACK BUTTON */}
                       <div className="flex justify-between items-center mb-6">
                         <button onClick={() => setActiveAction(null)} className={`flex items-center gap-2 text-sm font-medium transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
@@ -441,7 +441,9 @@ export default function TenantDirectory() {
                               <Download size={14} /> Export Detailed Logs
                             </button>
                           </div>
-                          <div className={`space-y-2 max-h-80 overflow-y-auto pr-2`}>
+
+                          {/* CHANGED max-h-80 to max-h-[600px] */}
+                          <div className={`space-y-2 max-h-[600px] overflow-y-auto pr-2`}>
                             {logs.length === 0 ? <p className="text-sm text-slate-500">No logs found.</p> : logs.map((log, i) => (
                               <div key={i} className={`p-3 rounded border text-sm flex items-start gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                                 {log.action.includes('error') || log.action.includes('fail') ? <AlertTriangle size={16} className="text-red-500 mt-0.5" /> : <Info size={16} className="text-blue-500 mt-0.5" />}
