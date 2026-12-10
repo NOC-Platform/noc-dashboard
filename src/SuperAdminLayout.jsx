@@ -3,7 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { 
   LayoutDashboard, Building2, CreditCard, FileText, 
-  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert, Upload
+  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert, Upload,
+  Eye, EyeOff, RefreshCw
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -27,6 +28,9 @@ export default function SuperAdminLayout({ children }) {
   const [showTenantMenu, setShowTenantMenu] = useState(location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'));
   const [showLogsMenu, setShowLogsMenu] = useState(location.pathname.startsWith('/super-admin/logs'));
   const [showSettingsMenu, setShowSettingsMenu] = useState(location.pathname.startsWith('/super-admin/settings'));
+  
+  // NEW: Password visibility toggle for onboard modal
+  const [showPassword, setShowPassword] = useState(false);
   
   const [form, setForm] = useState({
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '',
@@ -69,7 +73,6 @@ export default function SuperAdminLayout({ children }) {
           region: res.data.default_region || prev.region,
         }));
       } catch (err) {
-        // Endpoint not yet deployed — silently ignore so the modal still works
         console.warn('Platform defaults not loaded:', err.message);
       }
     })();
@@ -137,6 +140,34 @@ export default function SuperAdminLayout({ children }) {
     const reader = new FileReader();
     reader.onloadend = () => setForm({ ...form, logo_url: reader.result });
     reader.readAsDataURL(file);
+  };
+
+  // NEW: Generate a strong random password
+  const handleGeneratePassword = () => {
+    const length = 14;
+    const upper = 'ABCDEFGHIJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnpqrstuvwxyz';
+    const digits = '23456789';
+    const symbols = '!@#$%^&*';
+    const all = upper + lower + digits + symbols;
+    
+    // Start with one of each to guarantee complexity
+    let password = '';
+    password += upper[Math.floor(Math.random() * upper.length)];
+    password += lower[Math.floor(Math.random() * lower.length)];
+    password += digits[Math.floor(Math.random() * digits.length)];
+    password += symbols[Math.floor(Math.random() * symbols.length)];
+    
+    // Fill remaining
+    for (let i = password.length; i < length; i++) {
+      password += all[Math.floor(Math.random() * all.length)];
+    }
+    
+    // Shuffle so the guaranteed chars aren't always first
+    password = password.split('').sort(() => Math.random() - 0.5).join('');
+    
+    setForm({ ...form, admin_password: password });
+    setShowPassword(true); // Auto-reveal so the admin can copy it
   };
 
   const handleOnboard = async (e) => {
@@ -270,10 +301,45 @@ export default function SuperAdminLayout({ children }) {
                 <input type="text" required placeholder="Internal Name" value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 <input type="text" required placeholder="Company Name" value={form.company_name} onChange={(e) => setForm({...form, company_name: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 <input type="email" required placeholder="Admin Email" value={form.admin_email} onChange={(e) => setForm({...form, admin_email: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
-                <input type="password" required placeholder="Temporary Password" value={form.admin_password} onChange={(e) => setForm({...form, admin_password: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                
+                {/* NEW: Password with Eye toggle + Generate button */}
+                <div>
+                  <label className="block text-xs font-medium mb-1 text-slate-500">Temporary Password</label>
+                  <div className="relative">
+                    <input 
+                      type={showPassword ? 'text' : 'password'} 
+                      required 
+                      placeholder="Min 8 characters" 
+                      value={form.admin_password} 
+                      onChange={(e) => setForm({...form, admin_password: e.target.value})} 
+                      className={`w-full border rounded-lg p-2 pr-20 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} 
+                    />
+                    {/* Eye toggle */}
+                    <button 
+                      type="button" 
+                      onClick={() => setShowPassword(!showPassword)} 
+                      className="absolute right-12 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                    {/* Generate button */}
+                    <button 
+                      type="button" 
+                      onClick={handleGeneratePassword} 
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md bg-indigo-500 hover:bg-indigo-400 text-white transition-colors"
+                      title="Generate secure password"
+                    >
+                      <RefreshCw size={14} />
+                    </button>
+                  </div>
+                  {form.admin_password && (
+                    <p className="text-xs text-emerald-500 mt-1">✓ Password set ({form.admin_password.length} chars)</p>
+                  )}
+                </div>
               </div>
 
-              {/* NEW: Company Logo Upload */}
+              {/* Company Logo Upload */}
               <div className={`p-4 rounded-lg border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                 <label className="block text-sm font-medium mb-2">Company Logo (optional)</label>
                 <div className="flex items-center gap-3">
@@ -297,7 +363,7 @@ export default function SuperAdminLayout({ children }) {
                 <p className="text-xs text-slate-500 mt-2">PNG or JPG, max 500KB. Tenant can change it later.</p>
               </div>
 
-              {/* NEW: Subscription + Location Defaults (auto-filled from Platform Defaults) */}
+              {/* Subscription + Location Defaults */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Subscription Tier</label>
