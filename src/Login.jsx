@@ -19,10 +19,9 @@ export default function Login() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
-  // Read ?tenant=xxx from URL so each tenant gets their own branded login.
-  // Falls back to the hardcoded tenant ID for backward compatibility.
+  // Read ?tenant=xxx from URL. If none, show generic NOC Platform branding.
   const params = new URLSearchParams(window.location.search);
-  const TENANT_ID = params.get('tenant') || '64787c45-2667-4b59-97d7-973b0e03a629';
+  const TENANT_ID = params.get('tenant');
 
   useEffect(() => {
     if (isDark) { document.documentElement.classList.add('dark'); localStorage.setItem('theme', 'dark'); }
@@ -36,6 +35,10 @@ export default function Login() {
   }, [error]);
 
   useEffect(() => {
+    if (!TENANT_ID) {
+      setTenant({ company_name: 'NOC Platform', logo_url: null });
+      return;
+    }
     (async () => {
       try { const res = await axios.get(`${API_URL}/tenants/public/${TENANT_ID}`); setTenant(res.data); }
       catch (err) { setTenant({ company_name: 'NOC Platform', logo_url: null }); }
@@ -185,6 +188,7 @@ export default function Login() {
             {mfaRequired && <button type="button" onClick={() => { setMfaRequired(false); setMfaCode(''); setError(''); }} className={`w-full text-center text-sm mt-2 transition-colors ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'}`}>Back to Login</button>}
           </form>
           <p className={`text-center text-xs mt-8 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>Secure enterprise access · AES-256 encrypted</p>
+          <p className={`text-center text-[10px] mt-2 ${isDark ? 'text-gray-600' : 'text-gray-400'}`}>Powered by NOC Platform</p>
         </div>
       </div>
     </div>

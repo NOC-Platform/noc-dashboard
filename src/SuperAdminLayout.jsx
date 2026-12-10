@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { 
   LayoutDashboard, Building2, CreditCard, FileText, 
-  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert
+  LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert, Upload
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -28,7 +28,12 @@ export default function SuperAdminLayout({ children }) {
   const [showLogsMenu, setShowLogsMenu] = useState(location.pathname.startsWith('/super-admin/logs'));
   const [showSettingsMenu, setShowSettingsMenu] = useState(location.pathname.startsWith('/super-admin/settings'));
   
-  const [form, setForm] = useState({ name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '', admin_email: '', admin_password: '', admin_full_name: '', subscription_tier: 'starter', max_users: 5 });
+  const [form, setForm] = useState({
+    name: '', company_name: '', website: '', contact_name: '', contact_phone: '',
+    country: '', region: '', admin_email: '', admin_password: '', admin_full_name: '',
+    subscription_tier: 'starter', max_users: 5,
+    logo_url: ''
+  });
   const [message, setMessage] = useState({ type: '', text: '' });
   const [loading, setLoading] = useState(false);
 
@@ -46,8 +51,6 @@ export default function SuperAdminLayout({ children }) {
 
   useEffect(() => {
     if (token) fetchProfile();
-    
-    // Listen for custom event to refresh avatar instantly
     window.addEventListener('profile-updated', fetchProfile);
     return () => window.removeEventListener('profile-updated', fetchProfile);
   }, [token]);
@@ -89,10 +92,8 @@ export default function SuperAdminLayout({ children }) {
   useEffect(() => {
     if (!token) return;
     resetIdleTimer();
-    
     const events = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'];
     events.forEach(e => window.addEventListener(e, resetIdleTimer));
-
     return () => {
       events.forEach(e => window.removeEventListener(e, resetIdleTimer));
       if (idleTimeoutRef.current) clearTimeout(idleTimeoutRef.current);
@@ -104,6 +105,18 @@ export default function SuperAdminLayout({ children }) {
     setShowLogoutWarning(false);
     if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
     resetIdleTimer();
+  };
+
+  const handleLogoUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) {
+      setMessage({ type: 'error', text: 'Logo must be smaller than 500KB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => setForm({ ...form, logo_url: reader.result });
+    reader.readAsDataURL(file);
   };
 
   const handleOnboard = async (e) => {
@@ -239,6 +252,31 @@ export default function SuperAdminLayout({ children }) {
                 <input type="email" required placeholder="Admin Email" value={form.admin_email} onChange={(e) => setForm({...form, admin_email: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 <input type="password" required placeholder="Temporary Password" value={form.admin_password} onChange={(e) => setForm({...form, admin_password: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
               </div>
+
+              {/* NEW: Company Logo Upload */}
+              <div className={`p-4 rounded-lg border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                <label className="block text-sm font-medium mb-2">Company Logo (optional)</label>
+                <div className="flex items-center gap-3">
+                  {form.logo_url ? (
+                    <img src={form.logo_url} alt="Logo" className="w-12 h-12 rounded-lg object-contain border border-slate-300 bg-white" />
+                  ) : (
+                    <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${isDark ? 'bg-slate-900' : 'bg-white'} border ${isDark ? 'border-slate-700' : 'border-slate-300'}`}>
+                      <Building2 size={20} className="text-slate-400" />
+                    </div>
+                  )}
+                  <label className={`cursor-pointer px-3 py-2 rounded-lg text-xs font-medium border flex items-center gap-2 ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>
+                    <Upload size={14} /> Upload Logo
+                    <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                  </label>
+                  {form.logo_url && (
+                    <button type="button" onClick={() => setForm({ ...form, logo_url: '' })} className="text-xs text-red-500 hover:text-red-400">
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 mt-2">PNG or JPG, max 500KB. Tenant can change it later.</p>
+              </div>
+
               <div className="pt-4 flex justify-end gap-3">
                 <button type="button" onClick={() => setShowOnboard(false)} className={`px-4 py-2 rounded-lg font-medium ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}>Cancel</button>
                 <button type="submit" disabled={loading} className="px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold disabled:opacity-50">{loading ? 'Creating...' : 'Onboard Tenant'}</button>
