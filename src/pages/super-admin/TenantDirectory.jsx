@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import {
   Building2, Search, MapPin, X, Activity, Users, Shield, Edit,
-  Download, Save, AlertTriangle, Info, CheckCircle, PowerOff, Power, Mail, Server, Trash2, Settings
+  Download, Save, AlertTriangle, Info, CheckCircle, PowerOff, Power, Mail, Server, Trash2, ArrowLeft
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
@@ -337,7 +337,6 @@ export default function TenantDirectory() {
             </div>
 
             <div className={`flex border-b px-6 gap-6 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-              {/* UPDATED TABS */}
               {['overview', 'settings', 'billing', 'utilization'].map(tab => (
                 <button key={tab} onClick={() => handleTabChange(tab)} className={`py-4 text-sm font-medium capitalize border-b-2 transition-colors ${activeTab === tab ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}`}>{tab}</button>
               ))}
@@ -406,7 +405,6 @@ export default function TenantDirectory() {
                 </div>
               )}
 
-              {/* NEW SETTINGS TAB */}
               {activeTab === 'settings' && (
                 <div className="space-y-6 animate-fade-in">
                   {!activeAction ? (
@@ -418,15 +416,20 @@ export default function TenantDirectory() {
                     </div>
                   ) : (
                     <div className={`p-6 rounded-xl border animate-fade-in ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-                      <div className="flex justify-between items-center mb-4">
-                        <h3 className="font-bold capitalize flex items-center gap-2">
-                          {activeAction === 'logs' && <><Shield size={18} className="text-emerald-500" /> Security Logs</>}
-                          {activeAction === 'users' && <><Users size={18} className="text-blue-500" /> Manage Users</>}
-                          {activeAction === 'edit' && <><Edit size={18} className="text-orange-500" /> Edit Settings</>}
-                          {activeAction === 'health' && <><Activity size={18} className="text-purple-500" /> API Health</>}
-                        </h3>
-                        <button onClick={() => setActiveAction(null)} className={`text-xs px-2 py-1 rounded border ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}>Back</button>
+                      
+                      {/* BREADCRUMB BACK BUTTON */}
+                      <div className="flex justify-between items-center mb-6">
+                        <button onClick={() => setActiveAction(null)} className={`flex items-center gap-2 text-sm font-medium transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
+                          <ArrowLeft size={16} /> Back to Settings
+                        </button>
                       </div>
+
+                      <h3 className="font-bold capitalize flex items-center gap-2 mb-4">
+                        {activeAction === 'logs' && <><Shield size={18} className="text-emerald-500" /> Security Logs</>}
+                        {activeAction === 'users' && <><Users size={18} className="text-blue-500" /> Manage Users</>}
+                        {activeAction === 'edit' && <><Edit size={18} className="text-orange-500" /> Edit Settings</>}
+                        {activeAction === 'health' && <><Activity size={18} className="text-purple-500" /> API Health</>}
+                      </h3>
 
                       {actionMessage && <div className="mb-4 text-sm text-emerald-500 font-medium">{actionMessage}</div>}
                       {loadingAction && <div className="text-sm text-slate-500">Loading...</div>}
@@ -537,7 +540,6 @@ export default function TenantDirectory() {
                               </div>
                             </div>
 
-                            {/* Login Hero Image */}
                             <div className="col-span-2">
                               <label className="block text-sm font-medium mb-1">Login Page Background Image</label>
                               <div className="flex items-center gap-3">
@@ -582,7 +584,6 @@ export default function TenantDirectory() {
                               </p>
                             </div>
 
-                            {/* Login Page Content */}
                             <div className="col-span-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
                               <label className="block text-sm font-medium mb-1">Login Page Text Content</label>
                               <p className={`text-xs mb-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
