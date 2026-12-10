@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Wrench, Users, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
-  FileText, Clock, AlertTriangle, TrendingUp
+  FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown
 } from 'lucide-react';
 import { ThemeContext } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
@@ -13,6 +13,7 @@ export default function DispatcherLayout({ children }) {
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(location.pathname.startsWith('/dispatcher/settings'));
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
   const [enabledModules, setEnabledModules] = useState([]);
@@ -52,7 +53,6 @@ export default function DispatcherLayout({ children }) {
           setTenant(newTenant);
           localStorage.setItem('tenant_branding', JSON.stringify(newTenant));
 
-          // Set CSS variables globally
           document.documentElement.style.setProperty('--tenant-primary', newTenant.primary_color);
           document.documentElement.style.setProperty('--tenant-secondary', newTenant.secondary_color);
           document.documentElement.style.setProperty('--tenant-accent', newTenant.accent_color);
@@ -140,10 +140,24 @@ export default function DispatcherLayout({ children }) {
     { name: 'SLA Breaches', path: '/dispatcher/sla-breaches', icon: <Clock size={20} />, module: 'sla' },
     { name: 'Customers', path: '/dispatcher/customers', icon: <Building size={20} />, module: 'customers' },
     { name: 'System Logs', path: '/dispatcher/logs', icon: <FileText size={20} />, module: 'logs' },
+    // NEW SETTINGS DROPDOWN FOR DISPATCHER
+    {
+      name: 'Settings',
+      icon: <Settings size={20} />,
+      isSettingsDropdown: true,
+      isOpen: settingsMenuOpen,
+      toggle: () => setSettingsMenuOpen(!settingsMenuOpen),
+      module: 'settings',
+      subItems: [
+        { name: 'Profile', path: '/dispatcher/settings/profile' },
+        { name: 'Security & MFA', path: '/dispatcher/settings/security' }
+      ]
+    },
   ];
 
+  // Filter modules BUT always allow settings
   const dispatcherNav = enabledModules.length > 0
-    ? allDispatcherNav.filter(item => enabledModules.includes(item.module))
+    ? allDispatcherNav.filter(item => enabledModules.includes(item.module) || item.module === 'settings')
     : allDispatcherNav;
 
   return (
@@ -175,17 +189,36 @@ export default function DispatcherLayout({ children }) {
           </div>
 
           <nav className="p-4 space-y-1">
-            {dispatcherNav.map((item) => (
-              <button
-                key={item.name}
-                onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
-                style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
-              >
-                {item.icon}
-                <span>{item.name}</span>
-              </button>
-            ))}
+            {dispatcherNav.map((item) => {
+              if (item.isSettingsDropdown) {
+                return (
+                  <div key={item.name} className="pt-1">
+                    <button onClick={item.toggle} className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/dispatcher/settings') ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`} style={location.pathname.startsWith('/dispatcher/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}>
+                      <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
+                      <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {item.isOpen && (
+                      <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
+                        {item.subItems.map(sub => (
+                          <button key={sub.name} onClick={() => { navigate(sub.path); setSidebarOpen(false); }} className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`} style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}><span>{sub.name}</span></button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              return (
+                <button
+                  key={item.name}
+                  onClick={() => { navigate(item.path); setSidebarOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                  style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                >
+                  {item.icon}
+                  <span>{item.name}</span>
+                </button>
+              );
+            })}
           </nav>
         </aside>
 
@@ -232,7 +265,7 @@ export default function DispatcherLayout({ children }) {
                       <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{userInfo.name}</p>
                       <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
                     </div>
-                    <button onClick={() => navigate('/dispatcher/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                    <button onClick={() => navigate('/dispatcher/settings/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
                       <UserCircle size={16} /> Profile
                     </button>
                     <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">

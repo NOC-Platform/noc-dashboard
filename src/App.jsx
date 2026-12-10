@@ -30,6 +30,7 @@ import DispatcherManagement from './pages/admin/DispatcherManagement';
 import TenantSupport from './pages/TenantSupport';
 import MaintenanceGuard from './MaintenanceGuard';
 import IndustryProfiles from './pages/super-admin/IndustryProfiles';
+import Settings from './Settings';
 
 // ─── NEW TENANT SETTINGS PAGES IMPORTS ───
 import ProfileSettings from './pages/settings/ProfileSettings';
@@ -148,6 +149,11 @@ function App() {
           <Route path="/dispatcher/sla-breaches" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherSLA /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
           <Route path="/dispatcher/customers" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><Customers /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
           <Route path="/dispatcher/logs" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><SystemLogs /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
+
+          <Route path="/dispatcher/settings/profile" element={<ProtectedRoute><DispatcherLayout><Settings /></DispatcherLayout></ProtectedRoute>} />
+          <Route path="/dispatcher/settings/security" element={<ProtectedRoute><DispatcherLayout><Settings /></DispatcherLayout></ProtectedRoute>} />
+          <Route path="/engineer/settings/profile" element={<ProtectedRoute><EngineerLayout><Settings /></EngineerLayout></ProtectedRoute>} />
+          <Route path="/engineer/settings/security" element={<ProtectedRoute><EngineerLayout><Settings /></EngineerLayout></ProtectedRoute>} />
 
           {/* ═══════════ ENGINEER ROUTES ═══════════ */}
           <Route path="/engineer" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerDashboard /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
