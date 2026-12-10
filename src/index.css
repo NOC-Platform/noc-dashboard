@@ -2,6 +2,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --tenant-primary: #2563EB;
+  --tenant-secondary: #1E40AF;
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -19,12 +24,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #d1d5db; /* gray-300 for light mode */
+  background-color: #d1d5db;
   border-radius: 10px;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background-color: #4b5563; /* gray-600 for dark mode */
+  background-color: #4b5563;
 }
 
 ::-webkit-scrollbar-thumb:hover {
