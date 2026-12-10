@@ -26,7 +26,8 @@ export default function TenantDirectory() {
   const [invoices, setInvoices] = useState([]);
 
   const [editForm, setEditForm] = useState({
-    name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: ''
+    name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '',
+    industry_profile_id: ''
   });
   const [loadingAction, setLoadingAction] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
@@ -164,6 +165,7 @@ export default function TenantDirectory() {
         contact_phone: selectedTenant.contact_phone || '',
         country: selectedTenant.country || '',
         region: selectedTenant.region || '',
+        industry_profile_id: selectedTenant.industry_profile_id || '',
       });
     }
     else if (action === 'users') {
@@ -193,6 +195,7 @@ export default function TenantDirectory() {
         contact_phone: editForm.contact_phone,
         country: editForm.country,
         region: editForm.region,
+        industry_profile_id: editForm.industry_profile_id || null,
       };
 
       await axios.put(
@@ -497,6 +500,25 @@ export default function TenantDirectory() {
                               <label className="block text-sm font-medium mb-1">Contact Phone</label>
                               <input type="text" value={editForm.contact_phone} onChange={(e) => setEditForm({ ...editForm, contact_phone: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
                             </div>
+
+                            {/* NEW: Industry Assignment */}
+                            <div>
+                              <label className="block text-sm font-medium mb-1">Industry Profile</label>
+                              <select
+                                value={editForm.industry_profile_id}
+                                onChange={(e) => setEditForm({ ...editForm, industry_profile_id: e.target.value })}
+                                className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
+                              >
+                                <option value="">-- Not assigned --</option>
+                                {industries.map(ind => (
+                                  <option key={ind.id} value={ind.id}>{ind.name}</option>
+                                ))}
+                              </select>
+                              <p className={`text-xs mt-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                Changing the industry will NOT auto-apply new colors to this tenant's existing branding. Use the Branding tab to update colors.
+                              </p>
+                            </div>
+
                             <div className="grid grid-cols-2 gap-2">
                               <div>
                                 <label className="block text-sm font-medium mb-1">Country</label>
