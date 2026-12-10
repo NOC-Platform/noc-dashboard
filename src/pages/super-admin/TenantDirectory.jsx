@@ -12,6 +12,7 @@ export default function TenantDirectory() {
   const { theme } = useSuperAdminTheme();
   const [tenants, setTenants] = useState([]);
   const [search, setSearch] = useState('');
+  const [industries, setIndustries] = useState([]);
 
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -45,11 +46,16 @@ export default function TenantDirectory() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isModalOpen]);
 
+  // FIXED: Fetch tenants AND industries in parallel
   const fetchTenants = async () => {
     try {
-      const res = await axios.get(`${API_URL}/super-admin/tenants`, { headers: { Authorization: `Bearer ${token}` } });
-      setTenants(res.data);
-    } catch (err) { console.error(err); }
+      const [tenantsRes, industriesRes] = await Promise.all([
+        axios.get(`${API_URL}/super-admin/tenants`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API_URL}/super-admin/industries`, { headers: { Authorization: `Bearer ${token}` } }),
+      ]);
+      setTenants(tenantsRes.data);
+      setIndustries(industriesRes.data);
+    } catch (err) { console.error('Failed to fetch tenants/industries:', err); }
   };
 
   useEffect(() => { fetchTenants(); }, [token]);
@@ -103,29 +109,28 @@ export default function TenantDirectory() {
     }
   };
 
-  // Suspend / Activate Logic
   const handleToggleTenantStatus = async () => {
     if (!window.confirm(`Are you sure you want to change the status for ${selectedTenant.company_name}?`)) return;
-    
+
     try {
       const res = await axios.put(
-        `${API_URL}/super-admin/tenants/${selectedTenant.id}/status`, 
-        {}, 
+        `${API_URL}/super-admin/tenants/${selectedTenant.id}/status`,
+        {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      
+
       const newStatus = res.data.new_status;
       setSelectedTenant(prev => ({ ...prev, subscription_status: newStatus }));
       setActionMessage(`Tenant successfully set to ${newStatus.toUpperCase()}`);
       fetchTenants();
-      
+
       setTimeout(() => setActionMessage(''), 3000);
     } catch (err) {
       setActionMessage('Failed to toggle tenant status.');
     }
   };
 
-  // Delete Tenant Logic
+  // IMPROVED: Better error message from backend
   const handleDeleteTenant = async () => {
     const confirmDelete = window.confirm(
       `WARNING: Are you absolutely sure you want to permanently delete ${selectedTenant.company_name}?\n\nThis will remove the tenant and all their data from the platform. This cannot be undone.`
@@ -137,10 +142,11 @@ export default function TenantDirectory() {
         headers: { Authorization: `Bearer ${token}` }
       });
       closeModal();
-      fetchTenants(); // Refresh the list
+      fetchTenants();
     } catch (err) {
-      console.error(err);
-      alert("Failed to delete tenant. They may have active tickets or users linked to their account (Foreign Key Constraint).");
+      console.error('Delete failed:', err.response?.data || err.message);
+      // Show the REAL backend error so we know exactly what's blocking
+      alert(`Failed to delete tenant:\n${err.response?.data?.detail || err.message}`);
     }
   };
 
@@ -179,9 +185,6 @@ export default function TenantDirectory() {
     setLoadingAction(true);
     setActionMessage('');
     try {
-      // Only send the fields that exist in the edit form.
-      // Do NOT send color fields or contact/social fields here —
-      // they belong to the Branding/Contact tabs.
       const payload = {
         name: editForm.name,
         company_name: editForm.company_name,
@@ -203,7 +206,6 @@ export default function TenantDirectory() {
       fetchTenants();
       setTimeout(() => setActionMessage(''), 3000);
     } catch (err) {
-      // Show the REAL error from the backend instead of a generic message
       console.error('Save failed:', err.response?.data || err.message);
       setActionMessage(`Failed: ${err.response?.data?.detail || err.message}`);
     } finally {
@@ -243,6 +245,13 @@ export default function TenantDirectory() {
     XLSX.writeFile(workbook, `${selectedTenant.name}_Security_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
+  // Helper: resolve industry name
+  const getIndustryName = (industryId) => {
+    if (!industryId) return 'Not assigned';
+    const industry = industries.find(i => i.id === industryId);
+    return industry ? industry.name : 'Unknown Industry';
+  };
+
   const filtered = tenants.filter(t => t.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
@@ -250,7 +259,7 @@ export default function TenantDirectory() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold">Tenant Directory</h1>
-          <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Manage all ISPs and their subscriptions.</p>
+          <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Manage all tenants and their subscriptions.</p>
         </div>
       </div>
 
@@ -266,6 +275,7 @@ export default function TenantDirectory() {
           <thead className={`uppercase text-xs border-b ${isDark ? 'bg-slate-900 text-slate-400 border-slate-800' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
             <tr>
               <th className="px-6 py-4 font-semibold">Company</th>
+              <th className="px-6 py-4 font-semibold">Industry</th>
               <th className="px-6 py-4 font-semibold">Location</th>
               <th className="px-6 py-4 font-semibold">Tier</th>
               <th className="px-6 py-4 font-semibold">Status</th>
@@ -284,6 +294,11 @@ export default function TenantDirectory() {
                       <div className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{tenant.company_name}</div>
                     </div>
                   </div>
+                </td>
+                <td className="px-6 py-4">
+                  <span className={`text-xs font-medium px-2 py-1 rounded-md ${tenant.industry_profile_id ? 'bg-indigo-500/10 text-indigo-500' : 'bg-slate-500/10 text-slate-500'}`}>
+                    {getIndustryName(tenant.industry_profile_id)}
+                  </span>
                 </td>
                 <td className="px-6 py-4">
                   <div className={`text-sm flex items-center gap-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}><MapPin size={14} /> {tenant.region || 'N/A'}, {tenant.country || 'N/A'}</div>
@@ -307,7 +322,6 @@ export default function TenantDirectory() {
             ref={modalRef}
             className={`w-full max-w-3xl h-full overflow-y-auto shadow-2xl transition-transform duration-300 transform ${isModalOpen ? 'translate-x-0' : 'translate-x-full'} ${isDark ? 'bg-slate-900' : 'bg-white'}`}
           >
-
             <div className={`sticky top-0 z-10 p-6 border-b flex justify-between items-center ${isDark ? 'bg-slate-900/90 border-slate-800 backdrop-blur-md' : 'bg-white/90 border-slate-200 backdrop-blur-md'}`}>
               <div>
                 <h2 className="text-2xl font-bold flex items-center gap-3"><Building2 className="text-indigo-500" /> {selectedTenant.company_name}</h2>
@@ -326,8 +340,6 @@ export default function TenantDirectory() {
               {/* OVERVIEW TAB */}
               {activeTab === 'overview' && (
                 <div className="space-y-6 animate-fade-in">
-                  
-                  {/* Tenant Status & Delete Control */}
                   <div className={`p-4 rounded-xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <div>
                       <h3 className="font-bold">Account Status</h3>
@@ -336,22 +348,21 @@ export default function TenantDirectory() {
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <button 
+                      <button
                         onClick={handleToggleTenantStatus}
-                        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white transition-colors ${
-                          selectedTenant.subscription_status === 'active' 
-                            ? 'bg-orange-600 hover:bg-orange-500' 
-                            : 'bg-emerald-600 hover:bg-emerald-500'
-                        }`}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white transition-colors ${selectedTenant.subscription_status === 'active'
+                          ? 'bg-orange-600 hover:bg-orange-500'
+                          : 'bg-emerald-600 hover:bg-emerald-500'
+                          }`}
                       >
-                        {selectedTenant.subscription_status === 'active' ? <><PowerOff size={16}/> Suspend</> : <><Power size={16}/> Activate</>}
+                        {selectedTenant.subscription_status === 'active' ? <><PowerOff size={16} /> Suspend</> : <><Power size={16} /> Activate</>}
                       </button>
-                      
-                      <button 
+
+                      <button
                         onClick={handleDeleteTenant}
                         className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-600 hover:bg-red-500 transition-colors"
                       >
-                        <Trash2 size={16}/> Delete Tenant
+                        <Trash2 size={16} /> Delete Tenant
                       </button>
                     </div>
                   </div>
@@ -377,7 +388,13 @@ export default function TenantDirectory() {
                       <div className="flex justify-between border-b pb-2 border-slate-700/50"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Website</span> <span>{selectedTenant.website || 'N/A'}</span></div>
                       <div className="flex justify-between border-b pb-2 border-slate-700/50"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Contact Name</span> <span>{selectedTenant.contact_name || 'N/A'}</span></div>
                       <div className="flex justify-between border-b pb-2 border-slate-700/50"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Contact Phone</span> <span>{selectedTenant.contact_phone || 'N/A'}</span></div>
-                      <div className="flex justify-between"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Location</span> <span>{selectedTenant.region || 'N/A'}, {selectedTenant.country || 'N/A'}</span></div>
+                      <div className="flex justify-between border-b pb-2 border-slate-700/50"><span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Location</span> <span>{selectedTenant.region || 'N/A'}, {selectedTenant.country || 'N/A'}</span></div>
+                      <div className="flex justify-between">
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Industry</span>
+                        <span className={`font-bold ${selectedTenant.industry_profile_id ? 'text-indigo-500' : 'text-slate-400'}`}>
+                          {getIndustryName(selectedTenant.industry_profile_id)}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
