@@ -127,22 +127,24 @@ export default function Login() {
       <div
         className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${
           tenant?.login_hero_image_url
-            ? 'bg-slate-900'
+            ? 'bg-black'
             : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'
         }`}
         style={
           tenant?.login_hero_image_url
             ? {
                 backgroundImage: `url(${tenant.login_hero_image_url})`,
-                backgroundSize: 'cover',
+                backgroundSize: 'contain',
+                backgroundRepeat: 'no-repeat',
                 backgroundPosition: 'center',
+                backgroundColor: '#0a0a0a',
               }
             : {}
         }
       >
-        {/* Dark overlay for readability when hero image is present */}
+        {/* Dark gradient overlay — only on the left where text lives, lighter on the right */}
         {tenant?.login_hero_image_url && (
-          <div className="absolute inset-0 bg-blue-900/70 backdrop-blur-[2px]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" />
         )}
 
         {/* Decorative SVG — only shown in gradient mode */}
