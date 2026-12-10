@@ -6,6 +6,7 @@ export default function MaintenanceGuard({ children }) {
   const [maintenance, setMaintenance] = useState(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [countdown, setCountdown] = useState(15);
+  const [hasLoggedOut, setHasLoggedOut] = useState(false);
   const token = localStorage.getItem('token');
 
   useEffect(() => {
@@ -18,7 +19,6 @@ export default function MaintenanceGuard({ children }) {
           setMaintenance(res.data);
           setShowPrompt(true);
         } else {
-          // If maintenance was turned off, reset
           setMaintenance(null);
           setShowPrompt(false);
           setCountdown(15);
@@ -38,6 +38,22 @@ export default function MaintenanceGuard({ children }) {
     return () => clearTimeout(timer);
   }, [showPrompt, countdown]);
 
+  // When the countdown reaches 0, force-logout the user (clear token + redirect)
+  useEffect(() => {
+    if (countdown > 0 || !maintenance || hasLoggedOut) return;
+
+    // Clear session and redirect to login
+    setHasLoggedOut(true);
+    localStorage.removeItem('token');
+    localStorage.removeItem('tenant_branding');
+    localStorage.removeItem('avatar');
+
+    // Small delay so the countdown page shows "0" before redirect
+    setTimeout(() => {
+      window.location.href = '/';
+    }, 500);
+  }, [countdown, maintenance, hasLoggedOut]);
+
   // Maintenance page (after 15s countdown)
   if (maintenance && countdown <= 0) {
     return (
@@ -48,6 +64,7 @@ export default function MaintenanceGuard({ children }) {
           </div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">{maintenance.maintenance_title}</h1>
           <p className="text-slate-500 dark:text-slate-400 mb-6">{maintenance.maintenance_message}</p>
+          <p className="text-xs text-slate-400">Redirecting to login...</p>
         </div>
       </div>
     );
