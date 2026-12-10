@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import {
   Wifi, Radio, ShieldCheck, Server, Network, Zap, Flame, Camera, Building,
   Sun, BatteryCharging, HeartPulse, Landmark, Cpu, Truck, TrainFront,
-  GraduationCap, Store, Factory, RadioTower, Briefcase, Search, Edit, Copy, X, Save, CheckCircle, Plus
+  GraduationCap, Store, Factory, RadioTower, Briefcase, Search, Edit, Copy, X, Save, CheckCircle,
+  Settings, ListChecks, Palette
 } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 
@@ -29,15 +30,23 @@ const ALL_MODULES = [
   { key: 'settings', label: 'Settings' },
 ];
 
+const EDIT_TABS = [
+  { id: 'basic', label: 'Basic Info', icon: <Settings size={16} /> },
+  { id: 'modules', label: 'Modules', icon: <ListChecks size={16} /> },
+  { id: 'branding', label: 'Terminology & Colors', icon: <Palette size={16} /> },
+];
+
 export default function IndustryProfiles() {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
-  
+
   const [industries, setIndustries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
+  const [editTab, setEditTab] = useState('basic');
   const [message, setMessage] = useState({ type: '', text: '' });
+  const drawerRef = useRef(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
@@ -54,13 +63,25 @@ export default function IndustryProfiles() {
 
   useEffect(() => { fetchIndustries(); }, [token]);
 
+  // Click outside to close drawer
+  useEffect(() => {
+    const handler = (e) => {
+      if (editing && drawerRef.current && !drawerRef.current.contains(e.target)) {
+        setEditing(null);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [editing]);
+
   const flash = (type, text) => {
     setMessage({ type, text });
     setTimeout(() => setMessage({ type: '', text: '' }), 4000);
   };
 
   const handleEdit = (industry) => {
-    setEditing(JSON.parse(JSON.stringify(industry))); // deep copy
+    setEditing(JSON.parse(JSON.stringify(industry)));
+    setEditTab('basic');
   };
 
   const handleSave = async () => {
@@ -74,7 +95,6 @@ export default function IndustryProfiles() {
         custom_fields: editing.custom_fields,
         default_colors: editing.default_colors,
       }, { headers: { Authorization: `Bearer ${token}` } });
-      
       flash('success', `Industry "${editing.name}" saved!`);
       setEditing(null);
       fetchIndustries();
@@ -85,14 +105,12 @@ export default function IndustryProfiles() {
 
   const handleDuplicate = async (id) => {
     try {
-      const res = await axios.post(`${API_URL}/super-admin/industries/${id}/duplicate`, {}, {
+      await axios.post(`${API_URL}/super-admin/industries/${id}/duplicate`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      flash('success', 'Industry duplicated. You can now edit the copy.');
+      flash('success', 'Industry duplicated.');
       fetchIndustries();
-    } catch (err) {
-      flash('error', 'Failed to duplicate.');
-    }
+    } catch (err) { flash('error', 'Failed to duplicate.'); }
   };
 
   const handleDelete = async (id) => {
@@ -117,14 +135,14 @@ export default function IndustryProfiles() {
     }
   };
 
-  const filteredIndustries = industries.filter(i => 
+  const filteredIndustries = industries.filter(i =>
     i.name.toLowerCase().includes(search.toLowerCase())
   );
 
   if (loading) return <div className="p-8 text-center text-slate-500">Loading industries...</div>;
 
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="max-w-7xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Industry Profiles</h1>
         <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -152,82 +170,96 @@ export default function IndustryProfiles() {
         </div>
       </div>
 
-      {/* Industry Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* 4 x 1 Desktop, 2 x 1 Mobile Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {filteredIndustries.map((industry) => {
           const IconComponent = ICON_MAP[industry.icon] || Briefcase;
           const primaryColor = industry.default_colors?.primary_color || '#6366F1';
+          const secondaryColor = industry.default_colors?.secondary_color || '#4338CA';
           
           return (
             <div
               key={industry.id}
-              className={`rounded-xl border p-4 transition-all hover:shadow-lg ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}
+              className={`rounded-xl border overflow-hidden group transition-all hover:shadow-xl hover:-translate-y-1 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}
             >
-              <div className="flex items-start gap-3 mb-3">
+              {/* Color band header */}
+              <div 
+                className="h-2 w-full" 
+                style={{ background: `linear-gradient(to right, ${primaryColor}, ${secondaryColor})` }}
+              />
+              
+              <div className="p-4">
+                {/* Icon */}
                 <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+                  className="w-12 h-12 rounded-xl flex items-center justify-center mb-3"
                   style={{ backgroundColor: `${primaryColor}20`, color: primaryColor }}
                 >
                   <IconComponent size={24} />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-sm leading-tight">{industry.name}</h3>
-                  <p className={`text-xs mt-1 line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    {industry.description}
-                  </p>
-                </div>
-              </div>
+                
+                {/* Name + Description */}
+                <h3 className="font-bold text-sm leading-tight mb-1">{industry.name}</h3>
+                <p className={`text-xs line-clamp-2 mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {industry.description}
+                </p>
 
-              <div className="flex items-center gap-2 mb-3">
-                <div className="flex gap-1">
-                  <div className="w-4 h-4 rounded" style={{ backgroundColor: industry.default_colors?.primary_color || '#6366F1' }} />
-                  <div className="w-4 h-4 rounded" style={{ backgroundColor: industry.default_colors?.secondary_color || '#4338CA' }} />
-                  <div className="w-4 h-4 rounded" style={{ backgroundColor: industry.default_colors?.accent_color || '#A5B4FC' }} />
-                </div>
-                <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                  {(industry.enabled_modules || []).length} modules
-                </span>
-                {industry.is_prebuilt && (
-                  <span className="text-xs px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-500 font-bold">
-                    Pre-built
+                {/* Stats row */}
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="flex gap-1">
+                    <div className="w-3 h-3 rounded" style={{ backgroundColor: industry.default_colors?.primary_color || '#6366F1' }} />
+                    <div className="w-3 h-3 rounded" style={{ backgroundColor: industry.default_colors?.secondary_color || '#4338CA' }} />
+                    <div className="w-3 h-3 rounded" style={{ backgroundColor: industry.default_colors?.accent_color || '#A5B4FC' }} />
+                  </div>
+                  <span className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                    {(industry.enabled_modules || []).length} mods
                   </span>
-                )}
-              </div>
+                  {industry.is_prebuilt && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-500 font-bold">
+                      Pre-built
+                    </span>
+                  )}
+                </div>
 
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleEdit(industry)}
-                  className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition"
-                >
-                  <Edit size={12} /> Edit
-                </button>
-                <button
-                  onClick={() => handleDuplicate(industry.id)}
-                  className={`p-1.5 rounded-lg transition ${isDark ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-100 hover:bg-slate-200'}`}
-                  title="Duplicate"
-                >
-                  <Copy size={14} />
-                </button>
-                {!industry.is_prebuilt && (
+                {/* Actions */}
+                <div className="flex gap-1.5">
                   <button
-                    onClick={() => handleDelete(industry.id)}
-                    className="p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 transition"
-                    title="Delete"
+                    onClick={() => handleEdit(industry)}
+                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition"
                   >
-                    <X size={14} />
+                    <Edit size={12} /> Edit
                   </button>
-                )}
+                  <button
+                    onClick={() => handleDuplicate(industry.id)}
+                    className={`p-1.5 rounded-lg transition ${isDark ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-100 hover:bg-slate-200'}`}
+                    title="Duplicate"
+                  >
+                    <Copy size={12} />
+                  </button>
+                  {!industry.is_prebuilt && (
+                    <button
+                      onClick={() => handleDelete(industry.id)}
+                      className="p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 transition"
+                      title="Delete"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* EDIT DRAWER */}
+      {/* EDIT DRAWER WITH TABS */}
       {editing && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm">
-          <div className={`w-full max-w-2xl h-full overflow-y-auto shadow-2xl ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
+        <div className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${editing ? 'opacity-100' : 'opacity-0'}`}>
+          <div
+            ref={drawerRef}
+            className={`w-full max-w-2xl h-full ml-auto overflow-y-auto shadow-2xl transform transition-transform duration-300 ease-out ${editing ? 'translate-x-0' : 'translate-x-full'} ${isDark ? 'bg-slate-900' : 'bg-white'}`}
+          >
             
+            {/* Header */}
             <div className={`sticky top-0 z-10 p-6 border-b flex justify-between items-center ${isDark ? 'bg-slate-900/90 border-slate-800 backdrop-blur-md' : 'bg-white/90 border-slate-200 backdrop-blur-md'}`}>
               <div>
                 <h2 className="text-xl font-bold">Edit: {editing.name}</h2>
@@ -240,140 +272,173 @@ export default function IndustryProfiles() {
               </button>
             </div>
 
+            {/* Tabs */}
+            <div className={`flex border-b px-6 gap-4 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+              {EDIT_TABS.map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setEditTab(tab.id)}
+                  className={`py-4 text-sm font-medium flex items-center gap-2 border-b-2 transition-colors ${
+                    editTab === tab.id
+                      ? 'border-indigo-500 text-indigo-500'
+                      : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`
+                  }`}
+                >
+                  {tab.icon} {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Tab Content */}
             <div className="p-6 space-y-6">
               
-              {/* Name & Description */}
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Industry Name</label>
-                  <input
-                    type="text"
-                    value={editing.name}
-                    onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                    className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Description</label>
-                  <textarea
-                    rows="2"
-                    value={editing.description || ''}
-                    onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                    className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
-                  />
-                </div>
-              </div>
-
-              {/* Enabled Modules */}
-              <div>
-                <label className="block text-sm font-medium mb-2">Enabled Sidebar Modules</label>
-                <p className={`text-xs mb-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Uncheck modules this industry doesn't need. Tenants will only see what's enabled.
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {ALL_MODULES.map((mod) => (
-                    <label
-                      key={mod.key}
-                      className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition ${
-                        (editing.enabled_modules || []).includes(mod.key)
-                          ? 'border-indigo-500 bg-indigo-500/10'
-                          : isDark ? 'border-slate-700 hover:border-slate-600' : 'border-slate-200 hover:border-slate-300'
-                      }`}
+              {/* BASIC INFO TAB */}
+              {editTab === 'basic' && (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Industry Name</label>
+                    <input
+                      type="text"
+                      value={editing.name}
+                      onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                      className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Description</label>
+                    <textarea
+                      rows="3"
+                      value={editing.description || ''}
+                      onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+                      className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Icon</label>
+                    <select
+                      value={editing.icon}
+                      onChange={(e) => setEditing({ ...editing, icon: e.target.value })}
+                      className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={(editing.enabled_modules || []).includes(mod.key)}
-                        onChange={() => toggleModule(mod.key)}
-                        className="w-4 h-4"
-                      />
-                      <span className="text-sm">{mod.label}</span>
-                    </label>
-                  ))}
+                      {Object.keys(ICON_MAP).map(iconName => (
+                        <option key={iconName} value={iconName}>{iconName}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Terminology */}
-              <div>
-                <label className="block text-sm font-medium mb-2">Terminology Overrides</label>
-                <p className={`text-xs mb-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Rename labels to match this industry's language. Leave blank to use default.
-                </p>
-                <div className="space-y-2">
-                  {[
-                    { key: 'engineers', label: 'Default: "Engineers"', placeholder: 'e.g. Field Technicians' },
-                    { key: 'dispatcher', label: 'Default: "Dispatcher"', placeholder: 'e.g. Outage Coordinator' },
-                    { key: 'tickets', label: 'Default: "Tickets"', placeholder: 'e.g. Work Orders' },
-                    { key: 'customers', label: 'Default: "Customers"', placeholder: 'e.g. Subscribers' },
-                    { key: 'jobs', label: 'Default: "Jobs"', placeholder: 'e.g. Service Requests' },
-                  ].map((term) => (
-                    <div key={term.key} className="flex items-center gap-2">
-                      <span className={`text-xs w-40 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{term.label}</span>
-                      <input
-                        type="text"
-                        value={editing.terminology?.[term.key] || ''}
-                        onChange={(e) => setEditing({
-                          ...editing,
-                          terminology: { ...editing.terminology, [term.key]: e.target.value }
-                        })}
-                        placeholder={term.placeholder}
-                        className={`flex-1 border rounded-lg p-2 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Default Colors */}
-              <div>
-                <label className="block text-sm font-medium mb-2">Default Color Palette</label>
-                <div className="grid grid-cols-3 gap-3">
-                  {[
-                    { key: 'primary_color', label: 'Primary' },
-                    { key: 'secondary_color', label: 'Secondary' },
-                    { key: 'accent_color', label: 'Accent' },
-                  ].map((c) => (
-                    <div key={c.key}>
-                      <label className="block text-xs mb-1">{c.label}</label>
-                      <div className="flex items-center gap-1">
+              {/* MODULES TAB */}
+              {editTab === 'modules' && (
+                <div>
+                  <p className={`text-sm mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    Enable or disable sidebar modules for this industry. Tenants will only see what's enabled.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ALL_MODULES.map((mod) => (
+                      <label
+                        key={mod.key}
+                        className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition ${
+                          (editing.enabled_modules || []).includes(mod.key)
+                            ? 'border-indigo-500 bg-indigo-500/10'
+                            : isDark ? 'border-slate-700 hover:border-slate-600' : 'border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
                         <input
-                          type="color"
-                          value={editing.default_colors?.[c.key] || '#6366F1'}
-                          onChange={(e) => setEditing({
-                            ...editing,
-                            default_colors: { ...editing.default_colors, [c.key]: e.target.value }
-                          })}
-                          className="w-10 h-10 rounded cursor-pointer border-0"
+                          type="checkbox"
+                          checked={(editing.enabled_modules || []).includes(mod.key)}
+                          onChange={() => toggleModule(mod.key)}
+                          className="w-4 h-4"
                         />
-                        <input
-                          type="text"
-                          value={editing.default_colors?.[c.key] || '#6366F1'}
-                          onChange={(e) => setEditing({
-                            ...editing,
-                            default_colors: { ...editing.default_colors, [c.key]: e.target.value }
-                          })}
-                          className={`flex-1 px-2 py-1 rounded border font-mono text-xs ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                        <span className="text-sm">{mod.label}</span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Save Button */}
-              <div className={`sticky bottom-0 -mx-6 -mb-6 p-4 border-t flex justify-end gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                <button
-                  onClick={() => setEditing(null)}
-                  className={`px-4 py-2 rounded-lg font-medium ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  className="px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-2"
-                >
-                  <Save size={16} /> Save Industry Profile
-                </button>
-              </div>
+              {/* TERMINOLOGY & COLORS TAB */}
+              {editTab === 'branding' && (
+                <div className="space-y-6">
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Terminology Overrides</label>
+                    <p className={`text-xs mb-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                      Rename labels to match this industry's language.
+                    </p>
+                    <div className="space-y-2">
+                      {[
+                        { key: 'engineers', label: 'Engineers' },
+                        { key: 'dispatcher', label: 'Dispatcher' },
+                        { key: 'tickets', label: 'Tickets' },
+                        { key: 'customers', label: 'Customers' },
+                        { key: 'jobs', label: 'Jobs' },
+                      ].map((term) => (
+                        <div key={term.key} className="flex items-center gap-2">
+                          <span className={`text-xs w-32 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Default: "{term.label}"</span>
+                          <input
+                            type="text"
+                            value={editing.terminology?.[term.key] || ''}
+                            onChange={(e) => setEditing({
+                              ...editing,
+                              terminology: { ...editing.terminology, [term.key]: e.target.value }
+                            })}
+                            placeholder={term.label}
+                            className={`flex-1 border rounded-lg p-2 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Default Color Palette</label>
+                    <div className="grid grid-cols-3 gap-3">
+                      {['primary_color', 'secondary_color', 'accent_color'].map((key) => (
+                        <div key={key}>
+                          <label className="block text-xs mb-1 capitalize">{key.replace('_color', '')}</label>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="color"
+                              value={editing.default_colors?.[key] || '#6366F1'}
+                              onChange={(e) => setEditing({
+                                ...editing,
+                                default_colors: { ...editing.default_colors, [key]: e.target.value }
+                              })}
+                              className="w-10 h-10 rounded cursor-pointer border-0"
+                            />
+                            <input
+                              type="text"
+                              value={editing.default_colors?.[key] || '#6366F1'}
+                              onChange={(e) => setEditing({
+                                ...editing,
+                                default_colors: { ...editing.default_colors, [key]: e.target.value }
+                              })}
+                              className={`flex-1 px-2 py-1 rounded border font-mono text-xs ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </div>
+
+            {/* Footer Save */}
+            <div className={`sticky bottom-0 p-4 border-t flex justify-end gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <button
+                onClick={() => setEditing(null)}
+                className={`px-4 py-2 rounded-lg font-medium ${isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'}`}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSave}
+                className="px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-2"
+              >
+                <Save size={16} /> Save Industry Profile
+              </button>
             </div>
           </div>
         </div>

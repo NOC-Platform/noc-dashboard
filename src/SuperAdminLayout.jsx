@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { 
-  LayoutDashboard, Building2, CreditCard, FileText, 
+import {
+  LayoutDashboard, Building2, CreditCard, FileText,
   LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert, Upload,
-  Eye, EyeOff, RefreshCw, Briefcase 
+  Eye, EyeOff, RefreshCw, Briefcase
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -14,24 +14,24 @@ export default function SuperAdminLayout({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { theme, toggleTheme } = useSuperAdminTheme();
-  
+
   const [showOnboard, setShowOnboard] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [profile, setProfile] = useState({ full_name: 'Platform Owner', email: 'owner@nocplatform.com', avatar_url: null });
-  
+
   // Auto-logout state
   const [showLogoutWarning, setShowLogoutWarning] = useState(false);
   const [countdown, setCountdown] = useState(15);
   const idleTimeoutRef = useRef(null);
   const countdownIntervalRef = useRef(null);
-  
+
   const [showTenantMenu, setShowTenantMenu] = useState(location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'));
   const [showLogsMenu, setShowLogsMenu] = useState(location.pathname.startsWith('/super-admin/logs'));
   const [showSettingsMenu, setShowSettingsMenu] = useState(location.pathname.startsWith('/super-admin/settings'));
-  
+
   // NEW: Password visibility toggle for onboard modal
   const [showPassword, setShowPassword] = useState(false);
-  
+
   const [form, setForm] = useState({
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '',
     country: '', region: '', admin_email: '', admin_password: '', admin_full_name: '',
@@ -150,22 +150,22 @@ export default function SuperAdminLayout({ children }) {
     const digits = '23456789';
     const symbols = '!@#$%^&*';
     const all = upper + lower + digits + symbols;
-    
+
     // Start with one of each to guarantee complexity
     let password = '';
     password += upper[Math.floor(Math.random() * upper.length)];
     password += lower[Math.floor(Math.random() * lower.length)];
     password += digits[Math.floor(Math.random() * digits.length)];
     password += symbols[Math.floor(Math.random() * symbols.length)];
-    
+
     // Fill remaining
     for (let i = password.length; i < length; i++) {
       password += all[Math.floor(Math.random() * all.length)];
     }
-    
+
     // Shuffle so the guaranteed chars aren't always first
     password = password.split('').sort(() => Math.random() - 0.5).join('');
-    
+
     setForm({ ...form, admin_password: password });
     setShowPassword(true); // Auto-reveal so the admin can copy it
   };
@@ -184,17 +184,52 @@ export default function SuperAdminLayout({ children }) {
 
   const navItems = [
     { name: 'Dashboard', path: '/super-admin/dashboard', icon: <LayoutDashboard size={20} /> },
-    { name: 'Tenants', icon: <Building2 size={20} />, isDropdown: true, isOpen: showTenantMenu, toggle: () => setShowTenantMenu(!showTenantMenu), isActive: location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'), subItems: [{ name: 'All Tenants', path: '/super-admin/tenants' }, { name: 'Tenant Billing', path: '/super-admin/billing' }, { name: 'Tenant Utilization', path: '/super-admin/utilization' }] },
-    { name: 'Global Logs', icon: <FileText size={20} />, isDropdown: true, isOpen: showLogsMenu, toggle: () => setShowLogsMenu(!showLogsMenu), isActive: location.pathname.startsWith('/super-admin/logs'), subItems: [{ name: 'System Logs', path: '/super-admin/logs' }, { name: 'Tenant Logs', path: '/super-admin/logs?tab=tenant' }] },
+    {
+      name: 'Tenants',
+      icon: <Building2 size={20} />,
+      isDropdown: true,
+      isOpen: showTenantMenu,
+      toggle: () => setShowTenantMenu(!showTenantMenu),
+      isActive: location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'),
+      subItems: [
+        { name: 'All Tenants', path: '/super-admin/tenants' },
+        { name: 'Tenant Billing', path: '/super-admin/billing' },
+        { name: 'Tenant Utilization', path: '/super-admin/utilization' },
+      ]
+    },
+    {
+      name: 'Global Logs',
+      icon: <FileText size={20} />,
+      isDropdown: true,
+      isOpen: showLogsMenu,
+      toggle: () => setShowLogsMenu(!showLogsMenu),
+      isActive: location.pathname.startsWith('/super-admin/logs'),
+      subItems: [
+        { name: 'System Logs', path: '/super-admin/logs' },
+        { name: 'Tenant Logs', path: '/super-admin/logs?tab=tenant' },
+      ]
+    },
     { name: 'Support Tickets', path: '/super-admin/support', icon: <LifeBuoy size={20} /> },
     { name: 'API Keys', path: '/super-admin/keys', icon: <Key size={20} /> },
-    { name: 'Platform Settings', icon: <Settings size={20} />, isDropdown: true, isOpen: showSettingsMenu, toggle: () => setShowSettingsMenu(!showSettingsMenu), isActive: location.pathname.startsWith('/super-admin/settings'), subItems: [{ name: 'Admin Profile', path: '/super-admin/settings/profile' }, { name: 'Global Config', path: '/super-admin/settings/config' }, { name: 'Platform Defaults', path: '/super-admin/settings/defaults' }] },
-    { name: 'Industry Profiles', path: '/super-admin/industries', icon: <Briefcase size={20} /> },
+    { name: 'Industry Profiles', path: '/super-admin/industries', icon: <Briefcase size={20} /> },   // ← MOVED UP
+    {
+      name: 'Platform Settings',
+      icon: <Settings size={20} />,
+      isDropdown: true,
+      isOpen: showSettingsMenu,
+      toggle: () => setShowSettingsMenu(!showSettingsMenu),
+      isActive: location.pathname.startsWith('/super-admin/settings'),
+      subItems: [
+        { name: 'Admin Profile', path: '/super-admin/settings/profile' },
+        { name: 'Global Config', path: '/super-admin/settings/config' },
+        { name: 'Platform Defaults', path: '/super-admin/settings/defaults' },
+      ]
+    },
   ];
 
   return (
     <div className={`h-screen flex overflow-hidden font-sans transition-colors duration-300 ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
-      
+
       <aside className={`w-64 border-r flex flex-col transition-colors duration-300 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className={`p-6 border-b flex items-center gap-3 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
@@ -297,37 +332,37 @@ export default function SuperAdminLayout({ children }) {
             </div>
             <form onSubmit={handleOnboard} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
               {message.text && <div className={`p-3 rounded-lg text-sm border ${message.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-500' : 'bg-red-500/10 border-red-500/50 text-red-500'}`}>{message.text}</div>}
-              
+
               <div className="grid grid-cols-2 gap-4">
-                <input type="text" required placeholder="Internal Name" value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
-                <input type="text" required placeholder="Company Name" value={form.company_name} onChange={(e) => setForm({...form, company_name: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
-                <input type="email" required placeholder="Admin Email" value={form.admin_email} onChange={(e) => setForm({...form, admin_email: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
-                
+                <input type="text" required placeholder="Internal Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                <input type="text" required placeholder="Company Name" value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                <input type="email" required placeholder="Admin Email" value={form.admin_email} onChange={(e) => setForm({ ...form, admin_email: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+
                 {/* NEW: Password with Eye toggle + Generate button */}
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Temporary Password</label>
                   <div className="relative">
-                    <input 
-                      type={showPassword ? 'text' : 'password'} 
-                      required 
-                      placeholder="Min 8 characters" 
-                      value={form.admin_password} 
-                      onChange={(e) => setForm({...form, admin_password: e.target.value})} 
-                      className={`w-full border rounded-lg p-2 pr-20 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} 
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      placeholder="Min 8 characters"
+                      value={form.admin_password}
+                      onChange={(e) => setForm({ ...form, admin_password: e.target.value })}
+                      className={`w-full border rounded-lg p-2 pr-20 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
                     />
                     {/* Eye toggle */}
-                    <button 
-                      type="button" 
-                      onClick={() => setShowPassword(!showPassword)} 
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-12 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
                       title={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                     {/* Generate button */}
-                    <button 
-                      type="button" 
-                      onClick={handleGeneratePassword} 
+                    <button
+                      type="button"
+                      onClick={handleGeneratePassword}
                       className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md bg-indigo-500 hover:bg-indigo-400 text-white transition-colors"
                       title="Generate secure password"
                     >
@@ -368,7 +403,7 @@ export default function SuperAdminLayout({ children }) {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Subscription Tier</label>
-                  <select value={form.subscription_tier} onChange={(e) => setForm({...form, subscription_tier: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`}>
+                  <select value={form.subscription_tier} onChange={(e) => setForm({ ...form, subscription_tier: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`}>
                     <option value="starter">Starter</option>
                     <option value="growth">Growth</option>
                     <option value="enterprise">Enterprise</option>
@@ -376,15 +411,15 @@ export default function SuperAdminLayout({ children }) {
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Max Users</label>
-                  <input type="number" min="1" value={form.max_users} onChange={(e) => setForm({...form, max_users: parseInt(e.target.value) || 5})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                  <input type="number" min="1" value={form.max_users} onChange={(e) => setForm({ ...form, max_users: parseInt(e.target.value) || 5 })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Country</label>
-                  <input type="text" placeholder="e.g. Ghana" value={form.country} onChange={(e) => setForm({...form, country: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                  <input type="text" placeholder="e.g. Ghana" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Region</label>
-                  <input type="text" placeholder="e.g. Greater Accra" value={form.region} onChange={(e) => setForm({...form, region: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                  <input type="text" placeholder="e.g. Greater Accra" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 </div>
               </div>
 
