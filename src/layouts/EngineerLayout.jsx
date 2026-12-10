@@ -14,7 +14,7 @@ export default function EngineerLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
-  const [enabledModules, setEnabledModules] = useState([]); // NEW
+  const [enabledModules, setEnabledModules] = useState([]);
   const [tenant, setTenant] = useState(() => {
     try {
       const cached = localStorage.getItem('tenant_branding');
@@ -42,7 +42,6 @@ export default function EngineerLayout({ children }) {
           setTenant(newTenant);
           localStorage.setItem('tenant_branding', JSON.stringify(newTenant));
 
-          // NEW: Extract enabled modules
           const modules = data.industry_profile?.enabled_modules;
           if (Array.isArray(modules) && modules.length > 0) {
             setEnabledModules(modules);
@@ -109,7 +108,6 @@ export default function EngineerLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // Full engineer nav with module keys (engineers usually only need 'jobs' + 'performance')
   const allEngineerNav = [
     { name: 'Dashboard', path: '/engineer', icon: <Home size={20} />, module: 'dashboard' },
     { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} />, module: 'jobs' },
@@ -118,9 +116,9 @@ export default function EngineerLayout({ children }) {
     { name: 'Profile', path: '/engineer/profile', icon: <UserCircle size={20} />, module: 'settings' },
   ];
 
-  // NEW: Filter nav based on enabled modules
+  // SAFEGUARD: Always keep 'settings' (Profile) visible for engineers
   const engineerNav = enabledModules.length > 0
-    ? allEngineerNav.filter(item => enabledModules.includes(item.module))
+    ? allEngineerNav.filter(item => enabledModules.includes(item.module) || item.module === 'settings')
     : allEngineerNav;
 
   const engineerMobileNav = [
@@ -233,7 +231,6 @@ export default function EngineerLayout({ children }) {
             {children}
           </main>
 
-          {/* Mobile Bottom Nav */}
           <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex justify-around items-center h-16 z-30">
             {engineerMobileNav.map((item) => {
               const isActive = location.pathname === item.path;
