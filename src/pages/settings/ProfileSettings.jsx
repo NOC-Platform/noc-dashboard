@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { User, Building, Upload, CheckCircle, Camera, Eye, EyeOff, Copy, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { User, Building, Upload, CheckCircle, Camera, Eye, EyeOff, Copy, ShieldAlert, ShieldCheck, Type } from 'lucide-react';
 import { useTheme } from '../../ThemeContext';
 
 export default function ProfileSettings() {
@@ -19,6 +19,13 @@ export default function ProfileSettings() {
   const [originalCompanyName, setOriginalCompanyName] = useState('');
   const [originalLogoUrl, setOriginalLogoUrl] = useState('');
   
+  // Login Page Content State
+  const [loginHeading, setLoginHeading] = useState('');
+  const [loginSubheading, setLoginSubheading] = useState('');
+  const [loginFeatures, setLoginFeatures] = useState([{ title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }]);
+  const [originalLoginContent, setOriginalLoginContent] = useState({ heading: '', subheading: '', features: [] });
+  const [savingLoginContent, setSavingLoginContent] = useState(false);
+
   // API Key State
   const [zabbixKey, setZabbixKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
@@ -30,7 +37,6 @@ export default function ProfileSettings() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
   
-  // Use a ref to keep track of the latest state without triggering re-renders in the interval
   const stateRef = useRef({ companyName, fullName, zabbixKey });
   stateRef.current = { companyName, fullName, zabbixKey };
 
@@ -42,7 +48,6 @@ export default function ProfileSettings() {
         axios.get(`${API_URL}/tenants/me`, { headers: { Authorization: `Bearer ${token}` } }),
       ]);
 
-      // Only update fields if they haven't been edited by the user, or if it's the initial load
       if (!isSilent || stateRef.current.fullName === originalFullName) {
         setFullName(meRes.data.full_name || '');
         setOriginalFullName(meRes.data.full_name || '');
@@ -56,7 +61,6 @@ export default function ProfileSettings() {
         localStorage.setItem('avatar', meRes.data.avatar_url);
       }
 
-      // Only update company name if the user isn't currently editing it
       if (!isSilent || stateRef.current.companyName === originalCompanyName) {
         setCompanyName(tenantRes.data.company_name || '');
         setOriginalCompanyName(tenantRes.data.company_name || '');
@@ -64,7 +68,22 @@ export default function ProfileSettings() {
       
       setLogoUrl(tenantRes.data.logo_url || '');
       setOriginalLogoUrl(tenantRes.data.logo_url || '');
-      setZabbixKey(tenantRes.data.zabbix_api_key || ''); // This updates the API key status in real-time
+      setZabbixKey(tenantRes.data.zabbix_api_key || '');
+
+      // Load Login Content
+      if (!isSilent) {
+        const heading = tenantRes.data.login_heading || '';
+        const subheading = tenantRes.data.login_subheading || '';
+        const features = tenantRes.data.login_features || [];
+        setLoginHeading(heading);
+        setLoginSubheading(subheading);
+        setLoginFeatures(
+          features.length > 0
+            ? [...features, { title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }].slice(0, 3)
+            : [{ title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }]
+        );
+        setOriginalLoginContent({ heading, subheading, features });
+      }
       
     } catch (err) {
       console.error(err);
@@ -74,8 +93,8 @@ export default function ProfileSettings() {
   };
 
   useEffect(() => {
-    fetchData(false); // Initial load
-    const interval = setInterval(() => fetchData(true), 2000); // Silent refresh every 2s
+    fetchData(false);
+    const interval = setInterval(() => fetchData(true), 2000);
     return () => clearInterval(interval);
   }, [token]);
 
@@ -134,15 +153,43 @@ export default function ProfileSettings() {
     finally { setSavingBranding(false); }
   };
 
+  const handleLoginContentSave = async () => {
+    setSavingLoginContent(true);
+    try {
+      const meRes = await axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+      const tenantId = meRes.data.tenant_id;
+      const cleanedFeatures = loginFeatures.filter(f => f.title.trim() !== '' || f.description.trim() !== '');
+      await axios.put(`${API_URL}/tenants/${tenantId}`, {
+        login_heading: loginHeading,
+        login_subheading: loginSubheading,
+        login_features: cleanedFeatures,
+      }, { headers: { Authorization: `Bearer ${token}` } });
+      setOriginalLoginContent({ heading: loginHeading, subheading: loginSubheading, features: cleanedFeatures });
+      flash('success', 'Login page content saved!');
+    } catch (err) { flash('error', 'Failed to save login content.'); }
+    finally { setSavingLoginContent(false); }
+  };
+
   if (loading) return <div className="p-8">Loading...</div>;
 
   const isApiKeyActive = !!zabbixKey;
+
+  const hasProfileChanges = fullName !== originalFullName;
+  const hasBrandingChanges = companyName !== originalCompanyName || logoUrl !== originalLogoUrl;
+  const hasLoginContentChanges =
+    loginHeading !== originalLoginContent.heading ||
+    loginSubheading !== originalLoginContent.subheading ||
+    JSON.stringify(loginFeatures) !== JSON.stringify(
+      originalLoginContent.features.length > 0
+        ? [...originalLoginContent.features, { title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }].slice(0, 3)
+        : [{ title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }]
+    );
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Profile & Company Branding</h1>
-        <p className="text-gray-500 dark:text-gray-400">Manage your personal details and company logo.</p>
+        <p className="text-gray-500 dark:text-gray-400">Manage your personal details, company logo, and login page text.</p>
       </div>
 
       {message.text && (
@@ -165,7 +212,7 @@ export default function ProfileSettings() {
           <div className="space-y-4">
             <div><label className="block text-sm font-medium mb-1">Full Name</label><input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900" /></div>
             <div><label className="block text-sm font-medium mb-1">Email</label><input type="email" value={email} disabled className="w-full p-2 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 cursor-not-allowed" /></div>
-            <button onClick={handleProfileSave} disabled={fullName === originalFullName || savingProfile} className={`w-full py-2 rounded-lg font-bold ${fullName === originalFullName ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>{savingProfile ? 'Saving...' : 'Save Profile'}</button>
+            <button onClick={handleProfileSave} disabled={!hasProfileChanges || savingProfile} className={`w-full py-2 rounded-lg font-bold ${!hasProfileChanges ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>{savingProfile ? 'Saving...' : 'Save Profile'}</button>
           </div>
         </div>
 
@@ -179,7 +226,6 @@ export default function ProfileSettings() {
             </div>
             <div><label className="block text-sm font-medium mb-1">Company Name</label><input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900" /></div>
             
-            {/* API KEY SECTION WITH REAL-TIME STATUS */}
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Zabbix API Key</label>
@@ -196,48 +242,61 @@ export default function ProfileSettings() {
 
               <div className="flex items-center gap-2">
                 <div className={`relative flex-1 flex items-center px-3 py-2 rounded-lg border ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
-                  <input
-                    type={showApiKey ? "text" : "password"}
-                    value={isApiKeyActive ? zabbixKey : "—"}
-                    readOnly
-                    className="w-full bg-transparent outline-none font-mono text-sm pr-8"
-                  />
+                  <input type={showApiKey ? "text" : "password"} value={isApiKeyActive ? zabbixKey : "—"} readOnly className="w-full bg-transparent outline-none font-mono text-sm pr-8" />
                   {isApiKeyActive && (
-                    <button
-                      type="button"
-                      onClick={() => setShowApiKey(!showApiKey)}
-                      className="absolute right-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-                    >
+                    <button type="button" onClick={() => setShowApiKey(!showApiKey)} className="absolute right-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
                       {showApiKey ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   )}
                 </div>
                 
                 {isApiKeyActive && (
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(zabbixKey);
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 2000);
-                    }}
-                    className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors ${
-                      isDark ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
-                    }`}
-                  >
+                  <button onClick={() => { navigator.clipboard.writeText(zabbixKey); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors ${isDark ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'}`}>
                     {copied ? <CheckCircle size={16} className="text-green-500" /> : <Copy size={16} />}
                     {copied ? 'Copied!' : 'Copy'}
                   </button>
                 )}
               </div>
-              
               <p className="text-xs text-gray-500 mt-1">
-                {isApiKeyActive 
-                  ? "Used by Zabbix to send alerts. Keep this key secret." 
-                  : "This key has been revoked by the platform admin. Contact support to restore access."}
+                {isApiKeyActive ? "Used by Zabbix to send alerts. Keep this key secret." : "This key has been revoked by the platform admin. Contact support to restore access."}
               </p>
             </div>
 
-            <button onClick={handleBrandingSave} disabled={companyName === originalCompanyName && logoUrl === originalLogoUrl || savingBranding} className={`w-full py-2 rounded-lg font-bold ${companyName === originalCompanyName && logoUrl === originalLogoUrl ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>{savingBranding ? 'Saving...' : 'Save Branding'}</button>
+            <button onClick={handleBrandingSave} disabled={!hasBrandingChanges || savingBranding} className={`w-full py-2 rounded-lg font-bold ${!hasBrandingChanges ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>{savingBranding ? 'Saving...' : 'Save Branding'}</button>
+          </div>
+        </div>
+
+        {/* LOGIN PAGE CONTENT CARD */}
+        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-2">
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white"><Type size={20} /> Login Page Content</h2>
+          <p className="text-sm text-gray-500 mb-4">Customize the text shown on your login page. If left blank, default NOC Platform copy is used.</p>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Heading</label>
+              <input type="text" value={loginHeading} onChange={(e) => setLoginHeading(e.target.value)} placeholder="e.g., Welcome back." className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Subheading</label>
+              <textarea rows="2" value={loginSubheading} onChange={(e) => setLoginSubheading(e.target.value)} placeholder="e.g., Sign in to manage alerts..." className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2">Feature Bullets (up to 3)</label>
+              <div className="space-y-3">
+                {loginFeatures.map((f, i) => (
+                  <div key={i} className="grid grid-cols-2 gap-2">
+                    <input type="text" value={f.title} onChange={(e) => {
+                      const updated = [...loginFeatures]; updated[i].title = e.target.value; setLoginFeatures(updated);
+                    }} placeholder={`Feature ${i + 1} title`} className="p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+                    <input type="text" value={f.description} onChange={(e) => {
+                      const updated = [...loginFeatures]; updated[i].description = e.target.value; setLoginFeatures(updated);
+                    }} placeholder="Short description" className="p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <button onClick={handleLoginContentSave} disabled={!hasLoginContentChanges || savingLoginContent} className={`w-full py-2 rounded-lg font-bold ${!hasLoginContentChanges ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>
+              {savingLoginContent ? 'Saving...' : 'Save Login Content'}
+            </button>
           </div>
         </div>
       </div>

@@ -19,15 +19,11 @@ export default function Login() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
-  // Read ?tenant=xxx from URL
   const params = new URLSearchParams(window.location.search);
   const TENANT_ID = params.get('tenant');
 
-  // Persist tenant ID so logout can return to the branded page
   useEffect(() => {
-    if (TENANT_ID) {
-      localStorage.setItem('last_tenant_id', TENANT_ID);
-    }
+    if (TENANT_ID) localStorage.setItem('last_tenant_id', TENANT_ID);
   }, [TENANT_ID]);
 
   useEffect(() => {
@@ -121,33 +117,45 @@ export default function Login() {
     );
   }
 
+  // Compute content (with fallbacks to current defaults)
+  const heading = tenant?.login_heading || 'Welcome back.';
+  const subheading = tenant?.login_subheading || 'Sign in to manage alerts, dispatch engineers, and track SLAs across your network.';
+  const features = (tenant?.login_features && tenant.login_features.length > 0)
+    ? tenant.login_features
+    : [
+        { title: 'Real-time Alert Monitoring', description: 'Instant visibility on all network incidents' },
+        { title: 'Intelligent Field Dispatch', description: 'Auto-assign the right engineer to each job' },
+        { title: 'SLA Compliance Tracking', description: 'Never breach a customer SLA again' },
+      ];
+
+  const featureIcons = [<Activity className="w-4 h-4 text-white" />, <Zap className="w-4 h-4 text-white" />, <Shield className="w-4 h-4 text-white" />];
+
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-      {/* LEFT PANEL — uses uploaded hero image if set, otherwise gradient */}
+      {/* LEFT PANEL — image covers panel; text sits in glass card */}
       <div
         className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${
           tenant?.login_hero_image_url
-            ? 'bg-black'
+            ? 'bg-slate-900'
             : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'
         }`}
         style={
           tenant?.login_hero_image_url
             ? {
                 backgroundImage: `url(${tenant.login_hero_image_url})`,
-                backgroundSize: 'contain',
+                backgroundSize: 'cover',
                 backgroundRepeat: 'no-repeat',
                 backgroundPosition: 'center',
-                backgroundColor: '#0a0a0a',
               }
             : {}
         }
       >
-        {/* Dark gradient overlay — only on the left where text lives, lighter on the right */}
+        {/* Light tint for contrast, only when image exists */}
         {tenant?.login_hero_image_url && (
-          <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent" />
+          <div className="absolute inset-0 bg-black/30" />
         )}
 
-        {/* Decorative SVG — only shown in gradient mode */}
+        {/* Decorative SVG in gradient mode only */}
         {!tenant?.login_hero_image_url && (
           <div className="absolute inset-0 opacity-20">
             <svg width="100%" height="100%">
@@ -162,6 +170,7 @@ export default function Login() {
         )}
 
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
+          {/* Logo row */}
           <div className="flex items-center gap-3">
             {tenant?.logo_url ? (
               <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" />
@@ -176,37 +185,22 @@ export default function Login() {
             </div>
           </div>
 
-          <div className="max-w-md">
-            <h1 className="text-5xl font-black text-white mb-6 leading-tight">Welcome back.</h1>
-            <p className="text-blue-100 text-lg mb-8">Sign in to manage alerts, dispatch engineers, and track SLAs across your network.</p>
+          {/* Glass content card */}
+          <div className={`max-w-md ${tenant?.login_hero_image_url ? 'bg-black/40 backdrop-blur-md border border-white/10 rounded-2xl p-8' : ''}`}>
+            <h1 className="text-5xl font-black text-white mb-6 leading-tight">{heading}</h1>
+            <p className="text-blue-100 text-lg mb-8">{subheading}</p>
             <div className="space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
-                  <Activity className="w-4 h-4 text-white" />
+              {features.slice(0, 3).map((f, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
+                    {featureIcons[i] || featureIcons[0]}
+                  </div>
+                  <div>
+                    <p className="text-white font-semibold">{f.title}</p>
+                    <p className="text-blue-100 text-sm">{f.description}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-white font-semibold">Real-time Alert Monitoring</p>
-                  <p className="text-blue-100 text-sm">Instant visibility on all network incidents</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
-                  <Zap className="w-4 h-4 text-white" />
-                </div>
-                <div>
-                  <p className="text-white font-semibold">Intelligent Field Dispatch</p>
-                  <p className="text-blue-100 text-sm">Auto-assign the right engineer to each job</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
-                  <Shield className="w-4 h-4 text-white" />
-                </div>
-                <div>
-                  <p className="text-white font-semibold">SLA Compliance Tracking</p>
-                  <p className="text-blue-100 text-sm">Never breach a customer SLA again</p>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 

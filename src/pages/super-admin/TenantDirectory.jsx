@@ -27,7 +27,7 @@ export default function TenantDirectory() {
 
   const [editForm, setEditForm] = useState({
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '',
-    industry_profile_id: '', login_hero_image_url: ''
+    industry_profile_id: '', login_hero_image_url: '', login_heading: '', login_subheading: '', login_features: []
   });
   const [loadingAction, setLoadingAction] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
@@ -163,7 +163,10 @@ export default function TenantDirectory() {
         country: selectedTenant.country || '',
         region: selectedTenant.region || '',
         industry_profile_id: selectedTenant.industry_profile_id || '',
-        login_hero_image_url: selectedTenant.login_hero_image_url || ''
+        login_hero_image_url: selectedTenant.login_hero_image_url || '',
+        login_heading: selectedTenant.login_heading || '',
+        login_subheading: selectedTenant.login_subheading || '',
+        login_features: selectedTenant.login_features || [],
       });
     }
     else if (action === 'users') {
@@ -195,6 +198,9 @@ export default function TenantDirectory() {
         region: editForm.region,
         industry_profile_id: editForm.industry_profile_id || null,
         login_hero_image_url: editForm.login_hero_image_url || null,
+        login_heading: editForm.login_heading || null,
+        login_subheading: editForm.login_subheading || null,
+        login_features: editForm.login_features || [],
       };
 
       await axios.put(
@@ -525,7 +531,7 @@ export default function TenantDirectory() {
                               </div>
                             </div>
 
-                            {/* NEW: Login Hero Image */}
+                            {/* Login Hero Image */}
                             <div className="col-span-2">
                               <label className="block text-sm font-medium mb-1">Login Page Background Image</label>
                               <div className="flex items-center gap-3">
@@ -569,6 +575,60 @@ export default function TenantDirectory() {
                                 Displayed on the left panel of the tenant's login page. Recommended: 1200×1600, under 1MB.
                               </p>
                             </div>
+
+                            {/* NEW: Login Page Content */}
+                            <div className="col-span-2 mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+                              <label className="block text-sm font-medium mb-1">Login Page Text Content</label>
+                              <p className={`text-xs mb-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                Customize what appears over the login image. Leave blank to use the default NOC Platform copy.
+                              </p>
+                              <div className="space-y-3">
+                                <input
+                                  type="text"
+                                  placeholder="Heading (default: Welcome back.)"
+                                  value={editForm.login_heading}
+                                  onChange={(e) => setEditForm({ ...editForm, login_heading: e.target.value })}
+                                  className={`w-full border rounded-lg p-2 text-sm ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
+                                />
+                                <textarea
+                                  rows="2"
+                                  placeholder="Subheading (default: Sign in to manage alerts...)"
+                                  value={editForm.login_subheading}
+                                  onChange={(e) => setEditForm({ ...editForm, login_subheading: e.target.value })}
+                                  className={`w-full border rounded-lg p-2 text-sm ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
+                                />
+                                <div>
+                                  <label className={`block text-xs font-medium mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Feature Bullets (up to 3)</label>
+                                  {[0, 1, 2].map((i) => (
+                                    <div key={i} className="grid grid-cols-2 gap-2 mb-2">
+                                      <input
+                                        type="text"
+                                        placeholder={`Feature ${i + 1} title`}
+                                        value={editForm.login_features?.[i]?.title || ''}
+                                        onChange={(e) => {
+                                          const updated = [...(editForm.login_features || [])];
+                                          updated[i] = { ...updated[i], title: e.target.value };
+                                          setEditForm({ ...editForm, login_features: updated });
+                                        }}
+                                        className={`border rounded-lg p-2 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
+                                      />
+                                      <input
+                                        type="text"
+                                        placeholder="Short description"
+                                        value={editForm.login_features?.[i]?.description || ''}
+                                        onChange={(e) => {
+                                          const updated = [...(editForm.login_features || [])];
+                                          updated[i] = { ...updated[i], description: e.target.value };
+                                          setEditForm({ ...editForm, login_features: updated });
+                                        }}
+                                        className={`border rounded-lg p-2 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+
                           </div>
                           <button onClick={handleSaveSettings} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors mt-2">
                             <Save size={16} /> Save Changes
