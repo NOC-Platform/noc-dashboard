@@ -19,9 +19,16 @@ export default function Login() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
-  // Read ?tenant=xxx from URL. If none, show generic NOC Platform branding.
+  // Read ?tenant=xxx from URL
   const params = new URLSearchParams(window.location.search);
   const TENANT_ID = params.get('tenant');
+
+  // NEW: Persist the tenant ID to localStorage so logout can return to this branded page
+  useEffect(() => {
+    if (TENANT_ID) {
+      localStorage.setItem('last_tenant_id', TENANT_ID);
+    }
+  }, [TENANT_ID]);
 
   useEffect(() => {
     if (isDark) { document.documentElement.classList.add('dark'); localStorage.setItem('theme', 'dark'); }

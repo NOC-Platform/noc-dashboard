@@ -120,11 +120,13 @@ export default function DispatcherLayout({ children }) {
     }
   }, [isDark]);
 
+  // FIX: Redirect to the branded login page on logout
   const handleLogout = useCallback(() => {
+    const lastTenant = localStorage.getItem('last_tenant_id');
     localStorage.removeItem('token');
     localStorage.removeItem('tenant_branding');
     localStorage.removeItem('avatar');
-    navigate('/');
+    navigate(lastTenant ? `/?tenant=${lastTenant}` : '/');
   }, [navigate]);
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
@@ -140,7 +142,6 @@ export default function DispatcherLayout({ children }) {
     { name: 'SLA Breaches', path: '/dispatcher/sla-breaches', icon: <Clock size={20} />, module: 'sla' },
     { name: 'Customers', path: '/dispatcher/customers', icon: <Building size={20} />, module: 'customers' },
     { name: 'System Logs', path: '/dispatcher/logs', icon: <FileText size={20} />, module: 'logs' },
-    // NEW SETTINGS DROPDOWN FOR DISPATCHER
     {
       name: 'Settings',
       icon: <Settings size={20} />,
@@ -155,7 +156,6 @@ export default function DispatcherLayout({ children }) {
     },
   ];
 
-  // Filter modules BUT always allow settings
   const dispatcherNav = enabledModules.length > 0
     ? allDispatcherNav.filter(item => enabledModules.includes(item.module) || item.module === 'settings')
     : allDispatcherNav;

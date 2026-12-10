@@ -13,7 +13,7 @@ export default function AdminLayout({ children }) {
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(location.pathname.startsWith('/settings'));
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
-  const [enabledModules, setEnabledModules] = useState([]); // NEW
+  const [enabledModules, setEnabledModules] = useState([]);
   const [tenant, setTenant] = useState(() => {
     try { const c = localStorage.getItem('tenant_branding'); if (c) return JSON.parse(c); } catch (e) {}
     return { company_name: 'NOC Platform', logo_url: null, primary_color: '#2563EB', secondary_color: '#1E40AF' };
@@ -46,12 +46,11 @@ export default function AdminLayout({ children }) {
           document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
           document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
 
-          // NEW: Extract enabled modules from industry profile
           const modules = data.industry_profile?.enabled_modules;
           if (Array.isArray(modules) && modules.length > 0) {
             setEnabledModules(modules);
           } else {
-            setEnabledModules([]); // No industry → show all
+            setEnabledModules([]);
           }
         }
       } catch (err) { console.error('Failed tenant:', err); }
@@ -84,15 +83,21 @@ export default function AdminLayout({ children }) {
     else { document.documentElement.classList.remove('dark'); localStorage.setItem('theme', 'light'); }
   }, [isDark]);
 
+  // FIX: Redirect to the branded login page on logout
   const handleLogout = useCallback(async () => {
     try { if (token) await fetch(`${API_URL}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); }
     catch (err) { console.error(err); }
-    finally { localStorage.removeItem('token'); localStorage.removeItem('tenant_branding'); localStorage.removeItem('avatar'); navigate('/'); }
+    finally {
+      const lastTenant = localStorage.getItem('last_tenant_id');
+      localStorage.removeItem('token');
+      localStorage.removeItem('tenant_branding');
+      localStorage.removeItem('avatar');
+      navigate(lastTenant ? `/?tenant=${lastTenant}` : '/');
+    }
   }, [navigate, token]);
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // Full admin nav with module keys
   const allAdminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
     { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} />, module: 'jobs' },
@@ -110,10 +115,9 @@ export default function AdminLayout({ children }) {
       subItems: [{ name: 'Profile & Branding', path: '/settings/profile' }, { name: 'Subscription', path: '/settings/subscription' }, { name: 'Security & MFA', path: '/settings/security' }] },
   ];
 
-  // NEW: Filter nav based on enabled modules (if industry assigned)
   const adminNav = enabledModules.length > 0
     ? allAdminNav.filter(item => enabledModules.includes(item.module))
-    : allAdminNav; // No industry → show all
+    : allAdminNav;
 
   return (
     <ThemeContext.Provider value={{ isDark }}>

@@ -119,11 +119,13 @@ export default function EngineerLayout({ children }) {
     }
   }, [isDark]);
 
+  // FIX: Redirect to the branded login page on logout
   const handleLogout = useCallback(() => {
+    const lastTenant = localStorage.getItem('last_tenant_id');
     localStorage.removeItem('token');
     localStorage.removeItem('tenant_branding');
     localStorage.removeItem('avatar');
-    navigate('/');
+    navigate(lastTenant ? `/?tenant=${lastTenant}` : '/');
   }, [navigate]);
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
@@ -133,7 +135,6 @@ export default function EngineerLayout({ children }) {
     { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} />, module: 'jobs' },
     { name: 'History', path: '/engineer/history', icon: <History size={20} />, module: 'closed-jobs' },
     { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} />, module: 'performance' },
-    // NEW SETTINGS DROPDOWN FOR ENGINEER
     {
       name: 'Settings',
       icon: <Settings size={20} />,
@@ -148,7 +149,6 @@ export default function EngineerLayout({ children }) {
     },
   ];
 
-  // Filter modules BUT always allow settings
   const engineerNav = enabledModules.length > 0
     ? allEngineerNav.filter(item => enabledModules.includes(item.module) || item.module === 'settings')
     : allEngineerNav;
