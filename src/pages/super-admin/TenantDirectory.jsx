@@ -177,16 +177,38 @@ export default function TenantDirectory() {
 
   const handleSaveSettings = async () => {
     setLoadingAction(true);
+    setActionMessage('');
     try {
-      await axios.put(`${API_URL}/super-admin/tenants/${selectedTenant.id}`, editForm, { headers: { Authorization: `Bearer ${token}` } });
+      // Only send the fields that exist in the edit form.
+      // Do NOT send color fields or contact/social fields here —
+      // they belong to the Branding/Contact tabs.
+      const payload = {
+        name: editForm.name,
+        company_name: editForm.company_name,
+        website: editForm.website,
+        contact_name: editForm.contact_name,
+        contact_phone: editForm.contact_phone,
+        country: editForm.country,
+        region: editForm.region,
+      };
+
+      await axios.put(
+        `${API_URL}/super-admin/tenants/${selectedTenant.id}`,
+        payload,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
       setActionMessage('Settings saved successfully!');
-      setSelectedTenant(prev => ({ ...prev, ...editForm }));
+      setSelectedTenant(prev => ({ ...prev, ...payload }));
       fetchTenants();
       setTimeout(() => setActionMessage(''), 3000);
     } catch (err) {
-      setActionMessage('Failed to save settings.');
+      // Show the REAL error from the backend instead of a generic message
+      console.error('Save failed:', err.response?.data || err.message);
+      setActionMessage(`Failed: ${err.response?.data?.detail || err.message}`);
+    } finally {
+      setLoadingAction(false);
     }
-    setLoadingAction(false);
   };
 
   const handleToggleAdmin = async (userId) => {
