@@ -23,7 +23,7 @@ export default function Login() {
   const params = new URLSearchParams(window.location.search);
   const TENANT_ID = params.get('tenant');
 
-  // NEW: Persist the tenant ID to localStorage so logout can return to this branded page
+  // Persist tenant ID so logout can return to the branded page
   useEffect(() => {
     if (TENANT_ID) {
       localStorage.setItem('last_tenant_id', TENANT_ID);
@@ -43,12 +43,16 @@ export default function Login() {
 
   useEffect(() => {
     if (!TENANT_ID) {
-      setTenant({ company_name: 'NOC Platform', logo_url: null });
+      setTenant({ company_name: 'NOC Platform', logo_url: null, login_hero_image_url: null });
       return;
     }
     (async () => {
-      try { const res = await axios.get(`${API_URL}/tenants/public/${TENANT_ID}`); setTenant(res.data); }
-      catch (err) { setTenant({ company_name: 'NOC Platform', logo_url: null }); }
+      try {
+        const res = await axios.get(`${API_URL}/tenants/public/${TENANT_ID}`);
+        setTenant(res.data);
+      } catch (err) {
+        setTenant({ company_name: 'NOC Platform', logo_url: null, login_hero_image_url: null });
+      }
     })();
   }, [TENANT_ID]);
 
@@ -77,7 +81,10 @@ export default function Login() {
       if (meRes.data.tenant_id) {
         try {
           const tenantRes = await axios.get(`${API_URL}/tenants/public/${meRes.data.tenant_id}`);
-          localStorage.setItem('tenant_branding', JSON.stringify({ company_name: tenantRes.data.company_name || 'NOC Platform', logo_url: tenantRes.data.logo_url || null }));
+          localStorage.setItem('tenant_branding', JSON.stringify({
+            company_name: tenantRes.data.company_name || 'NOC Platform',
+            logo_url: tenantRes.data.logo_url || null
+          }));
         } catch (e) { console.error(e); }
       }
       if (meRes.data.role === 'technician') window.location.href = '/engineer';
@@ -116,96 +123,261 @@ export default function Login() {
 
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-      {/* LEFT PANEL */}
+      {/* LEFT PANEL — uses uploaded hero image if set, otherwise gradient */}
       <div
-        className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${tenant?.login_hero_image_url ? 'bg-slate-900' : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'}`}
-        style={tenant?.login_hero_image_url ? {
-          backgroundImage: `url(${tenant.login_hero_image_url})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center'
-        } : {}}
+        className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${
+          tenant?.login_hero_image_url
+            ? 'bg-slate-900'
+            : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'
+        }`}
+        style={
+          tenant?.login_hero_image_url
+            ? {
+                backgroundImage: `url(${tenant.login_hero_image_url})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }
+            : {}
+        }
       >
+        {/* Dark overlay for readability when hero image is present */}
         {tenant?.login_hero_image_url && (
           <div className="absolute inset-0 bg-blue-900/70 backdrop-blur-[2px]" />
         )}
-        <div className="absolute inset-0 opacity-20">
-          <svg width="100%" height="100%">
-            <circle cx="15%" cy="20%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3s' }} />
-            <circle cx="80%" cy="30%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '4s' }} />
-            <circle cx="25%" cy="70%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '5s' }} />
-            <circle cx="70%" cy="80%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3.5s' }} />
-            <line x1="15%" y1="20%" x2="80%" y2="30%" stroke="white" strokeWidth="0.5" opacity="0.4" />
-            <line x1="25%" y1="70%" x2="70%" y2="80%" stroke="white" strokeWidth="0.5" opacity="0.4" />
-          </svg>
-        </div>
+
+        {/* Decorative SVG — only shown in gradient mode */}
+        {!tenant?.login_hero_image_url && (
+          <div className="absolute inset-0 opacity-20">
+            <svg width="100%" height="100%">
+              <circle cx="15%" cy="20%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3s' }} />
+              <circle cx="80%" cy="30%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '4s' }} />
+              <circle cx="25%" cy="70%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '5s' }} />
+              <circle cx="70%" cy="80%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3.5s' }} />
+              <line x1="15%" y1="20%" x2="80%" y2="30%" stroke="white" strokeWidth="0.5" opacity="0.4" />
+              <line x1="25%" y1="70%" x2="70%" y2="80%" stroke="white" strokeWidth="0.5" opacity="0.4" />
+            </svg>
+          </div>
+        )}
+
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <div className="flex items-center gap-3">
-            {tenant?.logo_url ? <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" /> :
-              <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-lg"><Shield className="w-7 h-7 text-blue-600" /></div>}
+            {tenant?.logo_url ? (
+              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" />
+            ) : (
+              <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-lg">
+                <Shield className="w-7 h-7 text-blue-600" />
+              </div>
+            )}
             <div>
               <p className="text-white font-bold text-lg leading-tight">{tenant?.company_name || 'NOC Platform'}</p>
               <p className="text-blue-100 text-xs">Network Operations Center</p>
             </div>
           </div>
+
           <div className="max-w-md">
             <h1 className="text-5xl font-black text-white mb-6 leading-tight">Welcome back.</h1>
             <p className="text-blue-100 text-lg mb-8">Sign in to manage alerts, dispatch engineers, and track SLAs across your network.</p>
             <div className="space-y-4">
-              <div className="flex items-start gap-3"><div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5"><Activity className="w-4 h-4 text-white" /></div><div><p className="text-white font-semibold">Real-time Alert Monitoring</p><p className="text-blue-100 text-sm">Instant visibility on all network incidents</p></div></div>
-              <div className="flex items-start gap-3"><div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5"><Zap className="w-4 h-4 text-white" /></div><div><p className="text-white font-semibold">Intelligent Field Dispatch</p><p className="text-blue-100 text-sm">Auto-assign the right engineer to each job</p></div></div>
-              <div className="flex items-start gap-3"><div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5"><Shield className="w-4 h-4 text-white" /></div><div><p className="text-white font-semibold">SLA Compliance Tracking</p><p className="text-blue-100 text-sm">Never breach a customer SLA again</p></div></div>
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
+                  <Activity className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <p className="text-white font-semibold">Real-time Alert Monitoring</p>
+                  <p className="text-blue-100 text-sm">Instant visibility on all network incidents</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
+                  <Zap className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <p className="text-white font-semibold">Intelligent Field Dispatch</p>
+                  <p className="text-blue-100 text-sm">Auto-assign the right engineer to each job</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
+                  <Shield className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <p className="text-white font-semibold">SLA Compliance Tracking</p>
+                  <p className="text-blue-100 text-sm">Never breach a customer SLA again</p>
+                </div>
+              </div>
             </div>
           </div>
-          <div className="text-blue-100 text-xs">© {new Date().getFullYear()} {tenant?.company_name || 'NOC Platform'} · All rights reserved</div>
+
+          <div className="text-blue-100 text-xs">
+            © {new Date().getFullYear()} {tenant?.company_name || 'NOC Platform'} · All rights reserved
+          </div>
         </div>
       </div>
 
       {/* RIGHT PANEL */}
       <div className={`flex-1 flex items-center justify-center p-6 lg:p-12 relative ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-        <button onClick={() => setIsDark(!isDark)} className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}>{isDark ? <Sun size={20} /> : <Moon size={20} />}</button>
+        <button
+          onClick={() => setIsDark(!isDark)}
+          className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${
+            isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'
+          }`}
+        >
+          {isDark ? <Sun size={20} /> : <Moon size={20} />}
+        </button>
         <div className="w-full max-w-md">
           <div className="lg:hidden flex items-center justify-center gap-3 mb-8">
-            {tenant?.logo_url ? <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" /> :
-              <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center"><Shield className="w-7 h-7 text-white" /></div>}
-            <p className={`font-bold text-xl ${isDark ? 'text-white' : 'text-gray-900'}`}>{tenant?.company_name || 'NOC Platform'}</p>
+            {tenant?.logo_url ? (
+              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" />
+            ) : (
+              <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center">
+                <Shield className="w-7 h-7 text-white" />
+              </div>
+            )}
+            <p className={`font-bold text-xl ${isDark ? 'text-white' : 'text-gray-900'}`}>
+              {tenant?.company_name || 'NOC Platform'}
+            </p>
           </div>
           <div className="mb-8">
-            <h2 className={`text-3xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>{mfaRequired ? 'Two-Factor Authentication' : 'Welcome back'}</h2>
-            <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>{mfaRequired ? 'Enter the 6-digit code from your Authenticator app.' : `Sign in to your ${tenant?.company_name || 'NOC Platform'} account`}</p>
+            <h2 className={`text-3xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>
+              {mfaRequired ? 'Two-Factor Authentication' : 'Welcome back'}
+            </h2>
+            <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+              {mfaRequired
+                ? 'Enter the 6-digit code from your Authenticator app.'
+                : `Sign in to your ${tenant?.company_name || 'NOC Platform'} account`}
+            </p>
           </div>
           <form onSubmit={handleLogin} className="space-y-5" autoComplete="off">
             {!mfaRequired && (
               <>
                 <div>
                   <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Email</label>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="new-email" className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'}`} placeholder="you@company.com" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="new-email"
+                    className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
+                      isDark
+                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                    }`}
+                    placeholder="you@company.com"
+                  />
                 </div>
                 <div>
                   <div className="flex justify-between items-center mb-2">
                     <label className={`block text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Password</label>
-                    <button type="button" className={`text-xs ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}>Forgot password?</button>
+                    <button
+                      type="button"
+                      className={`text-xs ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}
+                    >
+                      Forgot password?
+                    </button>
                   </div>
                   <div className="relative">
-                    <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'}`} placeholder="Enter your password" />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} className={`absolute right-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'}`}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="new-password"
+                      className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
+                        isDark
+                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                          : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                      }`}
+                      placeholder="Enter your password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className={`absolute right-3 top-1/2 -translate-y-1/2 ${
+                        isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
+                      }`}
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
                   </div>
                 </div>
               </>
             )}
             {mfaRequired && (
               <div className="animate-fade-in">
-                <div className="flex justify-center mb-6 text-blue-500"><Key size={48} /></div>
-                <input type="text" required maxLength="6" value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} autoComplete="one-time-code" className={`w-full border rounded-lg px-4 py-3 text-center tracking-[0.5em] text-2xl font-mono transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500' : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'}`} placeholder="000000" autoFocus />
+                <div className="flex justify-center mb-6 text-blue-500">
+                  <Key size={48} />
+                </div>
+                <input
+                  type="text"
+                  required
+                  maxLength="6"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  autoComplete="one-time-code"
+                  className={`w-full border rounded-lg px-4 py-3 text-center tracking-[0.5em] text-2xl font-mono transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
+                    isDark
+                      ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                  }`}
+                  placeholder="000000"
+                  autoFocus
+                />
               </div>
             )}
-            {error && <div className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${isDark ? 'bg-red-900/20 border-red-500/50 text-red-300' : 'bg-red-50 border-red-300 text-red-700'}`}><AlertCircle size={16} className="shrink-0 mt-0.5" /><span>{error}</span></div>}
-            <button type="submit" disabled={loading} className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20">
-              {loading ? <><svg className="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>{mfaRequired ? 'Verifying...' : 'Signing in...'}</> : mfaRequired ? 'Verify Code' : 'Sign In'}
+            {error && (
+              <div
+                className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${
+                  isDark
+                    ? 'bg-red-900/20 border-red-500/50 text-red-300'
+                    : 'bg-red-50 border-red-300 text-red-700'
+                }`}
+              >
+                <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20"
+            >
+              {loading ? (
+                <>
+                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  {mfaRequired ? 'Verifying...' : 'Signing in...'}
+                </>
+              ) : mfaRequired ? (
+                'Verify Code'
+              ) : (
+                'Sign In'
+              )}
             </button>
-            {mfaRequired && <button type="button" onClick={() => { setMfaRequired(false); setMfaCode(''); setError(''); }} className={`w-full text-center text-sm mt-2 transition-colors ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'}`}>Back to Login</button>}
+            {mfaRequired && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMfaRequired(false);
+                  setMfaCode('');
+                  setError('');
+                }}
+                className={`w-full text-center text-sm mt-2 transition-colors ${
+                  isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                Back to Login
+              </button>
+            )}
           </form>
-          <p className={`text-center text-xs mt-8 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>Secure enterprise access · AES-256 encrypted</p>
-          <p className={`text-center text-[10px] mt-2 ${isDark ? 'text-gray-600' : 'text-gray-400'}`}>Powered by NOC Platform</p>
+          <p className={`text-center text-xs mt-8 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+            Secure enterprise access · AES-256 encrypted
+          </p>
+          <p className={`text-center text-[10px] mt-2 ${isDark ? 'text-gray-600' : 'text-gray-400'}`}>
+            Powered by NOC Platform
+          </p>
         </div>
       </div>
     </div>
