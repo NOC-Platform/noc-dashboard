@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Save, CheckCircle, Wrench, Palette, Shield, Mail, Settings as SettingsIcon, Phone, MapPin, Facebook, Twitter, Instagram, Linkedin, MessageCircle, Copy, ExternalLink, Calendar, AlertOctagon, Zap, Lock, Wifi } from 'lucide-react';
+import { Save, CheckCircle, Wrench, Palette, Shield, Mail, Settings as SettingsIcon, Phone, MapPin, Users, MessageSquare, Camera, Briefcase, MessageCircle, Copy, ExternalLink, Calendar, AlertOctagon, Zap, Lock, Wifi } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 
 const MAINTENANCE_TEMPLATES = [
@@ -50,7 +50,6 @@ export default function PlatformSettingsConfig() {
   const [message, setMessage] = useState({ type: '', text: '' });
   const [activeTab, setActiveTab] = useState('general');
 
-  // Global Settings
   const [supportEmail, setSupportEmail] = useState('support@nocplatform.com');
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [template, setTemplate] = useState('scheduled');
@@ -58,7 +57,6 @@ export default function PlatformSettingsConfig() {
   const [maintenanceMessage, setMaintenanceMessage] = useState('We are currently performing scheduled maintenance. Please check back soon.');
   const [saving, setSaving] = useState(false);
 
-  // Tenant Branding / Contact
   const [tenants, setTenants] = useState([]);
   const [selectedTenant, setSelectedTenant] = useState(null);
   const [colors, setColors] = useState({});
@@ -151,10 +149,7 @@ export default function PlatformSettingsConfig() {
     finally { setSavingContact(false); }
   };
 
-  const generateLoginUrl = (tenantId) => {
-    const base = window.location.origin;
-    return `${base}/?tenant=${tenantId}`;
-  };
+  const generateLoginUrl = (tenantId) => `${window.location.origin}/?tenant=${tenantId}`;
 
   const handleCopyLoginUrl = () => {
     if (!selectedTenant) return;
@@ -186,7 +181,6 @@ export default function PlatformSettingsConfig() {
         </div>
       )}
 
-      {/* GENERAL TAB */}
       {activeTab === 'general' && (
         <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
           <h2 className="text-xl font-bold mb-4">General Settings</h2>
@@ -200,7 +194,6 @@ export default function PlatformSettingsConfig() {
         </div>
       )}
 
-      {/* CONTACT AND SOCIAL TAB */}
       {activeTab === 'contact' && (
         <>
           <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
@@ -235,19 +228,19 @@ export default function PlatformSettingsConfig() {
               <h3 className="font-bold text-lg mt-6 mb-4">Social Media</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1 flex items-center gap-2 text-blue-600"><Facebook size={14}/> Facebook URL</label>
+                  <label className="block text-sm font-medium mb-1 flex items-center gap-2 text-blue-600"><Users size={14}/> Facebook URL</label>
                   <input type="url" value={contact.social_facebook} onChange={(e) => setContact({...contact, social_facebook: e.target.value})} placeholder="https://facebook.com/yourpage" className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1 flex items-center gap-2 text-sky-500"><Twitter size={14}/> Twitter / X URL</label>
+                  <label className="block text-sm font-medium mb-1 flex items-center gap-2 text-sky-500"><MessageSquare size={14}/> Twitter / X URL</label>
                   <input type="url" value={contact.social_twitter} onChange={(e) => setContact({...contact, social_twitter: e.target.value})} placeholder="https://x.com/yourhandle" className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1 flex items-center gap-2 text-pink-500"><Instagram size={14}/> Instagram URL</label>
+                  <label className="block text-sm font-medium mb-1 flex items-center gap-2 text-pink-500"><Camera size={14}/> Instagram URL</label>
                   <input type="url" value={contact.social_instagram} onChange={(e) => setContact({...contact, social_instagram: e.target.value})} placeholder="https://instagram.com/yourhandle" className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1 flex items-center gap-2 text-blue-700"><Linkedin size={14}/> LinkedIn URL</label>
+                  <label className="block text-sm font-medium mb-1 flex items-center gap-2 text-blue-700"><Briefcase size={14}/> LinkedIn URL</label>
                   <input type="url" value={contact.social_linkedin} onChange={(e) => setContact({...contact, social_linkedin: e.target.value})} placeholder="https://linkedin.com/company/yourcompany" className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
                 </div>
                 <div className="md:col-span-2">
@@ -266,7 +259,6 @@ export default function PlatformSettingsConfig() {
         </>
       )}
 
-      {/* BRANDING TAB */}
       {activeTab === 'branding' && (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -344,7 +336,6 @@ export default function PlatformSettingsConfig() {
         </>
       )}
 
-      {/* SIGN-IN SCREENS TAB */}
       {activeTab === 'signin' && (
         <>
           <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
@@ -396,7 +387,6 @@ export default function PlatformSettingsConfig() {
         </>
       )}
 
-      {/* RELATED SETTINGS TAB (MAINTENANCE MODE) */}
       {activeTab === 'related' && (
         <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2"><Wrench size={20} className="text-indigo-500"/> Maintenance Mode</h2>
