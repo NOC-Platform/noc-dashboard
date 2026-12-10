@@ -55,6 +55,26 @@ export default function SuperAdminLayout({ children }) {
     return () => window.removeEventListener('profile-updated', fetchProfile);
   }, [token]);
 
+  // ─── LOAD PLATFORM DEFAULTS WHEN ONBOARD MODAL OPENS ───
+  useEffect(() => {
+    if (!showOnboard) return;
+    (async () => {
+      try {
+        const res = await axios.get(`${API_URL}/super-admin/defaults`, { headers: { Authorization: `Bearer ${token}` } });
+        setForm(prev => ({
+          ...prev,
+          subscription_tier: res.data.default_tier || prev.subscription_tier,
+          max_users: res.data.default_max_users || prev.max_users,
+          country: res.data.default_country || prev.country,
+          region: res.data.default_region || prev.region,
+        }));
+      } catch (err) {
+        // Endpoint not yet deployed — silently ignore so the modal still works
+        console.warn('Platform defaults not loaded:', err.message);
+      }
+    })();
+  }, [showOnboard, token]);
+
   // ─── AUTO LOGOUT ───
   const handleLogout = async () => {
     try {
@@ -275,6 +295,30 @@ export default function SuperAdminLayout({ children }) {
                   )}
                 </div>
                 <p className="text-xs text-slate-500 mt-2">PNG or JPG, max 500KB. Tenant can change it later.</p>
+              </div>
+
+              {/* NEW: Subscription + Location Defaults (auto-filled from Platform Defaults) */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium mb-1 text-slate-500">Subscription Tier</label>
+                  <select value={form.subscription_tier} onChange={(e) => setForm({...form, subscription_tier: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`}>
+                    <option value="starter">Starter</option>
+                    <option value="growth">Growth</option>
+                    <option value="enterprise">Enterprise</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1 text-slate-500">Max Users</label>
+                  <input type="number" min="1" value={form.max_users} onChange={(e) => setForm({...form, max_users: parseInt(e.target.value) || 5})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1 text-slate-500">Country</label>
+                  <input type="text" placeholder="e.g. Ghana" value={form.country} onChange={(e) => setForm({...form, country: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1 text-slate-500">Region</label>
+                  <input type="text" placeholder="e.g. Greater Accra" value={form.region} onChange={(e) => setForm({...form, region: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                </div>
               </div>
 
               <div className="pt-4 flex justify-end gap-3">
