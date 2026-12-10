@@ -117,7 +117,17 @@ export default function Login() {
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
       {/* LEFT PANEL */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700">
+      <div
+        className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${tenant?.login_hero_image_url ? 'bg-slate-900' : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'}`}
+        style={tenant?.login_hero_image_url ? {
+          backgroundImage: `url(${tenant.login_hero_image_url})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center'
+        } : {}}
+      >
+        {tenant?.login_hero_image_url && (
+          <div className="absolute inset-0 bg-blue-900/70 backdrop-blur-[2px]" />
+        )}
         <div className="absolute inset-0 opacity-20">
           <svg width="100%" height="100%">
             <circle cx="15%" cy="20%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3s' }} />

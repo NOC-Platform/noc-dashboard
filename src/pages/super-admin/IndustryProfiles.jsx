@@ -63,7 +63,6 @@ export default function IndustryProfiles() {
 
   useEffect(() => { fetchIndustries(); }, [token]);
 
-  // Click outside to close drawer
   useEffect(() => {
     const handler = (e) => {
       if (editing && drawerRef.current && !drawerRef.current.contains(e.target)) {
@@ -94,6 +93,7 @@ export default function IndustryProfiles() {
         enabled_modules: editing.enabled_modules,
         custom_fields: editing.custom_fields,
         default_colors: editing.default_colors,
+        custom_modules: editing.custom_modules || [],
       }, { headers: { Authorization: `Bearer ${token}` } });
       flash('success', `Industry "${editing.name}" saved!`);
       setEditing(null);
@@ -156,7 +156,6 @@ export default function IndustryProfiles() {
         </div>
       )}
 
-      {/* Search Bar */}
       <div className={`rounded-xl border p-4 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className="relative">
           <Search className={`absolute left-3 top-2.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} size={18} />
@@ -170,7 +169,6 @@ export default function IndustryProfiles() {
         </div>
       </div>
 
-      {/* 4 x 1 Desktop, 2 x 1 Mobile Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {filteredIndustries.map((industry) => {
           const IconComponent = ICON_MAP[industry.icon] || Briefcase;
@@ -182,28 +180,18 @@ export default function IndustryProfiles() {
               key={industry.id}
               className={`rounded-xl border overflow-hidden group transition-all hover:shadow-xl hover:-translate-y-1 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}
             >
-              {/* Color band header */}
-              <div 
-                className="h-2 w-full" 
-                style={{ background: `linear-gradient(to right, ${primaryColor}, ${secondaryColor})` }}
-              />
+              <div className="h-2 w-full" style={{ background: `linear-gradient(to right, ${primaryColor}, ${secondaryColor})` }} />
               
               <div className="p-4">
-                {/* Icon */}
-                <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center mb-3"
-                  style={{ backgroundColor: `${primaryColor}20`, color: primaryColor }}
-                >
+                <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor: `${primaryColor}20`, color: primaryColor }}>
                   <IconComponent size={24} />
                 </div>
                 
-                {/* Name + Description */}
                 <h3 className="font-bold text-sm leading-tight mb-1">{industry.name}</h3>
                 <p className={`text-xs line-clamp-2 mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   {industry.description}
                 </p>
 
-                {/* Stats row */}
                 <div className="flex items-center gap-2 mb-3">
                   <div className="flex gap-1">
                     <div className="w-3 h-3 rounded" style={{ backgroundColor: industry.default_colors?.primary_color || '#6366F1' }} />
@@ -220,7 +208,6 @@ export default function IndustryProfiles() {
                   )}
                 </div>
 
-                {/* Actions */}
                 <div className="flex gap-1.5">
                   <button
                     onClick={() => handleEdit(industry)}
@@ -251,15 +238,12 @@ export default function IndustryProfiles() {
         })}
       </div>
 
-      {/* EDIT DRAWER WITH TABS */}
       {editing && (
         <div className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${editing ? 'opacity-100' : 'opacity-0'}`}>
           <div
             ref={drawerRef}
             className={`w-full max-w-2xl h-full ml-auto overflow-y-auto shadow-2xl transform transition-transform duration-300 ease-out ${editing ? 'translate-x-0' : 'translate-x-full'} ${isDark ? 'bg-slate-900' : 'bg-white'}`}
           >
-            
-            {/* Header */}
             <div className={`sticky top-0 z-10 p-6 border-b flex justify-between items-center ${isDark ? 'bg-slate-900/90 border-slate-800 backdrop-blur-md' : 'bg-white/90 border-slate-200 backdrop-blur-md'}`}>
               <div>
                 <h2 className="text-xl font-bold">Edit: {editing.name}</h2>
@@ -272,7 +256,6 @@ export default function IndustryProfiles() {
               </button>
             </div>
 
-            {/* Tabs */}
             <div className={`flex border-b px-6 gap-4 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
               {EDIT_TABS.map(tab => (
                 <button
@@ -289,10 +272,7 @@ export default function IndustryProfiles() {
               ))}
             </div>
 
-            {/* Tab Content */}
             <div className="p-6 space-y-6">
-              
-              {/* BASIC INFO TAB */}
               {editTab === 'basic' && (
                 <div className="space-y-4">
                   <div>
@@ -328,36 +308,91 @@ export default function IndustryProfiles() {
                 </div>
               )}
 
-              {/* MODULES TAB */}
               {editTab === 'modules' && (
-                <div>
-                  <p className={`text-sm mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    Enable or disable sidebar modules for this industry. Tenants will only see what's enabled.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {ALL_MODULES.map((mod) => (
-                      <label
-                        key={mod.key}
-                        className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition ${
-                          (editing.enabled_modules || []).includes(mod.key)
-                            ? 'border-indigo-500 bg-indigo-500/10'
-                            : isDark ? 'border-slate-700 hover:border-slate-600' : 'border-slate-200 hover:border-slate-300'
-                        }`}
+                <div className="space-y-6">
+                  <div>
+                    <p className={`text-sm mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      Enable or disable sidebar modules for this industry. Tenants will only see what's enabled.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {ALL_MODULES.map((mod) => (
+                        <label
+                          key={mod.key}
+                          className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition ${
+                            (editing.enabled_modules || []).includes(mod.key)
+                              ? 'border-indigo-500 bg-indigo-500/10'
+                              : isDark ? 'border-slate-700 hover:border-slate-600' : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={(editing.enabled_modules || []).includes(mod.key)}
+                            onChange={() => toggleModule(mod.key)}
+                            className="w-4 h-4"
+                          />
+                          <span className="text-sm">{mod.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* NEW: Custom Modules */}
+                  <div className={`pt-6 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                    <div className="flex justify-between items-center mb-3">
+                      <div>
+                        <h4 className="font-bold">Custom Modules</h4>
+                        <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                          Add modules not in the standard list. These appear in the tenant sidebar for this industry.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const custom = [...(editing.custom_modules || [])];
+                          custom.push({ key: `custom_${Date.now()}`, label: 'New Module' });
+                          setEditing({ ...editing, custom_modules: custom });
+                        }}
+                        className="text-xs px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold"
                       >
-                        <input
-                          type="checkbox"
-                          checked={(editing.enabled_modules || []).includes(mod.key)}
-                          onChange={() => toggleModule(mod.key)}
-                          className="w-4 h-4"
-                        />
-                        <span className="text-sm">{mod.label}</span>
-                      </label>
-                    ))}
+                        + Add Module
+                      </button>
+                    </div>
+
+                    {(editing.custom_modules || []).length === 0 ? (
+                      <p className={`text-sm ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>No custom modules yet.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {(editing.custom_modules || []).map((mod, idx) => (
+                          <div key={mod.key} className="flex gap-2 items-center">
+                            <input
+                              type="text"
+                              value={mod.label}
+                              onChange={(e) => {
+                                const custom = [...editing.custom_modules];
+                                custom[idx] = { ...custom[idx], label: e.target.value };
+                                setEditing({ ...editing, custom_modules: custom });
+                              }}
+                              className={`flex-1 border rounded-lg p-2 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                              placeholder="Module name (e.g., Inventory)"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const custom = editing.custom_modules.filter((_, i) => i !== idx);
+                                setEditing({ ...editing, custom_modules: custom });
+                              }}
+                              className="px-3 py-2 text-xs text-red-500 border border-red-500/30 rounded-lg hover:bg-red-500/10"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
-              {/* TERMINOLOGY & COLORS TAB */}
               {editTab === 'branding' && (
                 <div className="space-y-6">
                   <div>
@@ -422,10 +457,8 @@ export default function IndustryProfiles() {
                   </div>
                 </div>
               )}
-
             </div>
 
-            {/* Footer Save */}
             <div className={`sticky bottom-0 p-4 border-t flex justify-end gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
               <button
                 onClick={() => setEditing(null)}

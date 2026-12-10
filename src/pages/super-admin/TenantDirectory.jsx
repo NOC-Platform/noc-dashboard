@@ -27,7 +27,7 @@ export default function TenantDirectory() {
 
   const [editForm, setEditForm] = useState({
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '', country: '', region: '',
-    industry_profile_id: ''
+    industry_profile_id: '', login_hero_image_url: ''
   });
   const [loadingAction, setLoadingAction] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
@@ -47,7 +47,6 @@ export default function TenantDirectory() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isModalOpen]);
 
-  // FIXED: Fetch tenants AND industries in parallel
   const fetchTenants = async () => {
     try {
       const [tenantsRes, industriesRes] = await Promise.all([
@@ -131,7 +130,6 @@ export default function TenantDirectory() {
     }
   };
 
-  // IMPROVED: Better error message from backend
   const handleDeleteTenant = async () => {
     const confirmDelete = window.confirm(
       `WARNING: Are you absolutely sure you want to permanently delete ${selectedTenant.company_name}?\n\nThis will remove the tenant and all their data from the platform. This cannot be undone.`
@@ -146,7 +144,6 @@ export default function TenantDirectory() {
       fetchTenants();
     } catch (err) {
       console.error('Delete failed:', err.response?.data || err.message);
-      // Show the REAL backend error so we know exactly what's blocking
       alert(`Failed to delete tenant:\n${err.response?.data?.detail || err.message}`);
     }
   };
@@ -166,6 +163,7 @@ export default function TenantDirectory() {
         country: selectedTenant.country || '',
         region: selectedTenant.region || '',
         industry_profile_id: selectedTenant.industry_profile_id || '',
+        login_hero_image_url: selectedTenant.login_hero_image_url || ''
       });
     }
     else if (action === 'users') {
@@ -196,6 +194,7 @@ export default function TenantDirectory() {
         country: editForm.country,
         region: editForm.region,
         industry_profile_id: editForm.industry_profile_id || null,
+        login_hero_image_url: editForm.login_hero_image_url || null,
       };
 
       await axios.put(
@@ -248,7 +247,6 @@ export default function TenantDirectory() {
     XLSX.writeFile(workbook, `${selectedTenant.name}_Security_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
-  // Helper: resolve industry name
   const getIndustryName = (industryId) => {
     if (!industryId) return 'Not assigned';
     const industry = industries.find(i => i.id === industryId);
@@ -318,7 +316,6 @@ export default function TenantDirectory() {
         </table>
       </div>
 
-      {/* DETAILS SLIDE-OVER MODAL */}
       {selectedTenant && (
         <div className={`fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm transition-opacity duration-300 ${isModalOpen ? 'opacity-100' : 'opacity-0'}`}>
           <div
@@ -340,7 +337,6 @@ export default function TenantDirectory() {
             </div>
 
             <div className="p-6">
-              {/* OVERVIEW TAB */}
               {activeTab === 'overview' && (
                 <div className="space-y-6 animate-fade-in">
                   <div className={`p-4 rounded-xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
@@ -351,20 +347,10 @@ export default function TenantDirectory() {
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <button
-                        onClick={handleToggleTenantStatus}
-                        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white transition-colors ${selectedTenant.subscription_status === 'active'
-                          ? 'bg-orange-600 hover:bg-orange-500'
-                          : 'bg-emerald-600 hover:bg-emerald-500'
-                          }`}
-                      >
+                      <button onClick={handleToggleTenantStatus} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white transition-colors ${selectedTenant.subscription_status === 'active' ? 'bg-orange-600 hover:bg-orange-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>
                         {selectedTenant.subscription_status === 'active' ? <><PowerOff size={16} /> Suspend</> : <><Power size={16} /> Activate</>}
                       </button>
-
-                      <button
-                        onClick={handleDeleteTenant}
-                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-600 hover:bg-red-500 transition-colors"
-                      >
+                      <button onClick={handleDeleteTenant} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-600 hover:bg-red-500 transition-colors">
                         <Trash2 size={16} /> Delete Tenant
                       </button>
                     </div>
@@ -396,6 +382,16 @@ export default function TenantDirectory() {
                         <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Industry</span>
                         <span className={`font-bold ${selectedTenant.industry_profile_id ? 'text-indigo-500' : 'text-slate-400'}`}>
                           {getIndustryName(selectedTenant.industry_profile_id)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between border-t pt-2 mt-2">
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Login Background</span>
+                        <span>
+                          {selectedTenant.login_hero_image_url ? (
+                            <img src={selectedTenant.login_hero_image_url} alt="Login bg" className="w-20 h-12 rounded object-cover inline-block" />
+                          ) : (
+                            <span className="text-slate-400 text-xs">Default gradient</span>
+                          )}
                         </span>
                       </div>
                     </div>
@@ -501,7 +497,6 @@ export default function TenantDirectory() {
                               <input type="text" value={editForm.contact_phone} onChange={(e) => setEditForm({ ...editForm, contact_phone: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
                             </div>
 
-                            {/* NEW: Industry Assignment */}
                             <div>
                               <label className="block text-sm font-medium mb-1">Industry Profile</label>
                               <select
@@ -515,7 +510,7 @@ export default function TenantDirectory() {
                                 ))}
                               </select>
                               <p className={`text-xs mt-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                                Changing the industry will NOT auto-apply new colors to this tenant's existing branding. Use the Branding tab to update colors.
+                                Changing the industry will NOT auto-apply new colors to this tenant's existing branding.
                               </p>
                             </div>
 
@@ -528,6 +523,51 @@ export default function TenantDirectory() {
                                 <label className="block text-sm font-medium mb-1">Region/State</label>
                                 <input type="text" value={editForm.region} onChange={(e) => setEditForm({ ...editForm, region: e.target.value })} className={`w-full border rounded-lg p-2 outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'}`} />
                               </div>
+                            </div>
+
+                            {/* NEW: Login Hero Image */}
+                            <div className="col-span-2">
+                              <label className="block text-sm font-medium mb-1">Login Page Background Image</label>
+                              <div className="flex items-center gap-3">
+                                {editForm.login_hero_image_url ? (
+                                  <img src={editForm.login_hero_image_url} alt="Login background" className="w-20 h-20 rounded-lg object-cover border border-slate-300" />
+                                ) : (
+                                  <div className={`w-20 h-20 rounded-lg flex items-center justify-center ${isDark ? 'bg-slate-900 border border-slate-700' : 'bg-slate-100 border border-slate-300'}`}>
+                                    <span className="text-xs text-slate-400">None</span>
+                                  </div>
+                                )}
+                                <label className={`cursor-pointer px-3 py-2 rounded-lg text-xs font-medium border flex items-center gap-2 ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>
+                                  Upload Image
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const file = e.target.files[0];
+                                      if (!file) return;
+                                      if (file.size > 1024 * 1024) {
+                                        alert('Image must be smaller than 1MB');
+                                        return;
+                                      }
+                                      const reader = new FileReader();
+                                      reader.onloadend = () => setEditForm({ ...editForm, login_hero_image_url: reader.result });
+                                      reader.readAsDataURL(file);
+                                    }}
+                                  />
+                                </label>
+                                {editForm.login_hero_image_url && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditForm({ ...editForm, login_hero_image_url: '' })}
+                                    className="text-xs text-red-500 hover:text-red-400"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                              <p className={`text-xs mt-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                Displayed on the left panel of the tenant's login page. Recommended: 1200×1600, under 1MB.
+                              </p>
                             </div>
                           </div>
                           <button onClick={handleSaveSettings} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-bold text-sm transition-colors mt-2">
@@ -565,7 +605,6 @@ export default function TenantDirectory() {
                 </div>
               )}
 
-              {/* BILLING TAB */}
               {activeTab === 'billing' && (
                 <div className="animate-fade-in space-y-4">
                   {invoices.length === 0 ? (
@@ -592,9 +631,7 @@ export default function TenantDirectory() {
                               <td className="px-6 py-4 font-mono text-xs">{inv.invoice_number}</td>
                               <td className="px-6 py-4 font-bold">${inv.amount.toFixed(2)}</td>
                               <td className="px-6 py-4 text-xs">
-                                {new Date(inv.date).toLocaleString(undefined, {
-                                  year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-                                })}
+                                {new Date(inv.date).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                               </td>
                               <td className="px-6 py-4">
                                 <span className={`px-2 py-1 rounded text-xs font-bold ${inv.status === 'paid' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-orange-500/10 text-orange-500'}`}>
@@ -610,7 +647,6 @@ export default function TenantDirectory() {
                 </div>
               )}
 
-              {/* UTILIZATION TAB */}
               {activeTab === 'utilization' && (
                 <div className="space-y-6 animate-fade-in">
                   <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>

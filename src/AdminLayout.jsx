@@ -15,7 +15,7 @@ export default function AdminLayout({ children }) {
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
   const [enabledModules, setEnabledModules] = useState([]);
   const [tenant, setTenant] = useState(() => {
-    try { const c = localStorage.getItem('tenant_branding'); if (c) return JSON.parse(c); } catch (e) {}
+    try { const c = localStorage.getItem('tenant_branding'); if (c) return JSON.parse(c); } catch (e) { }
     return { company_name: 'NOC Platform', logo_url: null, primary_color: '#2563EB', secondary_color: '#1E40AF' };
   });
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
@@ -28,12 +28,14 @@ export default function AdminLayout({ children }) {
         const res = await fetch(`${API_URL}/tenants/me`, { headers: { Authorization: `Bearer ${token}` } });
         if (res.ok) {
           const data = await res.json();
-          const newTenant = { company_name: data.company_name || 'NOC Platform', logo_url: data.logo_url || null,
+          const newTenant = {
+            company_name: data.company_name || 'NOC Platform', logo_url: data.logo_url || null,
             primary_color: data.primary_color || '#2563EB', secondary_color: data.secondary_color || '#1E40AF',
             accent_color: data.accent_color || '#EAB308', bg_color: data.bg_color || '#F9F9F9',
             alt_bg_color: data.alt_bg_color || '#FFFFFF', card_bg_color: data.card_bg_color || '#FFFFFF',
             heading_color: data.heading_color || '#1A1A2E', body_text_color: data.body_text_color || '#444444',
-            muted_text_color: data.muted_text_color || '#687280' };
+            muted_text_color: data.muted_text_color || '#687280'
+          };
           setTenant(newTenant);
           localStorage.setItem('tenant_branding', JSON.stringify(newTenant));
           document.documentElement.style.setProperty('--tenant-primary', newTenant.primary_color);
@@ -100,19 +102,29 @@ export default function AdminLayout({ children }) {
 
   const allAdminNav = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
-    { name: 'Active Jobs', path: '/jobs', icon: <Wrench size={20} />, module: 'jobs' },
-    { name: 'Pending Jobs', path: '/pending-jobs', icon: <Clock size={20} />, module: 'pending-jobs' },
+    {
+      name: 'Jobs', icon: <Wrench size={20} />, module: 'jobs', subModules: [
+        { name: 'Active Jobs', path: '/jobs' },
+        { name: 'Pending Jobs', path: '/pending-jobs' },
+        { name: 'Closed Jobs', path: '/closed-jobs' }
+      ]
+    },
     { name: 'Engineers', path: '/admin', icon: <Users size={20} />, module: 'engineers' },
     { name: 'Dispatcher Mgmt', isDropdown: true, icon: <UserCog size={20} />, module: 'dispatchers' },
-    { name: 'Closed Jobs', path: '/closed-jobs', icon: <CheckCircle size={20} />, module: 'closed-jobs' },
     { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics' },
     { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance' },
     { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla' },
     { name: 'Customers', path: '/customers', icon: <Building size={20} />, module: 'customers' },
     { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs' },
     { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support' },
-    { name: 'Settings', icon: <Settings size={20} />, isSettingsDropdown: true, isOpen: settingsMenuOpen, toggle: () => setSettingsMenuOpen(!settingsMenuOpen), module: 'settings',
-      subItems: [{ name: 'Profile & Branding', path: '/settings/profile' }, { name: 'Subscription', path: '/settings/subscription' }, { name: 'Security & MFA', path: '/settings/security' }] },
+    {
+      name: 'Settings', icon: <Settings size={20} />, isSettingsDropdown: true, isOpen: settingsMenuOpen, toggle: () => setSettingsMenuOpen(!settingsMenuOpen), module: 'settings',
+      subModules: [
+        { name: 'Profile & Branding', path: '/settings/profile' },
+        { name: 'Subscription', path: '/settings/subscription' },
+        { name: 'Security & MFA', path: '/settings/security' }
+      ]
+    },
   ];
 
   const adminNav = enabledModules.length > 0
@@ -134,41 +146,62 @@ export default function AdminLayout({ children }) {
           </div>
           <nav className="p-4 space-y-1">
             {adminNav.map((item) => {
-              if (item.isDropdown) {
+              // Sub-module dropdown (Jobs, Settings, Dispatcher, etc.)
+              if (item.subModules || item.isDropdown || item.isSettingsDropdown) {
+                const isOpen = item.isDropdown ? dispatcherMenuOpen
+                  : item.isSettingsDropdown ? settingsMenuOpen
+                    : (item.subModulesOpen || false);
                 return (
                   <div key={item.name} className="pt-1">
-                    <button onClick={() => setDispatcherMenuOpen(!dispatcherMenuOpen)} className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === '/dispatchers' || location.pathname === '/dispatcher-activity' ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`} style={location.pathname === '/dispatchers' || location.pathname === '/dispatcher-activity' ? { backgroundColor: 'var(--tenant-primary)' } : {}}>
+                    <button
+                      onClick={() => {
+                        if (item.isDropdown) setDispatcherMenuOpen(!dispatcherMenuOpen);
+                        else if (item.isSettingsDropdown) setSettingsMenuOpen(!settingsMenuOpen);
+                        else { /* local toggle */ }
+                      }}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${item.subModules?.some(s => s.path === location.pathname)
+                          ? 'text-white shadow-md'
+                          : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                        }`}
+                      style={item.subModules?.some(s => s.path === location.pathname)
+                        ? { backgroundColor: 'var(--tenant-primary)' }
+                        : {}}
+                    >
                       <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
-                      <ChevronDown size={16} className={`transition-transform duration-200 ${dispatcherMenuOpen ? 'rotate-180' : ''}`} />
+                      <ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                     </button>
-                    {dispatcherMenuOpen && (
+                    {isOpen && (
                       <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
-                        <button onClick={() => { navigate('/dispatchers'); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === '/dispatchers' ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`} style={location.pathname === '/dispatchers' ? { color: 'var(--tenant-primary)' } : {}}><UserCog size={16} /><span>Dispatchers</span></button>
-                        <button onClick={() => { navigate('/dispatcher-activity'); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === '/dispatcher-activity' ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`} style={location.pathname === '/dispatcher-activity' ? { color: 'var(--tenant-primary)' } : {}}><Activity size={16} /><span>Dispatcher Activity</span></button>
-                      </div>
-                    )}
-                  </div>
-                );
-              }
-              if (item.isSettingsDropdown) {
-                return (
-                  <div key={item.name} className="pt-1">
-                    <button onClick={item.toggle} className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/settings') ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`} style={location.pathname.startsWith('/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}>
-                      <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
-                      <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    {item.isOpen && (
-                      <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
-                        {item.subItems.map(sub => (
-                          <button key={sub.name} onClick={() => { navigate(sub.path); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`} style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}><span>{sub.name}</span></button>
+                        {(item.subModules || (item.isDropdown ? [
+                          { name: 'Dispatchers', path: '/dispatchers' },
+                          { name: 'Dispatcher Activity', path: '/dispatcher-activity' }
+                        ] : [])).map(sub => (
+                          <button
+                            key={sub.name}
+                            onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
+                            className={`w-full text-left px-4 py-2 rounded-lg text-sm transition-colors ${location.pathname === sub.path
+                                ? 'font-bold'
+                                : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'
+                              }`}
+                            style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
+                          >
+                            {sub.name}
+                          </button>
                         ))}
                       </div>
                     )}
                   </div>
                 );
               }
+
+              // Standard link
               return (
-                <button key={item.name} onClick={() => { navigate(item.path); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`} style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}>
+                <button key={item.name} onClick={() => { navigate(item.path); setSidebarOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
+                      ? 'text-white shadow-md'
+                      : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
+                    }`}
+                  style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}>
                   {item.icon}<span>{item.name}</span>
                 </button>
               );
