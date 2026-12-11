@@ -46,15 +46,6 @@ export default function CustomIndustryProfiles() {
   return (
     <div className="max-w-6xl space-y-6">
       <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-        <h1 className="text-2xl font-bold flex items-center gap-3">
-          <LayoutGrid className="text-indigo-500" /> Custom Industry Profiles
-        </h1>
-        <p className={`mt-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          Select an industry to view its assigned tenants, then customize their specific sidebars, submenus, and layouts.
-        </p>
-      </div>
-
-      <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
         <h2 className="font-bold mb-4 flex items-center gap-2">
           <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-500 text-white text-xs">1</span> 
           Select Industry

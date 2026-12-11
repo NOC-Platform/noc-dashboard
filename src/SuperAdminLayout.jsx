@@ -247,7 +247,7 @@ export default function SuperAdminLayout({ children }) {
       isActive: location.pathname.startsWith('/super-admin/industries') || location.pathname.startsWith('/super-admin/custom-industries'), 
       subItems: [
         { name: 'Global Industry Profile', path: '/super-admin/industries', title: 'Global Industry Profile', description: 'Set the baseline modules, colors, and terminology for an industry.' }, 
-        { name: 'Custom Industry Profile', path: '/super-admin/custom-industries', title: 'Custom Industry Profile', description: 'Customize specific tenant sidebars and submenus.' }
+        { name: 'Custom Industry Profile', path: '/super-admin/custom-industries', title: 'Custom Industry Profile', description: 'Select an industry to view its assigned tenants, then customize their specific sidebars, submenus, and layouts.' }
       ] 
     },
     { 
