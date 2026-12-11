@@ -23,7 +23,7 @@ export default function SuperAdminDashboard() {
         });
         setData(res.data);
       } catch (err) {
-        console.error(err);
+        console.error("Failed to load stats:", err);
       } finally {
         setLoading(false);
       }
@@ -39,12 +39,12 @@ export default function SuperAdminDashboard() {
   };
 
   const FilterButtons = () => (
-    <div className="flex gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+    <div className="flex gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg overflow-x-auto">
       {['today', 'yesterday', 'week', 'last_week', 'last_month', '6months'].map((t) => (
         <button
           key={t}
           onClick={() => setTimeframe(t)}
-          className={`px-2 py-1 text-[10px] font-bold uppercase rounded-md transition-colors ${
+          className={`px-2 py-1 text-[10px] font-bold uppercase rounded-md transition-colors whitespace-nowrap ${
             timeframe === t 
               ? 'bg-indigo-600 text-white shadow-sm' 
               : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -71,70 +71,70 @@ export default function SuperAdminDashboard() {
   const COLORS = ['#6366f1', '#10b981', '#f59e0b'];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       
-      {/* KPI CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+      {/* KPI CARDS - Reduced Padding & Font Size */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="flex justify-between items-start">
             <div>
-              <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Tenants</p>
-              <h3 className="text-3xl font-bold mt-2">{kpis.total_tenants}</h3>
+              <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Tenants</p>
+              <h3 className="text-2xl font-bold mt-1">{kpis.total_tenants}</h3>
             </div>
-            <div className="p-2 bg-indigo-500/10 rounded-lg text-indigo-500"><Building2 size={20} /></div>
+            <div className="p-2 bg-indigo-500/10 rounded-lg text-indigo-500"><Building2 size={18} /></div>
           </div>
         </div>
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="flex justify-between items-start">
             <div>
-              <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Active Users</p>
-              <h3 className="text-3xl font-bold mt-2">{kpis.active_users}</h3>
+              <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Active Users</p>
+              <h3 className="text-2xl font-bold mt-1">{kpis.active_users}</h3>
             </div>
-            <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500"><Users size={20} /></div>
+            <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500"><Users size={18} /></div>
           </div>
         </div>
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="flex justify-between items-start">
             <div>
-              <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Tickets Processed</p>
-              <h3 className="text-3xl font-bold mt-2">{kpis.tickets_processed}</h3>
+              <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Tickets Processed</p>
+              <h3 className="text-2xl font-bold mt-1">{kpis.tickets_processed}</h3>
             </div>
-            <div className="p-2 bg-amber-500/10 rounded-lg text-amber-500"><Ticket size={20} /></div>
+            <div className="p-2 bg-amber-500/10 rounded-lg text-amber-500"><Ticket size={18} /></div>
           </div>
         </div>
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="flex justify-between items-start">
             <div>
-              <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Platform Health</p>
-              <h3 className="text-3xl font-bold mt-2 text-emerald-500">{kpis.platform_health}</h3>
+              <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Platform Health</p>
+              <h3 className="text-2xl font-bold mt-1 text-emerald-500">{kpis.platform_health}</h3>
             </div>
-            <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500"><Activity size={20} /></div>
+            <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500"><Activity size={18} /></div>
           </div>
         </div>
       </div>
 
       {/* FILTER BAR */}
-      <div className="flex justify-between items-center">
-        <h2 className="text-lg font-bold">Platform Overview</h2>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 pt-2">
+        <h2 className="text-md font-bold">Platform Overview</h2>
         <FilterButtons />
       </div>
 
-      {/* 2x2 GRIDS */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* 2x2 GRIDS - Reduced Heights */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         
-        {/* 1. Observability (CDN Requests / Function Invocations) */}
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <div className="flex justify-between items-center mb-6">
+        {/* 1. Observability */}
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <div className="flex justify-between items-center mb-4">
             <h3 className="font-bold text-sm">Observability</h3>
-            <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{timeframe.replace('_', ' ').toUpperCase()}</span>
+            <span className={`text-[10px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{timeframe.replace('_', ' ').toUpperCase()}</span>
           </div>
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
              <div className="flex justify-between items-center">
                <div>
-                 <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Tickets / Requests</p>
-                 <p className="text-xl font-bold mt-1">{observability.reduce((acc, curr) => acc + curr.requests, 0)}</p>
+                 <p className={`text-[10px] uppercase tracking-wider font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Tickets / Requests</p>
+                 <p className="text-lg font-bold">{observability.reduce((acc, curr) => acc + curr.requests, 0)}</p>
                </div>
-               <div className="w-1/2 h-12">
+               <div className="w-1/2 h-10">
                  <ResponsiveContainer width="100%" height="100%">
                    <LineChart data={observability}>
                      <Line type="monotone" dataKey="requests" stroke="#3b82f6" strokeWidth={2} dot={false} />
@@ -143,12 +143,12 @@ export default function SuperAdminDashboard() {
                </div>
              </div>
              
-             <div className="flex justify-between items-center border-t pt-4 border-slate-100 dark:border-slate-800">
+             <div className="flex justify-between items-center border-t pt-3 border-slate-100 dark:border-slate-800">
                <div>
-                 <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Function Invocations</p>
-                 <p className="text-xl font-bold mt-1">0</p>
+                 <p className={`text-[10px] uppercase tracking-wider font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Function Invocations</p>
+                 <p className="text-lg font-bold">0</p>
                </div>
-               <div className="w-1/2 h-12">
+               <div className="w-1/2 h-10">
                  <ResponsiveContainer width="100%" height="100%">
                    <LineChart data={observability}>
                      <Line type="monotone" dataKey="invocations" stroke="#3b82f6" strokeWidth={2} dot={false} />
@@ -157,12 +157,12 @@ export default function SuperAdminDashboard() {
                </div>
              </div>
 
-             <div className="flex justify-between items-center border-t pt-4 border-slate-100 dark:border-slate-800">
+             <div className="flex justify-between items-center border-t pt-3 border-slate-100 dark:border-slate-800">
                <div>
-                 <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Error Rate</p>
-                 <p className="text-xl font-bold mt-1 text-emerald-500">0%</p>
+                 <p className={`text-[10px] uppercase tracking-wider font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Error Rate</p>
+                 <p className="text-lg font-bold text-emerald-500">0%</p>
                </div>
-               <div className="w-1/2 h-12">
+               <div className="w-1/2 h-10">
                  <ResponsiveContainer width="100%" height="100%">
                    <LineChart data={observability}>
                      <Line type="monotone" dataKey="errors" stroke="#10b981" strokeWidth={2} dot={false} />
@@ -173,14 +173,14 @@ export default function SuperAdminDashboard() {
           </div>
         </div>
 
-        {/* 2. Users (Unique Pages / Queries) */}
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <div className="flex justify-between items-center mb-6">
+        {/* 2. Users */}
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <div className="flex justify-between items-center mb-4">
             <div>
-              <p className={`text-xs uppercase font-bold tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Users</p>
-              <h3 className="text-2xl font-bold flex items-center gap-2">
+              <p className={`text-[10px] uppercase font-bold tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Users</p>
+              <h3 className="text-xl font-bold flex items-center gap-2">
                 {kpis.active_users.toLocaleString()} 
-                <span className="text-xs font-medium text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">+12.4%</span>
+                <span className="text-[10px] font-medium text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">+12.4%</span>
               </h3>
             </div>
             <button className="text-[10px] bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded font-bold uppercase tracking-wide">
@@ -188,12 +188,12 @@ export default function SuperAdminDashboard() {
             </button>
           </div>
           
-          <div className="h-64">
+          <div className="h-40">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={userActivity}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#334155" : "#e2e8f0"} />
-                <XAxis dataKey="date" stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-                <YAxis stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+                <XAxis dataKey="date" stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} tick={{ fontSize: 9 }} />
+                <YAxis stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} tick={{ fontSize: 9 }} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Line type="monotone" dataKey="unique_pages" stroke="#3b82f6" strokeWidth={2} name="Unique Pages" />
                 <Line type="monotone" dataKey="unique_queries" stroke="#06b6d4" strokeWidth={2} name="Unique Queries" />
@@ -201,25 +201,25 @@ export default function SuperAdminDashboard() {
             </ResponsiveContainer>
           </div>
           
-          <div className="flex justify-center gap-4 mt-4 text-xs">
-            <div className="flex items-center gap-1.5">
-              <div className="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
+          <div className="flex justify-center gap-4 mt-2 text-[10px]">
+            <div className="flex items-center gap-1">
+              <div className="w-2 h-2 rounded-full bg-blue-500"></div>
               <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Unique pages</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2.5 h-2.5 rounded-full bg-cyan-500"></div>
+            <div className="flex items-center gap-1">
+              <div className="w-2 h-2 rounded-full bg-cyan-500"></div>
               <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Unique queries</span>
             </div>
           </div>
         </div>
 
-        {/* 3. Platform Utilization Trend (Existing) */}
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <div className="flex items-center gap-2 mb-6">
-            <TrendingUp className="text-indigo-500" size={20} />
-            <h2 className="text-lg font-bold">Platform Utilization Trend</h2>
+        {/* 3. Platform Utilization Trend */}
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <div className="flex items-center gap-2 mb-4">
+            <TrendingUp className="text-indigo-500" size={18} />
+            <h2 className="text-sm font-bold">Platform Utilization Trend</h2>
           </div>
-          <div className="h-64">
+          <div className="h-40">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={userActivity}>
                 <defs>
@@ -229,22 +229,22 @@ export default function SuperAdminDashboard() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#334155" : "#e2e8f0"} />
-                <XAxis dataKey="date" stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} />
-                <YAxis stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} />
+                <XAxis dataKey="date" stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} tick={{ fontSize: 9 }} />
+                <YAxis stroke={isDark ? "#94a3b8" : "#64748b"} tickLine={false} axisLine={false} tick={{ fontSize: 9 }} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Area type="monotone" dataKey="unique_pages" stroke="#6366f1" strokeWidth={3} fillOpacity={1} fill="url(#colorTickets)" />
+                <Area type="monotone" dataKey="unique_pages" stroke="#6366f1" strokeWidth={2} fillOpacity={1} fill="url(#colorTickets)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* 4. Tenants by Tier (Now Dynamic) */}
-        <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <h2 className="text-lg font-bold mb-6">Tenants by Tier</h2>
-          <div className="h-64">
+        {/* 4. Tenants by Tier */}
+        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+          <h2 className="text-sm font-bold mb-4">Tenants by Tier</h2>
+          <div className="h-40">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={tierData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
+                <Pie data={tierData} cx="50%" cy="50%" innerRadius={40} outerRadius={60} paddingAngle={5} dataKey="value">
                   {tierData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
@@ -253,10 +253,10 @@ export default function SuperAdminDashboard() {
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div className="flex justify-center gap-4 mt-2 text-sm">
+          <div className="flex justify-center gap-4 mt-1 text-[10px]">
             {tierData.map((t, i) => (
-              <div key={t.name} className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[i] }}></div>
+              <div key={t.name} className="flex items-center gap-1">
+                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS[i] }}></div>
                 <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>{t.name}</span>
               </div>
             ))}
