@@ -378,6 +378,7 @@ export default function SuperAdminLayout({ children }) {
              </button>
              <div>
                <h2 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{currentPageData.title}</h2>
+               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{currentPageData.description}</p>
              </div>
            </div>
 
