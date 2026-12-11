@@ -1,10 +1,31 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>noc-frontend</title>
+    <title>NOC Platform</title>
+    
+    <!-- THEME BLOCKING SCRIPT: Prevents flicker on refresh -->
+    <script>
+      (function() {
+        try {
+          // Check Super Admin Theme first
+          const saTheme = localStorage.getItem('super_admin_theme');
+          // Check Tenant Theme next
+          const tenantTheme = localStorage.getItem('theme');
+          
+          // Apply dark class if either is 'dark', or if neither is set (default to dark)
+          if (saTheme === 'dark' || tenantTheme === 'dark' || (!saTheme && !tenantTheme)) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

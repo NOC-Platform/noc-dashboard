@@ -3,18 +3,14 @@ import { createContext, useContext, useState, useEffect } from 'react';
 const SuperAdminThemeContext = createContext();
 
 export function SuperAdminThemeProvider({ children }) {
-  // Initialize theme from localStorage or default to dark
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('super_admin_theme') || 'dark';
   });
 
   useEffect(() => {
     const root = window.document.documentElement;
-    
-    // Save to local storage
     localStorage.setItem('super_admin_theme', theme);
     
-    // Apply the 'dark' class to the <html> tag
     if (theme === 'dark') {
       root.classList.add('dark');
       root.style.colorScheme = 'dark';
@@ -25,7 +21,20 @@ export function SuperAdminThemeProvider({ children }) {
   }, [theme]);
 
   const toggleTheme = () => {
-    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+    setTheme(prev => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      
+      // Instantly update the DOM to prevent flicker
+      const root = window.document.documentElement;
+      if (next === 'dark') {
+        root.classList.add('dark');
+        root.style.colorScheme = 'dark';
+      } else {
+        root.classList.remove('dark');
+        root.style.colorScheme = 'light';
+      }
+      return next;
+    });
   };
 
   return (
