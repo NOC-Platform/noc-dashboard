@@ -12,7 +12,6 @@ import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
-// Icon map for industries
 const ICON_MAP = {
   Wifi, Radio, ShieldCheck, Server, Network, Zap, Flame, Camera, Building,
   Sun: SunIcon, BatteryCharging, HeartPulse, Landmark, Cpu, Truck, TrainFront,
@@ -24,19 +23,16 @@ export default function SuperAdminLayout({ children }) {
   const location = useLocation();
   const { theme, toggleTheme } = useSuperAdminTheme();
   
-  // Sidebar state - Defaults to EXPANDED
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
   
   const [showOnboard, setShowOnboard] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [profile, setProfile] = useState({ full_name: 'Platform Owner', email: 'owner@nocplatform.com', avatar_url: null });
   
-  // Global Search State
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const searchRef = useRef(null);
 
-  // Auto-logout state
   const [showLogoutWarning, setShowLogoutWarning] = useState(false);
   const [countdown, setCountdown] = useState(15);
   const idleTimeoutRef = useRef(null);
@@ -45,11 +41,9 @@ export default function SuperAdminLayout({ children }) {
   const [showTenantMenu, setShowTenantMenu] = useState(location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'));
   const [showLogsMenu, setShowLogsMenu] = useState(location.pathname.startsWith('/super-admin/logs'));
   const [showSettingsMenu, setShowSettingsMenu] = useState(location.pathname.startsWith('/super-admin/settings'));
+  const [showIndustryMenu, setShowIndustryMenu] = useState(location.pathname.startsWith('/super-admin/industries') || location.pathname.startsWith('/super-admin/custom-industries'));
   
-  // Password visibility toggle
   const [showPassword, setShowPassword] = useState(false);
-  
-  // Industries list
   const [industries, setIndustries] = useState([]);
   
   const [form, setForm] = useState({
@@ -65,7 +59,6 @@ export default function SuperAdminLayout({ children }) {
   const token = localStorage.getItem('super_admin_token');
   const isDark = theme === 'dark';
 
-  // Close search dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (searchRef.current && !searchRef.current.contains(event.target)) {
@@ -76,7 +69,6 @@ export default function SuperAdminLayout({ children }) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // ─── FETCH PROFILE + LISTEN FOR UPDATES ───
   const fetchProfile = async () => {
     try {
       const res = await axios.get(`${API_URL}/super-admin/profile`, { headers: { Authorization: `Bearer ${token}` } });
@@ -91,7 +83,6 @@ export default function SuperAdminLayout({ children }) {
     return () => window.removeEventListener('profile-updated', fetchProfile);
   }, [token]);
 
-  // ─── LOAD PLATFORM DEFAULTS + INDUSTRIES WHEN ONBOARD MODAL OPENS ───
   useEffect(() => {
     if (!showOnboard) return;
     (async () => {
@@ -113,7 +104,6 @@ export default function SuperAdminLayout({ children }) {
     })();
   }, [showOnboard, token]);
 
-  // ─── AUTO LOGOUT ───
   const handleLogout = async () => {
     try {
       await axios.post(`${API_URL}/super-admin/logout`, {}, { headers: { Authorization: `Bearer ${token}` } });
@@ -219,7 +209,6 @@ export default function SuperAdminLayout({ children }) {
     finally { setLoading(false); }
   };
 
-  // Centralized Navigation Data (Used for Sidebar AND Search)
   const navItems = [
     { name: 'Dashboard', path: '/super-admin/dashboard', icon: <LayoutDashboard size={20} />, title: 'Dashboard', description: 'Overview of platform health, metrics, and recent activity.' },
     { 
@@ -249,7 +238,18 @@ export default function SuperAdminLayout({ children }) {
     },
     { name: 'Support Tickets', path: '/super-admin/support', icon: <LifeBuoy size={20} />, title: 'Support Tickets', description: 'Manage incoming requests and help tickets from tenants.' },
     { name: 'API Keys', path: '/super-admin/keys', icon: <Key size={20} />, title: 'API Keys', description: 'Manage Zabbix webhook API keys for all tenants.' },
-    { name: 'Industry Profiles', path: '/super-admin/industries', icon: <Briefcase size={20} />, title: 'Industry Profiles', description: 'Customize how the platform looks and feels for each industry. These profiles auto-apply when you onboard a new tenant.' },
+    { 
+      name: 'Industry Profiles', 
+      icon: <Briefcase size={20} />, 
+      isDropdown: true, 
+      isOpen: showIndustryMenu,
+      toggle: () => setShowIndustryMenu(!showIndustryMenu), 
+      isActive: location.pathname.startsWith('/super-admin/industries') || location.pathname.startsWith('/super-admin/custom-industries'), 
+      subItems: [
+        { name: 'Global Industry Profile', path: '/super-admin/industries', title: 'Global Industry Profile', description: 'Set the baseline modules, colors, and terminology for an industry.' }, 
+        { name: 'Custom Industry Profile', path: '/super-admin/custom-industries', title: 'Custom Industry Profile', description: 'Customize specific tenant sidebars and submenus.' }
+      ] 
+    },
     { 
       name: 'Platform Settings', 
       icon: <Settings size={20} />, 
@@ -265,19 +265,15 @@ export default function SuperAdminLayout({ children }) {
     },
   ];
 
-  // Flatten nav items for search
   const allSearchablePages = navItems.flatMap(item => {
     if (item.isDropdown) return item.subItems;
     return [{ name: item.name, path: item.path, title: item.title, description: item.description }];
   });
 
-  // Find current page data for the header
   const currentPageData = allSearchablePages.find(item => {
-    // Check if both pathname and search match exactly
     if (item.path.includes('?')) {
       return (location.pathname + location.search) === item.path;
     }
-    // If no search params in item, match pathname only (and ensure no search params are active that might conflict)
     if (!item.path.includes('?')) {
       return location.pathname === item.path && !location.search;
     }
@@ -292,7 +288,6 @@ export default function SuperAdminLayout({ children }) {
   return (
     <div className={`h-screen flex overflow-hidden font-sans transition-colors duration-300 ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
       
-      {/* SIDEBAR */}
       <aside className={`border-r flex flex-col transition-all duration-300 ease-in-out relative z-40 shrink-0 ${
         isSidebarExpanded ? 'w-64' : 'w-20'
       } ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
@@ -367,13 +362,10 @@ export default function SuperAdminLayout({ children }) {
         </nav>
       </aside>
 
-      {/* MAIN CONTENT AREA */}
       <main className={`flex-1 flex flex-col overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
         
-        {/* TOP HEADER */}
         <div className={`sticky top-0 z-30 flex justify-between items-center gap-6 px-8 py-4 border-b transition-colors duration-300 bg-white dark:bg-slate-900 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
            
-           {/* Left Side: Menu Icon & Title */}
            <div className="flex items-center gap-4">
              <button 
                onClick={() => setIsSidebarExpanded(!isSidebarExpanded)} 
@@ -387,10 +379,8 @@ export default function SuperAdminLayout({ children }) {
              </div>
            </div>
 
-           {/* Right Side: Search, Actions, Profile */}
            <div className="flex items-center gap-4">
              
-             {/* GLOBAL SEARCH */}
              <div className="relative w-72 hidden md:block" ref={searchRef}>
                <Search className={`absolute left-3 top-2.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} size={16} />
                <input 
@@ -404,7 +394,6 @@ export default function SuperAdminLayout({ children }) {
                  }`} 
                />
                
-               {/* Search Dropdown */}
                {showSearchDropdown && searchQuery.trim() !== '' && (
                  <div className={`absolute top-full left-0 right-0 mt-2 rounded-xl shadow-xl border z-50 overflow-hidden ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
                    {searchResults.length === 0 ? (
@@ -461,7 +450,6 @@ export default function SuperAdminLayout({ children }) {
         <div className="p-8 flex-1 overflow-y-auto">{children}</div>
       </main>
 
-      {/* AUTO LOGOUT WARNING MODAL */}
       {showLogoutWarning && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] p-4">
           <div className={`rounded-2xl shadow-2xl p-6 max-w-md w-full border ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
@@ -481,7 +469,6 @@ export default function SuperAdminLayout({ children }) {
         </div>
       )}
 
-      {/* ONBOARD MODAL */}
       {showOnboard && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
           <div className={`w-full max-w-2xl rounded-xl border shadow-2xl overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>

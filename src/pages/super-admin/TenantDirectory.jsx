@@ -2,12 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import {
   Building2, Search, MapPin, X, Activity, Users, Shield, Edit,
-  Download, Save, AlertTriangle, Info, CheckCircle, PowerOff, Power, Mail, Server, Trash2, ArrowLeft, LayoutGrid
+  Download, Save, AlertTriangle, Info, CheckCircle, PowerOff, Power, Mail, Server, Trash2, ArrowLeft
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import TenantSidebarCustomizer from './TenantSidebarCustomizer';
 
 export default function TenantDirectory() {
   const { theme } = useSuperAdminTheme();
@@ -32,24 +31,21 @@ export default function TenantDirectory() {
   });
   const [loadingAction, setLoadingAction] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
-  const [showSidebarCustomizer, setShowSidebarCustomizer] = useState(false);
 
   const modalRef = useRef(null);
   const isDark = theme === 'dark';
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
 
-  // ── FIX 2: Don't close tenant modal while customizer is open
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (showSidebarCustomizer) return;
       if (modalRef.current && !modalRef.current.contains(event.target)) {
         closeModal();
       }
     };
     if (isModalOpen) document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isModalOpen, showSidebarCustomizer]);
+  }, [isModalOpen]);
 
   const fetchTenants = async () => {
     try {
@@ -74,10 +70,8 @@ export default function TenantDirectory() {
     setTimeout(() => setIsModalOpen(true), 10);
   };
 
-  // ── FIX 3: Reset customizer flag on close
   const closeModal = () => {
     setIsModalOpen(false);
-    setShowSidebarCustomizer(false);
     setTimeout(() => {
       setSelectedTenant(null);
       setActiveAction(null);
@@ -412,14 +406,10 @@ export default function TenantDirectory() {
                       <button onClick={() => handleActionClick('logs')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Shield size={18} className="text-emerald-500" /> Security Logs</button>
                       <button onClick={() => handleActionClick('edit')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Edit size={18} className="text-orange-500" /> Edit Settings</button>
                       <button onClick={() => handleActionClick('health')} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}><Activity size={18} className="text-purple-500" /> API Health</button>
-                      <button onClick={() => setShowSidebarCustomizer(true)} className={`p-4 rounded-xl border flex items-center gap-3 text-sm font-medium transition-all ${isDark ? 'bg-slate-950 border-slate-800 hover:border-indigo-500' : 'bg-white border-slate-200 hover:border-indigo-500'}`}>
-                        <LayoutGrid size={18} className="text-indigo-500" /> Customize Sidebar
-                      </button>
                     </div>
                   ) : (
                     <div className={`p-6 rounded-xl border animate-fade-in ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
 
-                      {/* BREADCRUMB BACK BUTTON */}
                       <div className="flex justify-between items-center mb-6">
                         <button onClick={() => setActiveAction(null)} className={`flex items-center gap-2 text-sm font-medium transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}>
                           <ArrowLeft size={16} /> Back to Settings
@@ -444,7 +434,6 @@ export default function TenantDirectory() {
                             </button>
                           </div>
 
-                          {/* Fixed height h-96 (384px) to prevent it from growing indefinitely */}
                           <div className={`space-y-2 h-96 overflow-y-auto pr-2`}>
                             {logs.length === 0 ? <p className="text-sm text-slate-500">No logs found.</p> : logs.map((log, i) => {
                               const isSuccess = log.action.toLowerCase().includes('success') || log.action.toLowerCase().includes('login');
@@ -452,7 +441,6 @@ export default function TenantDirectory() {
 
                               return (
                                 <div key={i} className={`p-3 rounded border text-sm flex items-start gap-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-                                  {/* Icon Colors */}
                                   {isSuccess ? (
                                     <CheckCircle size={16} className="text-emerald-500 mt-0.5" />
                                   ) : isFailed ? (
@@ -463,7 +451,6 @@ export default function TenantDirectory() {
 
                                   <div className="flex-1">
                                     <div className="flex justify-between items-start">
-                                      {/* Action Title Colors */}
                                       <p className={`font-medium ${isSuccess ? 'text-emerald-500' : isFailed ? 'text-red-500' : (isDark ? 'text-white' : 'text-slate-900')}`}>
                                         {log.action.replace(/_/g, ' ').toUpperCase()}
                                       </p>
@@ -804,14 +791,6 @@ export default function TenantDirectory() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* ─── FIX 1: Customize Sidebar Drawer ─── */}
-      {showSidebarCustomizer && selectedTenant && (
-        <TenantSidebarCustomizer
-          tenant={selectedTenant}
-          onClose={() => setShowSidebarCustomizer(false)}
-        />
       )}
     </div>
   );
