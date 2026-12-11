@@ -45,7 +45,6 @@ export default function TenantEmail() {
     } catch (err) { alert('Failed to delete.'); }
   };
 
-  // Helper to describe the audience
   const getAudienceLabel = (c) => {
     if (!c.audience || c.audience.type === 'all') return 'All Tenants';
     if (c.audience.type === 'tenants') {
@@ -65,8 +64,8 @@ export default function TenantEmail() {
     return (
       <EmailBuilder 
         campaign={editingCampaign} 
-        tenants={tenants}
-        industries={industries}
+        tenants={tenants || []}
+        industries={industries || []}
         onBack={() => setEditingCampaign(null)} 
         onSave={fetchData}
         isTenantView={true}

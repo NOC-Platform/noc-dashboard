@@ -4,14 +4,17 @@ import { Save, Send, Paperclip, X, Eye, FileText, CheckCircle, AlertCircle, Tras
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { GLOBAL_TEMPLATES, TENANT_TEMPLATES } from './EmailTemplates';
 
-export default function EmailBuilder({ campaign, tenants, industries, onBack, onSave, isTenantView }) {
+export default function EmailBuilder({ campaign, tenants = [], industries = [], onBack, onSave, isTenantView }) {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
   const token = localStorage.getItem('super_admin_token');
 
+  // Ensure defaults
+  const initialAudience = campaign?.audience || { type: isTenantView ? 'tenants' : 'all', tenant_ids: [], industry_ids: [] };
+  
   const [form, setForm] = useState(campaign || {
     name: '', subject: '', html_body: '',
-    audience: { type: isTenantView ? 'tenants' : 'all', tenant_ids: [], industry_ids: [] },
+    audience: initialAudience,
     attachments: []
   });
   
@@ -63,6 +66,7 @@ export default function EmailBuilder({ campaign, tenants, industries, onBack, on
     const newColor = e.target.value;
     setThemeColor(newColor);
     if (form.html_body) {
+      // Simple heuristic: replace the old hex code with the new one
       const updatedHtml = form.html_body.replace(/#[0-9A-Fa-f]{6}/g, newColor);
       setForm(prev => ({ ...prev, html_body: updatedHtml }));
     }
@@ -83,12 +87,25 @@ export default function EmailBuilder({ campaign, tenants, industries, onBack, on
 
   const handleSave = async () => {
     if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and Body are required.');
-    if (isTenantView && form.audience?.type === 'tenants' && form.audience.tenant_ids.length === 0) return showMsg('error', 'Select at least one tenant.');
-    if (isTenantView && form.audience?.type === 'industries' && form.audience.industry_ids.length === 0) return showMsg('error', 'Select at least one industry.');
+    
+    // Validate targeting
+    if (isTenantView) {
+      if (form.audience.type === 'tenants' && form.audience.tenant_ids.length === 0) {
+        return showMsg('error', 'Please select at least one tenant.');
+      }
+      if (form.audience.type === 'industries' && form.audience.industry_ids.length === 0) {
+        return showMsg('error', 'Please select at least one industry.');
+      }
+    }
 
     setSaving(true);
     try {
-      const payload = { ...form, scope: isTenantView ? 'tenant' : 'global' };
+      const payload = { 
+        ...form, 
+        scope: isTenantView ? 'tenant' : 'global',
+        audience: form.audience 
+      };
+
       if (form.id) {
         await axios.put(`${API_URL}/email-services/campaigns/${form.id}`, payload, { headers: { Authorization: `Bearer ${token}` } });
       } else {
@@ -124,15 +141,13 @@ export default function EmailBuilder({ campaign, tenants, industries, onBack, on
   };
 
   const handleToggleAudience = (type, id) => {
-    const currentIds = type === 'tenants' ? form.audience.tenant_ids : form.audience.industry_ids;
+    const key = type === 'tenants' ? 'tenant_ids' : 'industry_ids';
+    const currentIds = form.audience[key] || [];
     const newIds = currentIds.includes(id) ? currentIds.filter(x => x !== id) : [...currentIds, id];
     
     setForm(prev => ({
       ...prev,
-      audience: {
-        ...prev.audience,
-        [type === 'tenants' ? 'tenant_ids' : 'industry_ids']: newIds
-      }
+      audience: { ...prev.audience, [key]: newIds }
     }));
   };
 
@@ -191,10 +206,10 @@ export default function EmailBuilder({ campaign, tenants, industries, onBack, on
               </select>
 
               {form.audience?.type === 'tenants' && (
-                <div className="max-h-40 overflow-y-auto space-y-1 p-1 border rounded bg-white dark:bg-slate-900 dark:border-slate-700">
-                  {tenants.map(t => (
+                <div className={`max-h-40 overflow-y-auto space-y-1 p-2 border rounded ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-300'}`}>
+                  {tenants.length === 0 ? <p className="text-xs text-slate-500">No tenants available.</p> : tenants.map(t => (
                     <label key={t.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded cursor-pointer text-sm">
-                      <input type="checkbox" checked={form.audience.tenant_ids.includes(t.id)} onChange={() => handleToggleAudience('tenants', t.id)} className="w-4 h-4" />
+                      <input type="checkbox" checked={form.audience.tenant_ids?.includes(t.id) || false} onChange={() => handleToggleAudience('tenants', t.id)} className="w-4 h-4" />
                       {t.company_name}
                     </label>
                   ))}
@@ -202,10 +217,10 @@ export default function EmailBuilder({ campaign, tenants, industries, onBack, on
               )}
 
               {form.audience?.type === 'industries' && (
-                <div className="max-h-40 overflow-y-auto space-y-1 p-1 border rounded bg-white dark:bg-slate-900 dark:border-slate-700">
-                  {industries.map(i => (
+                <div className={`max-h-40 overflow-y-auto space-y-1 p-2 border rounded ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-300'}`}>
+                  {industries.length === 0 ? <p className="text-xs text-slate-500">No industries available.</p> : industries.map(i => (
                     <label key={i.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded cursor-pointer text-sm">
-                      <input type="checkbox" checked={form.audience.industry_ids.includes(i.id)} onChange={() => handleToggleAudience('industries', i.id)} className="w-4 h-4" />
+                      <input type="checkbox" checked={form.audience.industry_ids?.includes(i.id) || false} onChange={() => handleToggleAudience('industries', i.id)} className="w-4 h-4" />
                       {i.name}
                     </label>
                   ))}
