@@ -143,13 +143,6 @@ export default function IndustryProfiles() {
 
   return (
     <div className="max-w-7xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Industry Profiles</h1>
-        <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          Customize how the platform looks and feels for each industry. These profiles auto-apply when you onboard a new tenant.
-        </p>
-      </div>
-
       {message.text && (
         <div className={`p-4 rounded-lg flex items-center gap-2 border ${message.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-500' : 'bg-red-500/10 border-red-500/50 text-red-500'}`}>
           {message.type === 'success' && <CheckCircle size={16} />} {message.text}

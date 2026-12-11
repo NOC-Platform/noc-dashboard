@@ -249,7 +249,7 @@ export default function SuperAdminLayout({ children }) {
     },
     { name: 'Support Tickets', path: '/super-admin/support', icon: <LifeBuoy size={20} />, title: 'Support Tickets', description: 'Manage incoming requests and help tickets from tenants.' },
     { name: 'API Keys', path: '/super-admin/keys', icon: <Key size={20} />, title: 'API Keys', description: 'Manage Zabbix webhook API keys for all tenants.' },
-    { name: 'Industry Profiles', path: '/super-admin/industries', icon: <Briefcase size={20} />, title: 'Industry Profiles', description: 'Customize how the platform looks and feels for each industry.' },
+    { name: 'Industry Profiles', path: '/super-admin/industries', icon: <Briefcase size={20} />, title: 'Industry Profiles', description: 'Customize how the platform looks and feels for each industry. These profiles auto-apply when you onboard a new tenant.' },
     { 
       name: 'Platform Settings', 
       icon: <Settings size={20} />, 
@@ -258,9 +258,9 @@ export default function SuperAdminLayout({ children }) {
       toggle: () => setShowSettingsMenu(!showSettingsMenu), 
       isActive: location.pathname.startsWith('/super-admin/settings'), 
       subItems: [
-        { name: 'Admin Profile', path: '/super-admin/settings/profile', title: 'Admin Profile', description: 'Manage your personal details and security.' }, 
-        { name: 'Global Config', path: '/super-admin/settings/config', title: 'Global Config', description: 'Configure global platform settings and maintenance mode.' }, 
-        { name: 'Platform Defaults', path: '/super-admin/settings/defaults', title: 'Platform Defaults', description: 'Set default onboarding values for new tenants.' }
+        { name: 'Admin Profile & Security', path: '/super-admin/settings/profile', title: 'Admin Profile & Security', description: 'Manage your personal details and security.' }, 
+        { name: 'Global Config & Settings', path: '/super-admin/settings/config', title: 'Global Config & Settings', description: 'Site identity, contact details, brand colours and sign-in screens.' }, 
+        { name: 'Platform Defaults', path: '/super-admin/settings/defaults', title: 'Platform Defaults', description: 'Configure what every new tenant automatically inherits when you onboard them.' }
       ] 
     },
   ];

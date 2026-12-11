@@ -162,11 +162,6 @@ export default function PlatformSettingsConfig() {
 
   return (
     <div className="max-w-6xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
-        <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Site identity, contact details, brand colours and sign-in screens.</p>
-      </div>
-
       <div className={`flex items-center gap-1 p-1 rounded-xl ${isDark ? 'bg-slate-900' : 'bg-slate-100'}`}>
         {TABS.map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === tab.id ? 'bg-white text-slate-900 shadow-sm' : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'}`}>

@@ -77,13 +77,6 @@ export default function ApiKeys() {
 
   return (
     <div className="space-y-6 relative">
-      <div>
-        <h1 className="text-2xl font-bold">API Keys</h1>
-        <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          Manage Zabbix integration keys for all tenants.
-        </p>
-      </div>
-
       <div className={`rounded-xl border flex flex-col overflow-hidden ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className={`hidden md:grid grid-cols-12 gap-4 px-6 py-3 text-xs font-bold uppercase tracking-wider border-b ${isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
           <div className="col-span-4">Tenant</div>
