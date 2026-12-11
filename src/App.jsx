@@ -31,6 +31,8 @@ import TenantSupport from './pages/TenantSupport';
 import MaintenanceGuard from './MaintenanceGuard';
 import CustomModulePlaceholder from './pages/CustomModulePlaceholder';
 import { TerminologyProvider } from './TerminologyContext';
+import GlobalEmail from './pages/super-admin/GlobalEmail';
+import TenantEmail from './pages/super-admin/TenantEmail';
 
 // ─── INDUSTRY PROFILES (SUPER ADMIN) ───
 import IndustryProfiles from './pages/super-admin/IndustryProfiles';
@@ -150,6 +152,9 @@ function App() {
 
             <Route path="/engineer/settings/profile" element={<ProtectedRoute><EngineerLayout><StaffSettings /></EngineerLayout></ProtectedRoute>} />
             <Route path="/engineer/settings/security" element={<ProtectedRoute><EngineerLayout><StaffSettings /></EngineerLayout></ProtectedRoute>} />
+
+            <Route path="/super-admin/email/global" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalEmail /></SuperAdminLayout></SuperAdminProtectedRoute>} />
+            <Route path="/super-admin/email/tenants" element={<SuperAdminProtectedRoute><SuperAdminLayout><TenantEmail /></SuperAdminLayout></SuperAdminProtectedRoute>} />
 
             <Route path="/custom/:moduleKey" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><CustomModulePlaceholder /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
 

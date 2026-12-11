@@ -6,7 +6,7 @@ import {
   LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert, Upload,
   Eye, EyeOff, RefreshCw, Briefcase, Wifi, Radio, ShieldCheck, Server, Network, Zap, Flame,
   Camera, Building, Sun as SunIcon, BatteryCharging, HeartPulse, Landmark, Cpu, Truck, TrainFront,
-  GraduationCap, Store, Factory, RadioTower, Search, Menu
+  GraduationCap, Store, Factory, RadioTower, Search, Menu, Mail
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -42,6 +42,7 @@ export default function SuperAdminLayout({ children }) {
   const [showLogsMenu, setShowLogsMenu] = useState(location.pathname.startsWith('/super-admin/logs'));
   const [showSettingsMenu, setShowSettingsMenu] = useState(location.pathname.startsWith('/super-admin/settings'));
   const [showIndustryMenu, setShowIndustryMenu] = useState(location.pathname.startsWith('/super-admin/industries') || location.pathname.startsWith('/super-admin/custom-industries'));
+  const [showEmailMenu, setShowEmailMenu] = useState(location.pathname.startsWith('/super-admin/email'));
 
   const [showPassword, setShowPassword] = useState(false);
   const [industries, setIndustries] = useState([]);
@@ -251,6 +252,18 @@ export default function SuperAdminLayout({ children }) {
       ]
     },
     {
+      name: 'Email Services',
+      icon: <Mail size={20} />,
+      isDropdown: true,
+      isOpen: showEmailMenu,
+      toggle: () => setShowEmailMenu(!showEmailMenu),
+      isActive: location.pathname.startsWith('/super-admin/email'),
+      subItems: [
+        { name: 'Global Email', path: '/super-admin/email/global', title: 'Global Email Broadcasts', description: 'Send newsletters and platform-wide announcements.' },
+        { name: 'Tenants Email', path: '/super-admin/email/tenants', title: 'Tenant Email Campaigns', description: 'Create custom, targeted emails for specific tenants.' }
+      ]
+    },
+    {
       name: 'Platform Settings',
       icon: <Settings size={20} />,
       isDropdown: true,
@@ -286,7 +299,6 @@ export default function SuperAdminLayout({ children }) {
   );
 
   return (
-    // FIX 1: Outer wrapper uses conditional instead of hardcoded bg
     <div className={`h-screen flex overflow-hidden font-sans ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
 
       <aside className={`border-r flex flex-col transition-all duration-300 ease-in-out relative z-40 shrink-0 ${isSidebarExpanded ? 'w-64' : 'w-20'
@@ -361,7 +373,6 @@ export default function SuperAdminLayout({ children }) {
 
       <main className={`flex-1 flex flex-col overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
 
-        {/* FIX 2: Header bar uses conditional instead of hardcoded bg-white dark:bg-slate-900 */}
         <div className={`sticky top-0 z-30 flex justify-between items-center gap-6 px-8 py-4 border-b transition-colors duration-300 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
 
           <div className="flex items-center gap-4">
