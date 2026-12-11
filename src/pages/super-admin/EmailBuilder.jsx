@@ -44,7 +44,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     setTimeout(() => setMessage({ type: '', text: '' }), 5000);
   };
 
-  // ── TOKEN GUARD ──
   const isValidToken = () => {
     if (!token || token === 'undefined' || token === 'null') {
       showMsg('error', 'Session expired. Please log out and log back in.');
@@ -98,6 +97,8 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
       if (form.id) {
         await axios.put(`${API_URL}/email-services/campaigns/${form.id}`, payload, { headers: { Authorization: `Bearer ${token}` } });
+        const refreshed = await axios.get(`${API_URL}/email-services/campaigns/${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        setForm(refreshed.data);
       } else {
         const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, { headers: { Authorization: `Bearer ${token}` } });
         setForm(prev => ({ ...prev, id: res.data.id }));
@@ -146,6 +147,42 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     } finally { setSending(false); }
   };
 
+  const handleSaveAndSend = async () => {
+    if (!isValidToken()) return;
+    if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and Body are required.');
+    
+    setSaving(true);
+    let campaignId = form.id;
+    
+    try {
+      const payload = { ...form, scope: isTenantView ? 'tenant' : 'global' };
+      
+      if (campaignId) {
+        await axios.put(`${API_URL}/email-services/campaigns/${campaignId}`, payload, { headers: { Authorization: `Bearer ${token}` } });
+      } else {
+        const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, { headers: { Authorization: `Bearer ${token}` } });
+        campaignId = res.data.id;
+        setForm(prev => ({ ...prev, id: campaignId }));
+      }
+      
+      if (!window.confirm(`Send to ${isTenantView ? 'selected recipients' : 'ALL TENANTS'}? This cannot be undone.`)) {
+        setSaving(false);
+        return;
+      }
+      
+      setSending(true);
+      const sendRes = await axios.post(`${API_URL}/email-services/campaigns/${campaignId}/send`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      showMsg('success', `Sent to ${sendRes.data.sent} recipients!`);
+      onSave();
+      setTimeout(() => onBack(), 2000);
+    } catch (err) {
+      showMsg('error', err.response?.data?.detail || 'Failed to save or send.');
+    } finally {
+      setSaving(false);
+      setSending(false);
+    }
+  };
+
   const handleToggleAudience = (type, id) => {
     const key = type === 'tenants' ? 'tenant_ids' : 'industry_ids';
     const currentIds = form.audience[key] || [];
@@ -157,10 +194,11 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     }));
   };
 
+  const isReadyToSend = !!(form.name && form.subject && form.html_body);
+
   return (
     <div className={`flex flex-col h-[calc(100vh-140px)] rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
       
-      {/* HEADER */}
       <div className={`p-4 border-b flex justify-between items-center shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
         <div className="flex items-center gap-3">
           <button onClick={onBack} className={`p-2 rounded-lg ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-600'}`}>
@@ -191,9 +229,15 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
           <button onClick={handleSave} disabled={saving} className="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-2 disabled:opacity-50">
             <Save size={16} /> {saving ? 'Saving...' : 'Save Draft'}
           </button>
-          {form.id && (
-            <button onClick={handleSendReal} disabled={sending} className="px-4 py-2 text-sm font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 disabled:opacity-50">
-              <Send size={16} /> {sending ? 'Sending...' : 'Send Now'}
+          
+          {isReadyToSend && (
+            <button 
+              onClick={form.id ? handleSendReal : handleSaveAndSend}
+              disabled={saving || sending}
+              className="px-4 py-2 text-sm font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 disabled:opacity-50"
+            >
+              <Send size={16} /> 
+              {sending ? 'Sending...' : saving ? 'Saving...' : 'Send Now'}
             </button>
           )}
         </div>
@@ -206,7 +250,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       )}
 
       <div className="flex flex-1 overflow-hidden">
-        {/* LEFT: EDITOR */}
         <div className={`w-1/2 p-6 overflow-y-auto border-r space-y-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           
           {isTenantView && (
@@ -307,7 +350,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
           </div>
         </div>
 
-        {/* RIGHT: PREVIEW */}
         <div className={`w-1/2 p-6 overflow-y-auto ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
           <div className="max-w-2xl mx-auto">
             <div className="bg-white rounded-lg shadow-xl overflow-hidden border border-gray-200">
@@ -322,7 +364,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         </div>
       </div>
 
-      {/* MODALS */}
       {showTemplateModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className={`w-full max-w-4xl rounded-xl shadow-2xl border overflow-hidden ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>

@@ -46,16 +46,14 @@ export default function TenantEmail() {
   };
 
   const getAudienceLabel = (c) => {
-    if (!c.audience || c.audience.type === 'all') return 'All Tenants';
+    if (!c.audience || !c.audience.type || c.audience.type === 'all') return 'All Tenants';
     if (c.audience.type === 'tenants') {
-      return c.audience.tenant_ids?.length > 0 
-        ? `${c.audience.tenant_ids.length} Tenant(s)` 
-        : 'No Tenants Selected';
+      const count = (c.audience.tenant_ids || []).length;
+      return count > 0 ? `${count} Tenant${count > 1 ? 's' : ''}` : 'No Tenants Selected';
     }
     if (c.audience.type === 'industries') {
-      return c.audience.industry_ids?.length > 0 
-        ? `${c.audience.industry_ids.length} Industry(s)` 
-        : 'No Industries Selected';
+      const count = (c.audience.industry_ids || []).length;
+      return count > 0 ? `${count} Industr${count > 1 ? 'ies' : 'y'}` : 'No Industries Selected';
     }
     return 'Custom Target';
   };
