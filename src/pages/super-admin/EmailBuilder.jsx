@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
-import { Save, Send, Paperclip, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft, LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette, ChevronDown, ChevronUp } from 'lucide-react';
+import { Save, Send, Paperclip, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft, LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette, ChevronDown, ChevronUp, Upload } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { GLOBAL_TEMPLATES, TENANT_TEMPLATES } from './EmailTemplates';
 
@@ -33,11 +33,12 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const templates = isTenantView ? TENANT_TEMPLATES : GLOBAL_TEMPLATES;
 
+  // Initialize editor content ONLY on mount
   useEffect(() => {
-    if (editorRef.current && form.html_body && editorRef.current.innerHTML !== form.html_body) {
+    if (editorRef.current && form.html_body) {
       editorRef.current.innerHTML = form.html_body;
     }
-  }, [form.html_body]);
+  }, []);
 
   const showMsg = (type, text) => {
     setMessage({ type, text });
@@ -54,21 +55,22 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const applyTemplate = (templateFn) => {
     const { subject, html } = templateFn({ companyName: 'NOC Platform', primaryColor: themeColor });
+    if (editorRef.current) editorRef.current.innerHTML = html;
     setForm(prev => ({ ...prev, subject, html_body: html, name: prev.name || 'New Campaign' }));
     setShowTemplateModal(false);
     showMsg('success', 'Template loaded.');
   };
 
-  const handleEditorChange = () => {
+  const syncEditorToState = () => {
     if (editorRef.current) {
       setForm(prev => ({ ...prev, html_body: editorRef.current.innerHTML }));
     }
   };
 
   const execCmd = (command, value = null) => {
-    document.execCommand(command, false, value);
     editorRef.current?.focus();
-    handleEditorChange();
+    document.execCommand(command, false, value);
+    syncEditorToState();
   };
 
   const handleFileUpload = (e) => {
@@ -88,17 +90,18 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     if (!isValidToken()) return;
     if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and Body are required.');
     
+    syncEditorToState(); // Ensure latest HTML is in form state
+    
     setSaving(true);
     try {
-      const payload = { 
-        ...form, 
-        scope: isTenantView ? 'tenant' : 'global',
-      };
+      const payload = { ...form, scope: isTenantView ? 'tenant' : 'global' };
 
       if (form.id) {
         await axios.put(`${API_URL}/email-services/campaigns/${form.id}`, payload, { headers: { Authorization: `Bearer ${token}` } });
+        // Fetch fresh data to confirm audience saved correctly
         const refreshed = await axios.get(`${API_URL}/email-services/campaigns/${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
         setForm(refreshed.data);
+        if (editorRef.current) editorRef.current.innerHTML = refreshed.data.html_body;
       } else {
         const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, { headers: { Authorization: `Bearer ${token}` } });
         setForm(prev => ({ ...prev, id: res.data.id }));
@@ -114,12 +117,13 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     if (!testEmail) return showMsg('error', 'Enter a test email address.');
     if (!isValidToken()) return;
 
+    syncEditorToState();
     setTesting(true);
     try {
       await axios.post(`${API_URL}/email-services/test-send`, {
         recipient_email: testEmail,
         subject: form.subject,
-        html_body: form.html_body,
+        html_body: editorRef.current?.innerHTML || form.html_body,
         text_body: '',
         attachments: form.attachments || [],
       }, { headers: { Authorization: `Bearer ${token}` } });
@@ -151,6 +155,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     if (!isValidToken()) return;
     if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and Body are required.');
     
+    syncEditorToState();
     setSaving(true);
     let campaignId = form.id;
     
@@ -217,7 +222,11 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
             <Palette size={16} className="text-slate-400" />
             <input type="color" value={themeColor} onChange={(e) => {
               setThemeColor(e.target.value);
-              setForm(prev => ({ ...prev, html_body: prev.html_body.replace(/#[0-9A-Fa-f]{6}/g, e.target.value) }));
+              if (editorRef.current) {
+                const newHtml = editorRef.current.innerHTML.replace(/#[0-9A-Fa-f]{6}/g, e.target.value);
+                editorRef.current.innerHTML = newHtml;
+                syncEditorToState();
+              }
             }} className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Theme Color" />
           </div>
           <button onClick={() => setShowTemplateModal(true)} className={`px-3 py-2 text-sm font-bold rounded-lg border flex items-center gap-2 ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>
@@ -317,37 +326,42 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
                 <option value="h4">Header 4</option>
                 <option value="h5">Header 5</option>
               </select>
-              <button onClick={() => execCmd('bold')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><Bold size={16} /></button>
-              <button onClick={() => execCmd('italic')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><Italic size={16} /></button>
-              <button onClick={() => execCmd('insertUnorderedList')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><List size={16} /></button>
-              <button onClick={() => execCmd('insertOrderedList')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><ListOrdered size={16} /></button>
-              <button onClick={() => { const url = prompt('Enter URL:'); if (url) execCmd('createLink', url); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><LinkIcon size={16} /></button>
+              <button onClick={() => execCmd('bold')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Bold"><Bold size={16} /></button>
+              <button onClick={() => execCmd('italic')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Italic"><Italic size={16} /></button>
+              <button onClick={() => execCmd('insertUnorderedList')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Bullet List"><List size={16} /></button>
+              <button onClick={() => execCmd('insertOrderedList')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Numbered List"><ListOrdered size={16} /></button>
+              <button onClick={() => { const url = prompt('Enter URL:'); if (url) execCmd('createLink', url); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Add Link"><LinkIcon size={16} /></button>
+              
+              {/* ATTACHMENTS MOVED HERE */}
+              <div className="w-px h-6 bg-slate-300 dark:bg-slate-700 mx-1"></div>
+              <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
+              <button onClick={() => fileInputRef.current?.click()} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1`} title="Upload Attachment">
+                <Upload size={16} />
+                {form.attachments?.length > 0 && <span className="text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 rounded-full px-1.5">{form.attachments.length}</span>}
+              </button>
             </div>
             
             <div 
               ref={editorRef}
               contentEditable
-              onInput={handleEditorChange}
+              onInput={syncEditorToState}
               className={`p-4 min-h-[300px] outline-none text-sm overflow-y-auto ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
               style={{ fontFamily: 'sans-serif' }}
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-2">Attachments</label>
-            <div className="flex flex-col gap-2">
-              {form.attachments?.map((a, i) => (
+          {/* ATTACHMENT LIST BELOW EDITOR */}
+          {form.attachments?.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Attached Files</p>
+              {form.attachments.map((a, i) => (
                 <div key={i} className={`flex justify-between items-center p-2 rounded border ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
                   <div className="flex items-center gap-2 text-sm"><FileText size={14} className="text-slate-400" /> <span className="truncate max-w-[250px]">{a.filename}</span></div>
                   <button onClick={() => setForm(prev => ({ ...prev, attachments: prev.attachments.filter((_, idx) => idx !== i) }))} className="text-red-500 hover:text-red-400 p-1"><Trash2 size={14} /></button>
                 </div>
               ))}
-              <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
-              <button onClick={() => fileInputRef.current?.click()} className={`w-full py-3 border-2 border-dashed rounded-lg flex items-center justify-center gap-2 text-sm font-medium ${isDark ? 'border-slate-700 text-slate-400 hover:border-slate-500' : 'border-slate-300 text-slate-500 hover:border-slate-400'}`}>
-                <Paperclip size={16} /> Upload Attachment (Max 3MB)
-              </button>
             </div>
-          </div>
+          )}
         </div>
 
         <div className={`w-1/2 p-6 overflow-y-auto ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
