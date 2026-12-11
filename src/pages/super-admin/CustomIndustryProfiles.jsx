@@ -44,13 +44,13 @@ export default function CustomIndustryProfiles() {
   if (loading) return <div className="p-8 text-center text-slate-500">Loading data...</div>;
 
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="max-w-full space-y-6">
       <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
         <h2 className="font-bold mb-4 flex items-center gap-2">
           <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-500 text-white text-xs">1</span> 
           Select Industry
         </h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           {industries.map(ind => (
             <button
               key={ind.id}

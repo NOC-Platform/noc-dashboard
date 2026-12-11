@@ -92,7 +92,6 @@ export default function IndustryProfiles() {
         custom_fields: editing.custom_fields,
         default_colors: editing.default_colors,
         custom_modules: editing.custom_modules || [],
-        // modules_config is intentionally NOT saved here anymore
       }, { headers: { Authorization: `Bearer ${token}` } });
       flash('success', `Industry "${editing.name}" saved!`);
       setEditing(null);
@@ -141,7 +140,7 @@ export default function IndustryProfiles() {
   if (loading) return <div className="p-8 text-center text-slate-500">Loading industries...</div>;
 
   return (
-    <div className="max-w-7xl space-y-6">
+    <div className="max-w-full space-y-6">
       {message.text && (
         <div className={`p-4 rounded-lg flex items-center gap-2 border ${message.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-500' : 'bg-red-500/10 border-red-500/50 text-red-500'}`}>
           {message.type === 'success' && <CheckCircle size={16} />} {message.text}
@@ -161,7 +160,7 @@ export default function IndustryProfiles() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {filteredIndustries.map((industry) => {
           const IconComponent = ICON_MAP[industry.icon] || Briefcase;
           const primaryColor = industry.default_colors?.primary_color || '#6366F1';
@@ -335,7 +334,6 @@ export default function IndustryProfiles() {
                     </div>
                   </div>
 
-                  {/* Custom Modules (unchanged) */}
                   <div className={`pt-6 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                     <div className="flex justify-between items-center mb-3">
                       <div>
