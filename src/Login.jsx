@@ -129,19 +129,18 @@ export default function Login() {
       ];
 
   const featureIcons = [<Activity className="w-4 h-4 text-white" />, <Zap className="w-4 h-4 text-white" />, <Shield className="w-4 h-4 text-white" />];
-  const hasHeroImage = !!tenant?.login_hero_image_url;
 
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-      {/* LEFT PANEL — image covers panel; text sits directly on the image */}
+      {/* LEFT PANEL — image covers panel; text sits in glass card */}
       <div
         className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${
-          hasHeroImage
+          tenant?.login_hero_image_url
             ? 'bg-slate-900'
             : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'
         }`}
         style={
-          hasHeroImage
+          tenant?.login_hero_image_url
             ? {
                 backgroundImage: `url(${tenant.login_hero_image_url})`,
                 backgroundSize: 'cover',
@@ -151,13 +150,13 @@ export default function Login() {
             : {}
         }
       >
-        {/* Subtle gradient overlay to make text readable over any image */}
-        {hasHeroImage && (
-          <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/30 to-black/60 pointer-events-none" />
+        {/* Light tint for contrast, only when image exists */}
+        {tenant?.login_hero_image_url && (
+          <div className="absolute inset-0 bg-black/30" />
         )}
 
         {/* Decorative SVG in gradient mode only */}
-        {!hasHeroImage && (
+        {!tenant?.login_hero_image_url && (
           <div className="absolute inset-0 opacity-20">
             <svg width="100%" height="100%">
               <circle cx="15%" cy="20%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3s' }} />
@@ -181,31 +180,31 @@ export default function Login() {
               </div>
             )}
             <div>
-              <p className="text-white font-bold text-lg leading-tight drop-shadow-md">{tenant?.company_name || 'NOC Platform'}</p>
-              <p className="text-white/80 text-xs drop-shadow-md">Network Operations Center</p>
+              <p className="text-white font-bold text-lg leading-tight">{tenant?.company_name || 'NOC Platform'}</p>
+              <p className="text-blue-100 text-xs">Network Operations Center</p>
             </div>
           </div>
 
-          {/* Text content — no glass card, sits directly on image */}
-          <div className="max-w-md">
-            <h1 className="text-5xl font-black text-white mb-6 leading-tight drop-shadow-lg">{heading}</h1>
-            <p className="text-white/90 text-lg mb-8 drop-shadow-md">{subheading}</p>
+          {/* Glass content card */}
+          <div className={`max-w-md ${tenant?.login_hero_image_url ? 'bg-black/40 backdrop-blur-md border border-white/10 rounded-2xl p-8' : ''}`}>
+            <h1 className="text-5xl font-black text-white mb-6 leading-tight">{heading}</h1>
+            <p className="text-blue-100 text-lg mb-8">{subheading}</p>
             <div className="space-y-4">
               {features.slice(0, 3).map((f, i) => (
                 <div key={i} className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-white/20 backdrop-blur-sm border border-white/20 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
                     {featureIcons[i] || featureIcons[0]}
                   </div>
                   <div>
-                    <p className="text-white font-semibold drop-shadow-md">{f.title}</p>
-                    <p className="text-white/85 text-sm drop-shadow-md">{f.description}</p>
+                    <p className="text-white font-semibold">{f.title}</p>
+                    <p className="text-blue-100 text-sm">{f.description}</p>
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="text-white/70 text-xs drop-shadow-md">
+          <div className="text-blue-100 text-xs">
             © {new Date().getFullYear()} {tenant?.company_name || 'NOC Platform'} · All rights reserved
           </div>
         </div>
