@@ -4,38 +4,39 @@ import { LayoutDashboard, Users, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X,
 import { ThemeContext } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
 import { getRoutesForModule, isKnownPath } from './config/knownRoutes';
+import { useTerminology } from './TerminologyContext';
 
-const MODULE_META = {
-  dashboard:    { name: 'Dashboard',       icon: <LayoutDashboard size={20} />, defaultDesc: 'Overview of platform health, metrics, and recent activity.' },
-  jobs:         { name: 'Jobs',            icon: <Wrench size={20} />, defaultDesc: 'Manage open tickets, alerts, and assignments.' },
-  engineers:    { name: 'Engineers',       icon: <Users size={20} />, defaultDesc: 'Manage field engineers and assignments.' },
-  dispatchers:  { name: 'Dispatcher Mgmt', icon: <UserCog size={20} />, defaultDesc: 'Manage dispatchers and activity.' },
-  analytics:    { name: 'Analytics',       icon: <BarChart2 size={20} />, defaultDesc: 'View platform analytics and metrics.' },
-  performance:  { name: 'Performance',     icon: <TrendingUp size={20} />, defaultDesc: 'Track engineer and platform performance.' },
-  sla:          { name: 'SLA Reports',     icon: <AlertTriangle size={20} />, defaultDesc: 'View SLA breaches and reports.' },
-  customers:    { name: 'Customers',       icon: <Building size={20} />, defaultDesc: 'Manage customer accounts and billing.' },
-  logs:         { name: 'System Logs',     icon: <FileText size={20} />, defaultDesc: 'View system audit logs and events.' },
-  support:      { name: 'Support',         icon: <LifeBuoy size={20} />, defaultDesc: 'Manage support tickets and requests.' },
-  settings:     { name: 'Settings',        icon: <Settings size={20} />, defaultDesc: 'Configure account and platform settings.' },
-};
+const getModuleMeta = (t) => ({
+  dashboard: { name: t('dashboard', 'Dashboard'), icon: <LayoutDashboard size={20} />, defaultDesc: 'Overview of platform health, metrics, and recent activity.' },
+  jobs: { name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, defaultDesc: `Manage ${t('tickets', 'tickets')}, alerts, and assignments.` },
+  engineers: { name: t('engineers', 'Engineers'), icon: <Users size={20} />, defaultDesc: `Manage ${t('engineers', 'engineers')} and assignments.` },
+  dispatchers: { name: t('dispatcher', 'Dispatcher'), icon: <UserCog size={20} />, defaultDesc: `Manage ${t('dispatcher', 'dispatcher')} activity.` },
+  analytics: { name: 'Analytics', icon: <BarChart2 size={20} />, defaultDesc: 'View platform analytics and metrics.' },
+  performance: { name: 'Performance', icon: <TrendingUp size={20} />, defaultDesc: `Track ${t('engineers', 'engineer')} and platform performance.` },
+  sla: { name: 'SLA Reports', icon: <AlertTriangle size={20} />, defaultDesc: 'View SLA breaches and reports.' },
+  customers: { name: t('customers', 'Customers'), icon: <Building size={20} />, defaultDesc: `Manage ${t('customers', 'customer')} accounts and billing.` },
+  logs: { name: 'System Logs', icon: <FileText size={20} />, defaultDesc: 'View system audit logs and events.' },
+  support: { name: 'Support', icon: <LifeBuoy size={20} />, defaultDesc: 'Manage support requests.' },
+  settings: { name: 'Settings', icon: <Settings size={20} />, defaultDesc: 'Configure account and platform settings.' },
+});
 
-const ROUTE_META = {
-  '/jobs': { title: 'Active Jobs', desc: 'Manage open tickets, alerts, and assignments.' },
-  '/pending-jobs': { title: 'Pending Jobs', desc: 'View jobs waiting to be dispatched.' },
-  '/closed-jobs': { title: 'Closed Jobs', desc: 'View resolved and archived jobs.' },
-  '/admin': { title: 'Engineers', desc: 'Manage field engineers.' },
-  '/dispatchers': { title: 'Dispatchers', desc: 'Manage dispatcher accounts.' },
-  '/dispatcher-activity': { title: 'Dispatcher Activity', desc: 'Monitor dispatcher actions.' },
+const getRouteMeta = (t) => ({
+  '/jobs': { title: `Active ${t('jobs', 'Jobs')}`, desc: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
+  '/pending-jobs': { title: `Pending ${t('jobs', 'Jobs')}`, desc: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
+  '/closed-jobs': { title: `Closed ${t('jobs', 'Jobs')}`, desc: `Resolved and archived ${t('jobs', 'jobs')}.` },
+  '/admin': { title: t('engineers', 'Engineers'), desc: `Manage field ${t('engineers', 'engineers')}.` },
+  '/dispatchers': { title: t('dispatcher', 'Dispatchers'), desc: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
+  '/dispatcher-activity': { title: `${t('dispatcher', 'Dispatcher')} Activity`, desc: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
   '/analytics': { title: 'Analytics', desc: 'View platform analytics.' },
-  '/performance': { title: 'Performance', desc: 'Track engineer performance.' },
+  '/performance': { title: 'Performance', desc: `Track ${t('engineers', 'engineer')} performance.` },
   '/sla': { title: 'SLA Reports', desc: 'View SLA breaches.' },
-  '/customers': { title: 'Customers', desc: 'Manage customer accounts.' },
+  '/customers': { title: t('customers', 'Customers'), desc: `Manage ${t('customers', 'customer')} accounts.` },
   '/logs': { title: 'System Logs', desc: 'View audit logs.' },
   '/support': { title: 'Support', desc: 'Manage support tickets.' },
   '/settings/profile': { title: 'Profile & Branding', desc: 'Manage your personal details.' },
   '/settings/subscription': { title: 'Subscription', desc: 'Manage subscription plans.' },
   '/settings/security': { title: 'Security & MFA', desc: 'Manage security settings.' },
-};
+});
 
 export default function AdminLayout({ children }) {
   const navigate = useNavigate();
@@ -47,7 +48,7 @@ export default function AdminLayout({ children }) {
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
   const [modulesConfig, setModulesConfig] = useState([]);
   const [enabledModules, setEnabledModules] = useState([]);
-  const [customModules, setCustomModules] = useState([]);  // NEW
+  const [customModules, setCustomModules] = useState([]);
   const [tenant, setTenant] = useState(() => {
     try { const c = localStorage.getItem('tenant_branding'); if (c) return JSON.parse(c); } catch (e) { }
     return { company_name: 'NOC Platform', logo_url: null, primary_color: '#2563EB', secondary_color: '#1E40AF' };
@@ -55,6 +56,7 @@ export default function AdminLayout({ children }) {
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
+  const { t } = useTerminology();
 
   useEffect(() => {
     (async () => {
@@ -82,7 +84,6 @@ export default function AdminLayout({ children }) {
           document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
           document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
 
-          // NEW: Store custom modules from industry
           setCustomModules(data.custom_modules || []);
 
           const customCfg = data.custom_profile?.modules_config;
@@ -143,11 +144,10 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // ── STRICT NAVIGATION BUILDER WITH CUSTOM MODULE SUPPORT ──
   const buildNav = () => {
-    const standardKeys = new Set(Object.keys(MODULE_META));
+    const MODULE_META = getModuleMeta(t);
+    const ROUTE_META = getRouteMeta(t);
 
-    // Step 1: Build custom module metadata map
     const customMeta = {};
     customModules.forEach(cm => {
       customMeta[cm.key] = {
@@ -158,7 +158,6 @@ export default function AdminLayout({ children }) {
       };
     });
 
-    // Step 2: Merge into a unified meta lookup
     const allMeta = { ...MODULE_META, ...customMeta };
 
     if (modulesConfig.length > 0) {
@@ -166,10 +165,10 @@ export default function AdminLayout({ children }) {
         .filter(m => m.enabled)
         .map(m => {
           const meta = allMeta[m.key];
-          if (!meta) return null; // Skip unknown keys
+          if (!meta) return null;
 
           const customName = m.custom_name || meta.name;
-          
+
           const submenu = (m.submenu || [])
             .filter(s => s.enabled !== false && isKnownPath(s.path))
             .map(s => {
@@ -184,11 +183,9 @@ export default function AdminLayout({ children }) {
           if (submenu.length > 0) {
             return { name: customName, icon: meta.icon, module: m.key, subModules: submenu };
           }
-          
-          // Custom modules → navigate to /custom/{key}
-          // Standard modules → use first known route
+
           const path = meta.custom ? `/custom/${m.key}` : (getRoutesForModule(m.key)[0]?.path || '/dashboard');
-          
+
           return {
             name: customName,
             path: path,
@@ -198,38 +195,44 @@ export default function AdminLayout({ children }) {
             description: meta.defaultDesc
           };
         })
-        .filter(Boolean); // Remove nulls
+        .filter(Boolean);
     }
 
-    // Fallback nav (no modules_config)
+    // Fallback nav — fully translated
     return [
-      { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: 'Dashboard', description: 'Overview of platform health, metrics, and recent activity.' },
-      { name: 'Jobs', icon: <Wrench size={20} />, module: 'jobs', subModules: [
-        { name: 'Active Jobs', path: '/jobs', description: 'Manage open tickets, alerts, and assignments.' },
-        { name: 'Pending Jobs', path: '/pending-jobs', description: 'View jobs waiting to be dispatched.' },
-        { name: 'Closed Jobs', path: '/closed-jobs', description: 'View resolved and archived jobs.' },
-      ]},
-      { name: 'Engineers', path: '/admin', icon: <Users size={20} />, module: 'engineers', title: 'Engineers', description: 'Manage field engineers and assignments.' },
-      { name: 'Dispatcher Mgmt', icon: <UserCog size={20} />, module: 'dispatchers', subModules: [
-        { name: 'Dispatchers', path: '/dispatchers', description: 'Manage dispatcher accounts.' },
-        { name: 'Dispatcher Activity', path: '/dispatcher-activity', description: 'Monitor dispatcher actions.' },
-      ]},
+      { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
+      {
+        name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
+          { name: `Active ${t('jobs', 'Jobs')}`, path: '/jobs', description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
+          { name: `Pending ${t('jobs', 'Jobs')}`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
+          { name: `Closed ${t('jobs', 'Jobs')}`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
+        ]
+      },
+      { name: t('engineers', 'Engineers'), path: '/admin', icon: <Users size={20} />, module: 'engineers', title: t('engineers', 'Engineers'), description: `Manage field ${t('engineers', 'engineers')} and assignments.` },
+      {
+        name: `${t('dispatcher', 'Dispatcher')} Mgmt`, icon: <UserCog size={20} />, module: 'dispatchers', subModules: [
+          { name: t('dispatcher', 'Dispatchers'), path: '/dispatchers', description: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
+          { name: `${t('dispatcher', 'Dispatcher')} Activity`, path: '/dispatcher-activity', description: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
+        ]
+      },
       { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics', title: 'Analytics', description: 'View platform analytics and metrics.' },
-      { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance', title: 'Performance', description: 'Track engineer and platform performance.' },
+      { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance', title: 'Performance', description: `Track ${t('engineers', 'engineer')} and platform performance.` },
       { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla', title: 'SLA Reports', description: 'View SLA breaches and reports.' },
-      { name: 'Customers', path: '/customers', icon: <Building size={20} />, module: 'customers', title: 'Customers', description: 'Manage customer accounts and billing.' },
+      { name: t('customers', 'Customers'), path: '/customers', icon: <Building size={20} />, module: 'customers', title: t('customers', 'Customers'), description: `Manage ${t('customers', 'customer')} accounts and billing.` },
       { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs', title: 'System Logs', description: 'View system audit logs and events.' },
       { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support', title: 'Support', description: 'Manage support tickets and requests.' },
-      { name: 'Settings', icon: <Settings size={20} />, module: 'settings', subModules: [
-        { name: 'Profile & Branding', path: '/settings/profile', description: 'Manage your personal details.' },
-        { name: 'Subscription', path: '/settings/subscription', description: 'Manage subscription plans.' },
-        { name: 'Security & MFA', path: '/settings/security', description: 'Manage security settings.' },
-      ]},
+      {
+        name: 'Settings', icon: <Settings size={20} />, module: 'settings', subModules: [
+          { name: 'Profile & Branding', path: '/settings/profile', description: 'Manage your personal details.' },
+          { name: 'Subscription', path: '/settings/subscription', description: 'Manage subscription plans.' },
+          { name: 'Security & MFA', path: '/settings/security', description: 'Manage security settings.' },
+        ]
+      },
     ];
   };
 
   const allAdminNav = buildNav();
-  
+
   const adminNav = enabledModules.length > 0
     ? allAdminNav.filter(item => enabledModules.includes(item.module))
     : allAdminNav;
