@@ -243,7 +243,7 @@ export default function SuperAdminLayout({ children }) {
       toggle: () => setShowLogsMenu(!showLogsMenu), 
       isActive: location.pathname.startsWith('/super-admin/logs'), 
       subItems: [
-        { name: 'System Logs', path: '/super-admin/logs', title: 'Tenant Logs', description: 'Monitor platform-wide events, security alerts, and Super Admin activity.' }, 
+        { name: 'System Logs', path: '/super-admin/logs', title: 'System Logs', description: 'Monitor platform-wide events, security alerts, and Super Admin activity.' }, 
         { name: 'Tenant Logs', path: '/super-admin/logs?tab=tenant', title: 'Tenant Logs', description: 'Monitor platform-wide errors, security alerts, and issues for all tenants.' }
       ] 
     },
