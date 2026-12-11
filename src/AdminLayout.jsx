@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X, CheckCircle, BarChart2, Building, FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity, UserCog, ChevronDown, LifeBuoy } from 'lucide-react';
+import { LayoutDashboard, Users, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X, CheckCircle, BarChart2, Building, FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity, UserCog, ChevronDown, LifeBuoy, Boxes } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
 import { getRoutesForModule, isKnownPath } from './config/knownRoutes';
@@ -47,6 +47,7 @@ export default function AdminLayout({ children }) {
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
   const [modulesConfig, setModulesConfig] = useState([]);
   const [enabledModules, setEnabledModules] = useState([]);
+  const [customModules, setCustomModules] = useState([]);  // NEW
   const [tenant, setTenant] = useState(() => {
     try { const c = localStorage.getItem('tenant_branding'); if (c) return JSON.parse(c); } catch (e) { }
     return { company_name: 'NOC Platform', logo_url: null, primary_color: '#2563EB', secondary_color: '#1E40AF' };
@@ -80,6 +81,9 @@ export default function AdminLayout({ children }) {
           document.documentElement.style.setProperty('--tenant-heading', newTenant.heading_color);
           document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
           document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
+
+          // NEW: Store custom modules from industry
+          setCustomModules(data.custom_modules || []);
 
           const customCfg = data.custom_profile?.modules_config;
           const industryModules = data.industry_profile?.enabled_modules;
@@ -139,13 +143,31 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
+  // ── STRICT NAVIGATION BUILDER WITH CUSTOM MODULE SUPPORT ──
   const buildNav = () => {
+    const standardKeys = new Set(Object.keys(MODULE_META));
+
+    // Step 1: Build custom module metadata map
+    const customMeta = {};
+    customModules.forEach(cm => {
+      customMeta[cm.key] = {
+        name: cm.label,
+        icon: <Boxes size={20} />,
+        defaultDesc: `${cm.label} module`,
+        custom: true
+      };
+    });
+
+    // Step 2: Merge into a unified meta lookup
+    const allMeta = { ...MODULE_META, ...customMeta };
+
     if (modulesConfig.length > 0) {
       return modulesConfig
         .filter(m => m.enabled)
-        .filter(m => MODULE_META[m.key])
         .map(m => {
-          const meta = MODULE_META[m.key];
+          const meta = allMeta[m.key];
+          if (!meta) return null; // Skip unknown keys
+
           const customName = m.custom_name || meta.name;
           
           const submenu = (m.submenu || [])
@@ -163,20 +185,23 @@ export default function AdminLayout({ children }) {
             return { name: customName, icon: meta.icon, module: m.key, subModules: submenu };
           }
           
-          const fallbackPath = getRoutesForModule(m.key)[0]?.path || '/dashboard';
-          const fallbackRouteMeta = ROUTE_META[fallbackPath] || { title: meta.name, desc: meta.defaultDesc };
+          // Custom modules → navigate to /custom/{key}
+          // Standard modules → use first known route
+          const path = meta.custom ? `/custom/${m.key}` : (getRoutesForModule(m.key)[0]?.path || '/dashboard');
           
           return {
             name: customName,
-            path: fallbackPath,
+            path: path,
             icon: meta.icon,
             module: m.key,
-            title: fallbackRouteMeta.title,
-            description: fallbackRouteMeta.desc
+            title: customName,
+            description: meta.defaultDesc
           };
-        });
+        })
+        .filter(Boolean); // Remove nulls
     }
 
+    // Fallback nav (no modules_config)
     return [
       { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: 'Dashboard', description: 'Overview of platform health, metrics, and recent activity.' },
       { name: 'Jobs', icon: <Wrench size={20} />, module: 'jobs', subModules: [
@@ -219,11 +244,10 @@ export default function AdminLayout({ children }) {
     return item?.subModules?.some(s => s.path === location.pathname) || false;
   };
 
-  // Find the current page title & description for the header
   const currentPageData = (() => {
     for (const item of adminNav) {
       if (item.path === location.pathname) {
-        return { title: item.title || item.name, description: item.description || MODULE_META[item.module]?.defaultDesc };
+        return { title: item.title || item.name, description: item.description || '' };
       }
       if (item.subModules) {
         const matchedSub = item.subModules.find(s => s.path === location.pathname);
