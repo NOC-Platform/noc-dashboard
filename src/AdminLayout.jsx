@@ -3,16 +3,33 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Users, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X, CheckCircle, BarChart2, Building, FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity, UserCog, ChevronDown, LifeBuoy } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
+import { getRoutesForModule, isKnownPath } from './config/knownRoutes';
+
+const MODULE_META = {
+  dashboard:    { name: 'Dashboard',       icon: <LayoutDashboard size={20} /> },
+  jobs:         { name: 'Jobs',            icon: <Wrench size={20} /> },
+  'pending-jobs': { name: 'Pending Jobs',  icon: <Clock size={20} /> },
+  'closed-jobs': { name: 'Closed Jobs',    icon: <CheckCircle size={20} /> },
+  engineers:    { name: 'Engineers',       icon: <Users size={20} /> },
+  dispatchers:  { name: 'Dispatcher Mgmt', icon: <UserCog size={20} /> },
+  analytics:    { name: 'Analytics',       icon: <BarChart2 size={20} /> },
+  performance:  { name: 'Performance',     icon: <TrendingUp size={20} /> },
+  sla:          { name: 'SLA Reports',     icon: <AlertTriangle size={20} /> },
+  customers:    { name: 'Customers',       icon: <Building size={20} /> },
+  logs:         { name: 'System Logs',     icon: <FileText size={20} /> },
+  support:      { name: 'Support',         icon: <LifeBuoy size={20} /> },
+  settings:     { name: 'Settings',        icon: <Settings size={20} /> },
+};
 
 export default function AdminLayout({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [dispatcherMenuOpen, setDispatcherMenuOpen] = useState(false);
-  const [settingsMenuOpen, setSettingsMenuOpen] = useState(location.pathname.startsWith('/settings'));
+  const [openDropdowns, setOpenDropdowns] = useState({});
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
+  const [modulesConfig, setModulesConfig] = useState([]);
   const [enabledModules, setEnabledModules] = useState([]);
   const [tenant, setTenant] = useState(() => {
     try { const c = localStorage.getItem('tenant_branding'); if (c) return JSON.parse(c); } catch (e) { }
@@ -22,6 +39,7 @@ export default function AdminLayout({ children }) {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
+  // ── Fetch tenant branding + modules
   useEffect(() => {
     (async () => {
       try {
@@ -48,10 +66,18 @@ export default function AdminLayout({ children }) {
           document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
           document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
 
-          const modules = data.industry_profile?.enabled_modules;
-          if (Array.isArray(modules) && modules.length > 0) {
-            setEnabledModules(modules);
+          // Prefer custom_profile → fall back to industry_profile
+          const customCfg = data.custom_profile?.modules_config;
+          const industryModules = data.industry_profile?.enabled_modules;
+
+          if (Array.isArray(customCfg) && customCfg.length > 0) {
+            setModulesConfig(customCfg);
+            setEnabledModules(customCfg.filter(m => m.enabled).map(m => m.key));
+          } else if (Array.isArray(industryModules) && industryModules.length > 0) {
+            setModulesConfig([]);
+            setEnabledModules(industryModules);
           } else {
+            setModulesConfig([]);
             setEnabledModules([]);
           }
         }
@@ -85,7 +111,6 @@ export default function AdminLayout({ children }) {
     else { document.documentElement.classList.remove('dark'); localStorage.setItem('theme', 'light'); }
   }, [isDark]);
 
-  // FIX: Redirect to the branded login page on logout
   const handleLogout = useCallback(async () => {
     try { if (token) await fetch(`${API_URL}/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); }
     catch (err) { console.error(err); }
@@ -100,36 +125,68 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  const allAdminNav = [
-    { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
-    {
-      name: 'Jobs', icon: <Wrench size={20} />, module: 'jobs', subModules: [
+  // ── Build nav from modulesConfig (new) or legacy enabledModules (fallback)
+  const buildNav = () => {
+    if (modulesConfig.length > 0) {
+      return modulesConfig
+        .filter(m => m.enabled)
+        .map(m => {
+          const meta = MODULE_META[m.key] || { name: m.key, icon: <LayoutDashboard size={20} /> };
+          const submenu = (m.submenu || [])
+            .filter(s => s.enabled !== false && isKnownPath(s.path))
+            .map(s => ({ name: s.name, path: s.path }));
+
+          if (submenu.length > 0) {
+            return { name: meta.name, icon: meta.icon, module: m.key, subModules: submenu };
+          }
+          // Flat link — use first known route for this module
+          const fallback = getRoutesForModule(m.key)[0]?.path || '/dashboard';
+          return { name: meta.name, path: fallback, icon: meta.icon, module: m.key };
+        });
+    }
+
+    // Legacy fallback (no custom profile)
+    return [
+      { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
+      { name: 'Jobs', icon: <Wrench size={20} />, module: 'jobs', subModules: [
         { name: 'Active Jobs', path: '/jobs' },
         { name: 'Pending Jobs', path: '/pending-jobs' },
-        { name: 'Closed Jobs', path: '/closed-jobs' }
-      ]
-    },
-    { name: 'Engineers', path: '/admin', icon: <Users size={20} />, module: 'engineers' },
-    { name: 'Dispatcher Mgmt', isDropdown: true, icon: <UserCog size={20} />, module: 'dispatchers' },
-    { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics' },
-    { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance' },
-    { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla' },
-    { name: 'Customers', path: '/customers', icon: <Building size={20} />, module: 'customers' },
-    { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs' },
-    { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support' },
-    {
-      name: 'Settings', icon: <Settings size={20} />, isSettingsDropdown: true, isOpen: settingsMenuOpen, toggle: () => setSettingsMenuOpen(!settingsMenuOpen), module: 'settings',
-      subModules: [
+        { name: 'Closed Jobs', path: '/closed-jobs' },
+      ]},
+      { name: 'Engineers', path: '/admin', icon: <Users size={20} />, module: 'engineers' },
+      { name: 'Dispatcher Mgmt', icon: <UserCog size={20} />, module: 'dispatchers', subModules: [
+        { name: 'Dispatchers', path: '/dispatchers' },
+        { name: 'Dispatcher Activity', path: '/dispatcher-activity' },
+      ]},
+      { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics' },
+      { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance' },
+      { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla' },
+      { name: 'Customers', path: '/customers', icon: <Building size={20} />, module: 'customers' },
+      { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs' },
+      { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support' },
+      { name: 'Settings', icon: <Settings size={20} />, module: 'settings', subModules: [
         { name: 'Profile & Branding', path: '/settings/profile' },
         { name: 'Subscription', path: '/settings/subscription' },
-        { name: 'Security & MFA', path: '/settings/security' }
-      ]
-    },
-  ];
+        { name: 'Security & MFA', path: '/settings/security' },
+      ]},
+    ];
+  };
 
+  const allAdminNav = buildNav();
   const adminNav = enabledModules.length > 0
     ? allAdminNav.filter(item => enabledModules.includes(item.module))
     : allAdminNav;
+
+  const toggleDropdown = (key) => {
+    setOpenDropdowns(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const isDropdownOpen = (key) => {
+    // Auto-open on initial render if current route matches a submenu
+    if (openDropdowns[key] !== undefined) return openDropdowns[key];
+    const item = adminNav.find(x => x.module === key);
+    return item?.subModules?.some(s => s.path === location.pathname) || false;
+  };
 
   return (
     <ThemeContext.Provider value={{ isDark }}>
@@ -146,43 +203,26 @@ export default function AdminLayout({ children }) {
           </div>
           <nav className="p-4 space-y-1">
             {adminNav.map((item) => {
-              // Sub-module dropdown (Jobs, Settings, Dispatcher, etc.)
-              if (item.subModules || item.isDropdown || item.isSettingsDropdown) {
-                const isOpen = item.isDropdown ? dispatcherMenuOpen
-                  : item.isSettingsDropdown ? settingsMenuOpen
-                    : (item.subModulesOpen || false);
+              if (item.subModules) {
+                const isOpen = isDropdownOpen(item.module);
+                const isActive = item.subModules.some(s => s.path === location.pathname);
                 return (
-                  <div key={item.name} className="pt-1">
+                  <div key={item.module || item.name} className="pt-1">
                     <button
-                      onClick={() => {
-                        if (item.isDropdown) setDispatcherMenuOpen(!dispatcherMenuOpen);
-                        else if (item.isSettingsDropdown) setSettingsMenuOpen(!settingsMenuOpen);
-                        else { /* local toggle */ }
-                      }}
-                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${item.subModules?.some(s => s.path === location.pathname)
-                          ? 'text-white shadow-md'
-                          : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                        }`}
-                      style={item.subModules?.some(s => s.path === location.pathname)
-                        ? { backgroundColor: 'var(--tenant-primary)' }
-                        : {}}
+                      onClick={() => toggleDropdown(item.module)}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${isActive ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                      style={isActive ? { backgroundColor: 'var(--tenant-primary)' } : {}}
                     >
                       <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
                       <ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                     </button>
                     {isOpen && (
                       <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
-                        {(item.subModules || (item.isDropdown ? [
-                          { name: 'Dispatchers', path: '/dispatchers' },
-                          { name: 'Dispatcher Activity', path: '/dispatcher-activity' }
-                        ] : [])).map(sub => (
+                        {item.subModules.map(sub => (
                           <button
-                            key={sub.name}
+                            key={sub.path}
                             onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
-                            className={`w-full text-left px-4 py-2 rounded-lg text-sm transition-colors ${location.pathname === sub.path
-                                ? 'font-bold'
-                                : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'
-                              }`}
+                            className={`w-full text-left px-4 py-2 rounded-lg text-sm transition-colors ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`}
                             style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
                           >
                             {sub.name}
@@ -194,13 +234,9 @@ export default function AdminLayout({ children }) {
                 );
               }
 
-              // Standard link
               return (
-                <button key={item.name} onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path
-                      ? 'text-white shadow-md'
-                      : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'
-                    }`}
+                <button key={item.path || item.name} onClick={() => { navigate(item.path); setSidebarOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
                   style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}>
                   {item.icon}<span>{item.name}</span>
                 </button>

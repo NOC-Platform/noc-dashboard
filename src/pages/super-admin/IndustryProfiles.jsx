@@ -4,9 +4,10 @@ import {
   Wifi, Radio, ShieldCheck, Server, Network, Zap, Flame, Camera, Building,
   Sun, BatteryCharging, HeartPulse, Landmark, Cpu, Truck, TrainFront,
   GraduationCap, Store, Factory, RadioTower, Briefcase, Search, Edit, Copy, X, Save, CheckCircle,
-  Settings, ListChecks, Palette
+  Settings, ListChecks, Palette, Plus, Trash2, ChevronUp, ChevronDown, ChevronRight
 } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
+import { getRoutesForModule } from '../../config/knownRoutes';
 
 const ICON_MAP = {
   Wifi, Radio, ShieldCheck, Server, Network, Zap, Flame, Camera, Building,
@@ -18,9 +19,9 @@ const ALL_MODULES = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'jobs', label: 'Active Jobs' },
   { key: 'pending-jobs', label: 'Pending Jobs' },
+  { key: 'closed-jobs', label: 'Closed Jobs' },
   { key: 'engineers', label: 'Engineers' },
   { key: 'dispatchers', label: 'Dispatcher Management' },
-  { key: 'closed-jobs', label: 'Closed Jobs' },
   { key: 'analytics', label: 'Analytics' },
   { key: 'performance', label: 'Performance' },
   { key: 'sla', label: 'SLA Reports' },
@@ -29,6 +30,24 @@ const ALL_MODULES = [
   { key: 'support', label: 'Support' },
   { key: 'settings', label: 'Settings' },
 ];
+
+// Map each ALL_MODULES key → the knownRoutes module key
+// (e.g. "pending-jobs" and "closed-jobs" both belong to the "jobs" module in knownRoutes)
+const MODULE_TO_ROUTE_KEY = {
+  'dashboard': 'dashboard',
+  'jobs': 'jobs',
+  'pending-jobs': 'jobs',
+  'closed-jobs': 'jobs',
+  'engineers': 'engineers',
+  'dispatchers': 'dispatchers',
+  'analytics': 'analytics',
+  'performance': 'performance',
+  'sla': 'sla',
+  'customers': 'customers',
+  'logs': 'logs',
+  'support': 'support',
+  'settings': 'settings',
+};
 
 const EDIT_TABS = [
   { id: 'basic', label: 'Basic Info', icon: <Settings size={16} /> },
@@ -46,6 +65,7 @@ export default function IndustryProfiles() {
   const [editing, setEditing] = useState(null);
   const [editTab, setEditTab] = useState('basic');
   const [message, setMessage] = useState({ type: '', text: '' });
+  const [expandedModule, setExpandedModule] = useState(null);
   const drawerRef = useRef(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -78,9 +98,21 @@ export default function IndustryProfiles() {
     setTimeout(() => setMessage({ type: '', text: '' }), 4000);
   };
 
+  // ─── OPTION X: seed modules_config from enabled_modules if empty ───
+  const seedModulesConfig = (industry) => {
+    const existing = Array.isArray(industry.modules_config) ? industry.modules_config : [];
+    if (existing.length > 0) return existing;
+
+    const enabled = Array.isArray(industry.enabled_modules) ? industry.enabled_modules : [];
+    return enabled.map((key) => ({ key, enabled: true, submenu: [] }));
+  };
+
   const handleEdit = (industry) => {
-    setEditing(JSON.parse(JSON.stringify(industry)));
+    const clone = JSON.parse(JSON.stringify(industry));
+    clone.modules_config = seedModulesConfig(clone);
+    setEditing(clone);
     setEditTab('basic');
+    setExpandedModule(null);
   };
 
   const handleSave = async () => {
@@ -94,6 +126,7 @@ export default function IndustryProfiles() {
         custom_fields: editing.custom_fields,
         default_colors: editing.default_colors,
         custom_modules: editing.custom_modules || [],
+        modules_config: editing.modules_config || [],
       }, { headers: { Authorization: `Bearer ${token}` } });
       flash('success', `Industry "${editing.name}" saved!`);
       setEditing(null);
@@ -126,13 +159,85 @@ export default function IndustryProfiles() {
     }
   };
 
+  // ─── MODULE TOGGLING ───
   const toggleModule = (moduleKey) => {
-    const current = editing.enabled_modules || [];
-    if (current.includes(moduleKey)) {
-      setEditing({ ...editing, enabled_modules: current.filter(m => m !== moduleKey) });
+    const enabledList = editing.enabled_modules || [];
+    const cfgList = editing.modules_config || [];
+    const isCurrentlyEnabled = enabledList.includes(moduleKey);
+
+    let newEnabled;
+    let newCfg;
+
+    if (isCurrentlyEnabled) {
+      newEnabled = enabledList.filter(m => m !== moduleKey);
+      newCfg = cfgList.filter(m => m.key !== moduleKey);
     } else {
-      setEditing({ ...editing, enabled_modules: [...current, moduleKey] });
+      newEnabled = [...enabledList, moduleKey];
+      const existing = cfgList.find(m => m.key === moduleKey);
+      newCfg = existing
+        ? cfgList.map(m => m.key === moduleKey ? { ...m, enabled: true } : m)
+        : [...cfgList, { key: moduleKey, enabled: true, submenu: [] }];
     }
+
+    setEditing({ ...editing, enabled_modules: newEnabled, modules_config: newCfg });
+  };
+
+  // ─── SUBMENU OPERATIONS ───
+  const getRoutesForUiModule = (moduleKey) => {
+    const routeKey = MODULE_TO_ROUTE_KEY[moduleKey] || moduleKey;
+    return getRoutesForModule(routeKey);
+  };
+
+  const addSubmenuItem = (moduleKey) => {
+    const cfg = [...(editing.modules_config || [])];
+    const idx = cfg.findIndex(m => m.key === moduleKey);
+    if (idx < 0) return;
+
+    const routes = getRoutesForUiModule(moduleKey);
+    const usedPaths = (cfg[idx].submenu || []).map(s => s.path);
+    const availableRoute = routes.find(r => !usedPaths.includes(r.path));
+
+    const submenu = [...(cfg[idx].submenu || [])];
+    submenu.push({
+      name: availableRoute?.label || 'New Item',
+      path: availableRoute?.path || '',
+      enabled: true,
+    });
+    cfg[idx] = { ...cfg[idx], submenu };
+
+    setEditing({ ...editing, modules_config: cfg });
+    setExpandedModule(moduleKey);
+  };
+
+  const updateSubmenu = (moduleKey, subIdx, patch) => {
+    const cfg = [...(editing.modules_config || [])];
+    const idx = cfg.findIndex(m => m.key === moduleKey);
+    if (idx < 0) return;
+    const submenu = [...(cfg[idx].submenu || [])];
+    submenu[subIdx] = { ...submenu[subIdx], ...patch };
+    cfg[idx] = { ...cfg[idx], submenu };
+    setEditing({ ...editing, modules_config: cfg });
+  };
+
+  const removeSubmenu = (moduleKey, subIdx) => {
+    const cfg = [...(editing.modules_config || [])];
+    const idx = cfg.findIndex(m => m.key === moduleKey);
+    if (idx < 0) return;
+    const submenu = (cfg[idx].submenu || []).filter((_, i) => i !== subIdx);
+    cfg[idx] = { ...cfg[idx], submenu };
+    setEditing({ ...editing, modules_config: cfg });
+  };
+
+  const moveSubmenu = (moduleKey, subIdx, dir) => {
+    const cfg = [...(editing.modules_config || [])];
+    const idx = cfg.findIndex(m => m.key === moduleKey);
+    if (idx < 0) return;
+    const submenu = [...(cfg[idx].submenu || [])];
+    const target = subIdx + dir;
+    if (target < 0 || target >= submenu.length) return;
+    [submenu[subIdx], submenu[target]] = [submenu[target], submenu[subIdx]];
+    cfg[idx] = { ...cfg[idx], submenu };
+    setEditing({ ...editing, modules_config: cfg });
   };
 
   const filteredIndustries = industries.filter(i =>
@@ -167,19 +272,19 @@ export default function IndustryProfiles() {
           const IconComponent = ICON_MAP[industry.icon] || Briefcase;
           const primaryColor = industry.default_colors?.primary_color || '#6366F1';
           const secondaryColor = industry.default_colors?.secondary_color || '#4338CA';
-          
+
           return (
             <div
               key={industry.id}
               className={`rounded-xl border overflow-hidden group transition-all hover:shadow-xl hover:-translate-y-1 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}
             >
               <div className="h-2 w-full" style={{ background: `linear-gradient(to right, ${primaryColor}, ${secondaryColor})` }} />
-              
+
               <div className="p-4">
                 <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor: `${primaryColor}20`, color: primaryColor }}>
                   <IconComponent size={24} />
                 </div>
-                
+
                 <h3 className="font-bold text-sm leading-tight mb-1">{industry.name}</h3>
                 <p className={`text-xs line-clamp-2 mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   {industry.description}
@@ -241,7 +346,7 @@ export default function IndustryProfiles() {
               <div>
                 <h2 className="text-xl font-bold">Edit: {editing.name}</h2>
                 <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  Changes apply to all future tenants assigned this industry.
+                  Changes apply to future tenants assigned this industry.
                 </p>
               </div>
               <button onClick={() => setEditing(null)} className={`p-2 rounded-full ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}>
@@ -305,7 +410,7 @@ export default function IndustryProfiles() {
                 <div className="space-y-6">
                   <div>
                     <p className={`text-sm mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      Enable or disable sidebar modules for this industry. Tenants will only see what's enabled.
+                      Enable or disable sidebar modules. For each enabled module, you can add a drop-down submenu with custom items (link to any existing page).
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       {ALL_MODULES.map((mod) => (
@@ -329,7 +434,140 @@ export default function IndustryProfiles() {
                     </div>
                   </div>
 
-                  {/* NEW: Custom Modules */}
+                  {/* ─── SUBMENU BUILDER ─── */}
+                  <div className={`pt-6 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                    <div className="mb-3">
+                      <h4 className="font-bold">Submenu Builder</h4>
+                      <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                        For each enabled module, add drop-down items that link to existing pages. Tenants see these as nested links under the module.
+                      </p>
+                    </div>
+
+                    {(editing.modules_config || []).filter(m => m.enabled).length === 0 ? (
+                      <p className={`text-sm ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                        No modules enabled yet. Enable one above to start building its submenu.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {(editing.modules_config || []).filter(m => m.enabled).map((m) => {
+                          const moduleLabel = ALL_MODULES.find(x => x.key === m.key)?.label || m.key;
+                          const submenu = m.submenu || [];
+                          const isExpanded = expandedModule === m.key;
+                          const availableRoutes = getRoutesForUiModule(m.key);
+                          const usedPaths = submenu.map(s => s.path);
+
+                          return (
+                            <div
+                              key={m.key}
+                              className={`rounded-lg border ${isDark ? 'border-slate-800 bg-slate-950/50' : 'border-slate-200 bg-slate-50/50'}`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setExpandedModule(isExpanded ? null : m.key)}
+                                className={`w-full flex items-center justify-between p-3 text-sm font-medium ${isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-100'}`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                  <span>{moduleLabel}</span>
+                                  <span className={`text-xs px-1.5 py-0.5 rounded ${submenu.length > 0 ? 'bg-indigo-500/20 text-indigo-400' : isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-200 text-slate-500'}`}>
+                                    {submenu.length} {submenu.length === 1 ? 'item' : 'items'}
+                                  </span>
+                                </div>
+                                <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                  {availableRoutes.length} routes available
+                                </span>
+                              </button>
+
+                              {isExpanded && (
+                                <div className={`p-3 pt-0 space-y-2`}>
+                                  {submenu.length === 0 && (
+                                    <p className={`text-xs italic ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                      No submenu items yet. Add one below.
+                                    </p>
+                                  )}
+
+                                  {submenu.map((item, si) => (
+                                    <div
+                                      key={si}
+                                      className={`flex gap-2 items-center p-2 rounded border ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={item.enabled !== false}
+                                        onChange={(e) => updateSubmenu(m.key, si, { enabled: e.target.checked })}
+                                        className="w-4 h-4"
+                                        title="Enable/disable this item"
+                                      />
+                                      <input
+                                        type="text"
+                                        value={item.name}
+                                        onChange={(e) => updateSubmenu(m.key, si, { name: e.target.value })}
+                                        placeholder="Display name"
+                                        className={`flex-1 border rounded p-1.5 text-xs ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                                      />
+                                      <select
+                                        value={item.path}
+                                        onChange={(e) => {
+                                          const route = availableRoutes.find(r => r.path === e.target.value);
+                                          updateSubmenu(m.key, si, {
+                                            path: e.target.value,
+                                            name: item.name || route?.label || '',
+                                          });
+                                        }}
+                                        className={`flex-1 border rounded p-1.5 text-xs ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                                      >
+                                        <option value="">-- pick a route --</option>
+                                        {availableRoutes.map(r => (
+                                          <option key={r.path} value={r.path}>
+                                            {r.label} ({r.path})
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <button
+                                        type="button"
+                                        onClick={() => moveSubmenu(m.key, si, -1)}
+                                        disabled={si === 0}
+                                        className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}
+                                      >
+                                        <ChevronUp size={12} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => moveSubmenu(m.key, si, 1)}
+                                        disabled={si === submenu.length - 1}
+                                        className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}
+                                      >
+                                        <ChevronDown size={12} />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => removeSubmenu(m.key, si)}
+                                        className="p-1 rounded text-red-500 hover:bg-red-500/10"
+                                      >
+                                        <Trash2 size={12} />
+                                      </button>
+                                    </div>
+                                  ))}
+
+                                  {usedPaths.length < availableRoutes.length && (
+                                    <button
+                                      type="button"
+                                      onClick={() => addSubmenuItem(m.key)}
+                                      className="text-xs px-2 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
+                                    >
+                                      <Plus size={12} /> Add Submenu Item
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Custom Modules (unchanged) */}
                   <div className={`pt-6 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
                     <div className="flex justify-between items-center mb-3">
                       <div>
