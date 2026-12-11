@@ -153,6 +153,7 @@ function App() {
             <Route path="/engineer/settings/profile" element={<ProtectedRoute><EngineerLayout><StaffSettings /></EngineerLayout></ProtectedRoute>} />
             <Route path="/engineer/settings/security" element={<ProtectedRoute><EngineerLayout><StaffSettings /></EngineerLayout></ProtectedRoute>} />
 
+            {/* NEW EMAIL SERVICES ROUTES */}
             <Route path="/super-admin/email/global" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalEmail /></SuperAdminLayout></SuperAdminProtectedRoute>} />
             <Route path="/super-admin/email/tenants" element={<SuperAdminProtectedRoute><SuperAdminLayout><TenantEmail /></SuperAdminLayout></SuperAdminProtectedRoute>} />
 
