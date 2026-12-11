@@ -127,8 +127,9 @@ export default function AdminLayout({ children }) {
       // We strictly map over the modulesConfig array.
       return modulesConfig
         .filter(m => m.enabled) // Only render modules explicitly enabled
+        .filter(m => MODULE_META[m.key]) // GUARANTEED FIX: Ignore unknown keys like 'pending-jobs'
         .map(m => {
-          const meta = MODULE_META[m.key] || { name: m.key, icon: <LayoutDashboard size={20} /> };
+          const meta = MODULE_META[m.key];
           
           // Extract ONLY the submenus that are enabled and have a valid route
           const submenu = (m.submenu || [])
@@ -141,7 +142,6 @@ export default function AdminLayout({ children }) {
           }
           
           // If no submenus, render as a flat link. 
-          // We fall back to the first available route for this module key.
           const fallback = getRoutesForModule(m.key)[0]?.path || '/dashboard';
           return { name: meta.name, path: fallback, icon: meta.icon, module: m.key };
         });
