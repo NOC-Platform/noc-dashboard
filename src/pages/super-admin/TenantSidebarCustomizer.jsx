@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import {
-  X, Save, CheckCircle, Plus, Trash2, ChevronUp, ChevronDown, RefreshCw, ChevronRight
+  X, Save, CheckCircle, Plus, Trash2, ChevronUp, ChevronDown, RefreshCw, ChevronRight, Boxes
 } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { getRoutesForModule } from '../../config/knownRoutes';
 
-const ALL_MODULES = [
+const BASE_MODULES = [
   { key: 'dashboard', label: 'Dashboard', defaultDesc: 'Overview of platform health, metrics, and recent activity.' },
   { key: 'jobs', label: 'Jobs', defaultDesc: 'Manage open tickets, alerts, and assignments.' },
   { key: 'engineers', label: 'Engineers', defaultDesc: 'Manage field engineers and assignments.' },
@@ -46,6 +46,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [modulesConfig, setModulesConfig] = useState([]);
+  const [customModules, setCustomModules] = useState([]); // NEW
   const [message, setMessage] = useState({ type: '', text: '' });
   const [busy, setBusy] = useState(false);
   const drawerRef = useRef(null);
@@ -67,6 +68,18 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
       });
       setProfile(res.data);
       setModulesConfig(res.data.modules_config || []);
+
+      // NEW: Also fetch the industry profile to grab custom modules
+      if (res.data.industry_profile_id) {
+        try {
+          const indRes = await axios.get(`${API_URL}/super-admin/industries/${res.data.industry_profile_id}`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          setCustomModules(indRes.data.custom_modules || []);
+        } catch (err) {
+          console.warn('Failed to load custom modules:', err);
+        }
+      }
     } catch (err) {
       flash('error', err.response?.data?.detail || 'Failed to load custom profile.');
     } finally {
@@ -83,6 +96,17 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [onClose]);
+
+  // Merge standard + custom modules into one list
+  const ALL_MODULES = [
+    ...BASE_MODULES,
+    ...customModules.map(cm => ({
+      key: cm.key,
+      label: cm.label,
+      defaultDesc: `${cm.label} module`,
+      isCustom: true,
+    })),
+  ];
 
   const isModuleEnabled = (k) => {
     const m = modulesConfig.find(x => x.key === k);
@@ -109,7 +133,11 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     const next = [...modulesConfig];
     const i = next.findIndex(m => m.key === k);
     if (i < 0) return;
+    
+    // Custom modules don't have known routes yet, so submenu can't be built for them
     const routes = getRoutesForModule(k);
+    if (routes.length === 0) return;
+
     next[i] = { ...next[i], submenu: [...(next[i].submenu || []), { name: '', path: routes[0]?.path || '', enabled: true, title: '', description: '' }] };
     setModulesConfig(next);
     setExpandedModule(k);
@@ -232,7 +260,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
               const enabled = isModuleEnabled(mod.key);
               const entry = modulesConfig.find(m => m.key === mod.key);
               const submenu = entry?.submenu || [];
-              const routes = getRoutesForModule(mod.key);
+              const routes = mod.isCustom ? [] : getRoutesForModule(mod.key);
               const isExpanded = expandedModule === mod.key;
               const customName = entry?.custom_name || mod.label;
 
@@ -240,7 +268,9 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                 <div key={mod.key} className={`rounded-lg border ${enabled ? 'border-indigo-500 bg-indigo-500/5' : isDark ? 'border-slate-700' : 'border-slate-200'}`}>
                   <div className="flex items-center gap-2 p-3">
                     <input type="checkbox" checked={enabled} onChange={() => toggleModule(mod.key)} className="w-4 h-4" />
+                    {mod.isCustom ? <Boxes size={16} className="text-indigo-500" /> : null}
                     <span className="text-sm font-medium flex-1">{mod.label}</span>
+                    {mod.isCustom && <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-400 font-bold">Custom</span>}
                     {enabled && (
                       <button
                         type="button"
@@ -268,70 +298,78 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                         />
                       </div>
 
-                      {/* Submenu Builder */}
-                      <div className="space-y-2">
-                        <div className="flex justify-between items-center mb-1">
-                           <label className={`block text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Submenu Items</label>
-                           <button
-                            type="button"
-                            onClick={() => addSubmenu(mod.key)}
-                            className="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
-                            disabled={routes.length === 0}
-                          >
-                            <Plus size={12} /> Add Submenu
-                          </button>
+                      {/* Submenu Builder (only for standard modules) */}
+                      {!mod.isCustom && (
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center mb-1">
+                             <label className={`block text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Submenu Items</label>
+                             <button
+                              type="button"
+                              onClick={() => addSubmenu(mod.key)}
+                              className="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
+                              disabled={routes.length === 0}
+                            >
+                              <Plus size={12} /> Add Submenu
+                            </button>
+                          </div>
+
+                          {submenu.length === 0 && (
+                            <p className={`text-xs italic ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>No submenu items added yet.</p>
+                          )}
+
+                          {submenu.map((item, si) => {
+                            const routeMeta = ROUTE_META[item.path] || { title: '', desc: '' };
+                            return (
+                              <div key={si} className={`flex flex-col gap-2 p-2 rounded border ${isDark ? 'bg-slate-950 border-slate-700' : 'bg-white border-slate-200'}`}>
+                                <div className="flex gap-2 items-center">
+                                  <input type="checkbox" checked={item.enabled !== false} onChange={(e) => updateSub(mod.key, si, { enabled: e.target.checked })} className="w-4 h-4" />
+                                  <select
+                                    value={item.path}
+                                    onChange={(e) => updateSub(mod.key, si, { path: e.target.value })}
+                                    className={`flex-1 border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                                  >
+                                    <option value="">-- pick a route --</option>
+                                    {routes.map(r => <option key={r.path} value={r.path}>{r.path} — {r.label}</option>)}
+                                  </select>
+                                  <button type="button" onClick={() => moveSub(mod.key, si, -1)} disabled={si === 0} className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}><ChevronUp size={12} /></button>
+                                  <button type="button" onClick={() => moveSub(mod.key, si, 1)} disabled={si === submenu.length - 1} className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}><ChevronDown size={12} /></button>
+                                  <button type="button" onClick={() => removeSub(mod.key, si)} className="p-1 rounded text-red-500 hover:bg-red-500/10"><Trash2 size={12} /></button>
+                                </div>
+                                
+                                {/* Title & Description Inputs */}
+                                <div className="grid grid-cols-2 gap-2 mt-1">
+                                  <div>
+                                    <label className={`block text-[10px] uppercase font-bold mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Title / Name</label>
+                                    <input
+                                      type="text"
+                                      value={item.title || ''}
+                                      onChange={(e) => updateSub(mod.key, si, { title: e.target.value })}
+                                      placeholder={routeMeta.title || 'e.g. Active Jobs'}
+                                      className={`w-full border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className={`block text-[10px] uppercase font-bold mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Description</label>
+                                    <input
+                                      type="text"
+                                      value={item.description || ''}
+                                      onChange={(e) => updateSub(mod.key, si, { description: e.target.value })}
+                                      placeholder={routeMeta.desc || 'Manage open tickets...'}
+                                      className={`w-full border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
+                      )}
 
-                        {submenu.length === 0 && (
-                          <p className={`text-xs italic ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>No submenu items added yet.</p>
-                        )}
-
-                        {submenu.map((item, si) => {
-                          const routeMeta = ROUTE_META[item.path] || { title: '', desc: '' };
-                          return (
-                            <div key={si} className={`flex flex-col gap-2 p-2 rounded border ${isDark ? 'bg-slate-950 border-slate-700' : 'bg-white border-slate-200'}`}>
-                              <div className="flex gap-2 items-center">
-                                <input type="checkbox" checked={item.enabled !== false} onChange={(e) => updateSub(mod.key, si, { enabled: e.target.checked })} className="w-4 h-4" />
-                                <select
-                                  value={item.path}
-                                  onChange={(e) => updateSub(mod.key, si, { path: e.target.value })}
-                                  className={`flex-1 border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
-                                >
-                                  <option value="">-- pick a route --</option>
-                                  {routes.map(r => <option key={r.path} value={r.path}>{r.path} — {r.label}</option>)}
-                                </select>
-                                <button type="button" onClick={() => moveSub(mod.key, si, -1)} disabled={si === 0} className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}><ChevronUp size={12} /></button>
-                                <button type="button" onClick={() => moveSub(mod.key, si, 1)} disabled={si === submenu.length - 1} className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}><ChevronDown size={12} /></button>
-                                <button type="button" onClick={() => removeSub(mod.key, si)} className="p-1 rounded text-red-500 hover:bg-red-500/10"><Trash2 size={12} /></button>
-                              </div>
-                              
-                              {/* Title & Description Inputs */}
-                              <div className="grid grid-cols-2 gap-2 mt-1">
-                                <div>
-                                  <label className={`block text-[10px] uppercase font-bold mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Title / Name</label>
-                                  <input
-                                    type="text"
-                                    value={item.title || ''}
-                                    onChange={(e) => updateSub(mod.key, si, { title: e.target.value })}
-                                    placeholder={routeMeta.title || 'e.g. Active Jobs'}
-                                    className={`w-full border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
-                                  />
-                                </div>
-                                <div>
-                                  <label className={`block text-[10px] uppercase font-bold mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Description</label>
-                                  <input
-                                    type="text"
-                                    value={item.description || ''}
-                                    onChange={(e) => updateSub(mod.key, si, { description: e.target.value })}
-                                    placeholder={routeMeta.desc || 'Manage open tickets...'}
-                                    className={`w-full border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                      {mod.isCustom && (
+                        <p className={`text-[10px] italic ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                          This is a custom module. Its content is defined by the platform (placeholder page will be shown).
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
