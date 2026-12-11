@@ -1,29 +1,39 @@
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
-import { Save, Send, Paperclip, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft, LayoutTemplate } from 'lucide-react';
+import { Save, Send, Paperclip, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft, LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
-import { TEMPLATE_LIBRARY } from './EmailTemplates';
+import { GLOBAL_TEMPLATES, TENANT_TEMPLATES } from './EmailTemplates';
 
-export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTenantView }) {
+export default function EmailBuilder({ campaign, tenants, industries, onBack, onSave, isTenantView }) {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
   const token = localStorage.getItem('super_admin_token');
 
   const [form, setForm] = useState(campaign || {
     name: '', subject: '', html_body: '',
-    tenant_id: isTenantView ? (tenants?.[0]?.id || '') : null,
+    audience: { type: isTenantView ? 'tenants' : 'all', tenant_ids: [], industry_ids: [] },
     attachments: []
   });
-
+  
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testEmail, setTestEmail] = useState('');
   const [showTestModal, setShowTestModal] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(!campaign?.id && !campaign?.html_body);
   const [message, setMessage] = useState({ type: '', text: '' });
+  const [themeColor, setThemeColor] = useState('#2563EB');
+  
   const fileInputRef = useRef(null);
+  const editorRef = useRef(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const templates = isTenantView ? TENANT_TEMPLATES : GLOBAL_TEMPLATES;
+
+  useEffect(() => {
+    if (editorRef.current && form.html_body && editorRef.current.innerHTML !== form.html_body) {
+      editorRef.current.innerHTML = form.html_body;
+    }
+  }, [form.html_body]);
 
   const showMsg = (type, text) => {
     setMessage({ type, text });
@@ -31,15 +41,31 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
   };
 
   const applyTemplate = (templateFn) => {
-    const { subject, html } = templateFn({ companyName: 'NOC Platform', primaryColor: '#2563EB' });
-    setForm(prev => ({
-      ...prev,
-      subject,
-      html_body: html,
-      name: prev.name || 'New Campaign',
-    }));
+    const { subject, html } = templateFn({ companyName: 'NOC Platform', primaryColor: themeColor });
+    setForm(prev => ({ ...prev, subject, html_body: html, name: prev.name || 'New Campaign' }));
     setShowTemplateModal(false);
-    showMsg('success', 'Template loaded. You can edit the content below.');
+    showMsg('success', 'Template loaded.');
+  };
+
+  const handleEditorChange = () => {
+    if (editorRef.current) {
+      setForm(prev => ({ ...prev, html_body: editorRef.current.innerHTML }));
+    }
+  };
+
+  const execCmd = (command, value = null) => {
+    document.execCommand(command, false, value);
+    editorRef.current?.focus();
+    handleEditorChange();
+  };
+
+  const handleColorChange = (e) => {
+    const newColor = e.target.value;
+    setThemeColor(newColor);
+    if (form.html_body) {
+      const updatedHtml = form.html_body.replace(/#[0-9A-Fa-f]{6}/g, newColor);
+      setForm(prev => ({ ...prev, html_body: updatedHtml }));
+    }
   };
 
   const handleFileUpload = (e) => {
@@ -55,20 +81,19 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const removeAttachment = (idx) => setForm(prev => ({ ...prev, attachments: prev.attachments.filter((_, i) => i !== idx) }));
-
   const handleSave = async () => {
-    if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and HTML Body are required.');
-    if (isTenantView && !form.tenant_id) return showMsg('error', 'Please select a tenant.');
+    if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and Body are required.');
+    if (isTenantView && form.audience?.type === 'tenants' && form.audience.tenant_ids.length === 0) return showMsg('error', 'Select at least one tenant.');
+    if (isTenantView && form.audience?.type === 'industries' && form.audience.industry_ids.length === 0) return showMsg('error', 'Select at least one industry.');
 
     setSaving(true);
     try {
-      const payload = { ...form, scope: isTenantView ? 'tenant' : 'global', tenant_id: isTenantView ? form.tenant_id : null };
+      const payload = { ...form, scope: isTenantView ? 'tenant' : 'global' };
       if (form.id) {
         await axios.put(`${API_URL}/email-services/campaigns/${form.id}`, payload, { headers: { Authorization: `Bearer ${token}` } });
       } else {
         const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, { headers: { Authorization: `Bearer ${token}` } });
-        setForm(prev => ({ ...prev, id: res.data.id })); // Store new id so test works immediately
+        setForm(prev => ({ ...prev, id: res.data.id }));
       }
       showMsg('success', 'Campaign saved.');
       onSave();
@@ -77,10 +102,9 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
     } finally { setSaving(false); }
   };
 
-  // TEST SEND — works even without saving first (sends to backend to render template)
   const handleSendTest = async () => {
     if (!testEmail) return showMsg('error', 'Enter a test email address.');
-    if (!form.subject || !form.html_body) return showMsg('error', 'Add a subject and body first.');
+    if (!token || token === 'undefined') return showMsg('error', 'Session expired. Please refresh and log in again.');
 
     setTesting(true);
     try {
@@ -88,9 +112,10 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
         recipient_email: testEmail,
         subject: form.subject,
         html_body: form.html_body,
-        text_body: form.text_body || '',
+        text_body: '',
         attachments: form.attachments || [],
       }, { headers: { Authorization: `Bearer ${token}` } });
+      
       showMsg('success', `Test email sent to ${testEmail}!`);
       setShowTestModal(false);
     } catch (err) {
@@ -98,25 +123,22 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
     } finally { setTesting(false); }
   };
 
-  const handleSendReal = async () => {
-    if (!form.id) return showMsg('error', 'Save the campaign before sending.');
-    if (!window.confirm(`Send to ${isTenantView ? 'this tenant' : 'ALL TENANTS'}? This cannot be undone.`)) return;
-
-    setSaving(true);
-    try {
-      const res = await axios.post(`${API_URL}/email-services/campaigns/${form.id}/send`, {}, { headers: { Authorization: `Bearer ${token}` } });
-      showMsg('success', `Sent to ${res.data.sent} recipients!`);
-      onSave();
-      setTimeout(() => onBack(), 2000);
-    } catch (err) {
-      showMsg('error', err.response?.data?.detail || 'Failed to send.');
-    } finally { setSaving(false); }
+  const handleToggleAudience = (type, id) => {
+    const currentIds = type === 'tenants' ? form.audience.tenant_ids : form.audience.industry_ids;
+    const newIds = currentIds.includes(id) ? currentIds.filter(x => x !== id) : [...currentIds, id];
+    
+    setForm(prev => ({
+      ...prev,
+      audience: {
+        ...prev.audience,
+        [type === 'tenants' ? 'tenant_ids' : 'industry_ids']: newIds
+      }
+    }));
   };
 
   return (
     <div className={`flex flex-col h-[calc(100vh-140px)] rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
       
-      {/* HEADER */}
       <div className={`p-4 border-b flex justify-between items-center shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
         <div className="flex items-center gap-3">
           <button onClick={onBack} className={`p-2 rounded-lg ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-600'}`}>
@@ -131,6 +153,10 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
         </div>
         
         <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 mr-4">
+            <Palette size={16} className="text-slate-400" />
+            <input type="color" value={themeColor} onChange={handleColorChange} className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Theme Color" />
+          </div>
           <button onClick={() => setShowTemplateModal(true)} className={`px-3 py-2 text-sm font-bold rounded-lg border flex items-center gap-2 ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>
             <LayoutTemplate size={16} /> Templates
           </button>
@@ -140,11 +166,6 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
           <button onClick={handleSave} disabled={saving} className="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-2 disabled:opacity-50">
             <Save size={16} /> {saving ? 'Saving...' : 'Save Draft'}
           </button>
-          {form.id && (
-            <button onClick={handleSendReal} disabled={saving} className="px-4 py-2 text-sm font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 disabled:opacity-50">
-              <Send size={16} /> Send Now
-            </button>
-          )}
         </div>
       </div>
 
@@ -154,19 +175,42 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
         </div>
       )}
 
-      {/* BODY */}
       <div className="flex flex-1 overflow-hidden">
-        
-        {/* LEFT: EDITOR */}
         <div className={`w-1/2 p-6 overflow-y-auto border-r space-y-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           
           {isTenantView && (
-            <div>
-              <label className="block text-sm font-medium mb-1">Select Tenant</label>
-              <select value={form.tenant_id || ''} onChange={e => setForm({ ...form, tenant_id: e.target.value })} className={`w-full border rounded-lg p-2.5 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}>
-                <option value="">-- Choose Tenant --</option>
-                {tenants?.map(t => <option key={t.id} value={t.id}>{t.company_name}</option>)}
+            <div className={`p-4 rounded-lg border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+              <label className="block text-sm font-bold mb-3">Target Audience</label>
+              <select 
+                value={form.audience?.type || 'tenants'} 
+                onChange={e => setForm({ ...form, audience: { ...form.audience, type: e.target.value } })}
+                className={`w-full border rounded-lg p-2 mb-3 text-sm ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
+              >
+                <option value="tenants">Specific Tenants</option>
+                <option value="industries">Specific Industries</option>
               </select>
+
+              {form.audience?.type === 'tenants' && (
+                <div className="max-h-40 overflow-y-auto space-y-1 p-1 border rounded bg-white dark:bg-slate-900 dark:border-slate-700">
+                  {tenants.map(t => (
+                    <label key={t.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded cursor-pointer text-sm">
+                      <input type="checkbox" checked={form.audience.tenant_ids.includes(t.id)} onChange={() => handleToggleAudience('tenants', t.id)} className="w-4 h-4" />
+                      {t.company_name}
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              {form.audience?.type === 'industries' && (
+                <div className="max-h-40 overflow-y-auto space-y-1 p-1 border rounded bg-white dark:bg-slate-900 dark:border-slate-700">
+                  {industries.map(i => (
+                    <label key={i.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded cursor-pointer text-sm">
+                      <input type="checkbox" checked={form.audience.industry_ids.includes(i.id)} onChange={() => handleToggleAudience('industries', i.id)} className="w-4 h-4" />
+                      {i.name}
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -180,12 +224,31 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
             <input type="text" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder="Important updates..." className={`w-full border rounded-lg p-2.5 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1 flex justify-between">
-              <span>HTML Body</span>
-              <span className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>&lt;h1&gt;, &lt;p&gt;, &lt;a&gt; supported</span>
-            </label>
-            <textarea value={form.html_body} onChange={e => setForm({ ...form, html_body: e.target.value })} placeholder="<h1>Hello!</h1>..." className={`w-full h-80 border rounded-lg p-3 font-mono text-sm resize-none ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
+          {/* WYSIWYG EDITOR */}
+          <div className={`border rounded-lg overflow-hidden ${isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'}`}>
+            <div className={`flex flex-wrap items-center gap-1 p-2 border-b ${isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
+              <select onChange={(e) => execCmd('formatBlock', e.target.value)} className={`text-xs p-1 rounded border mr-2 ${isDark ? 'bg-slate-800 border-slate-600 text-white' : 'bg-white border-slate-300'}`}>
+                <option value="p">Paragraph</option>
+                <option value="h1">Header 1</option>
+                <option value="h2">Header 2</option>
+                <option value="h3">Header 3</option>
+                <option value="h4">Header 4</option>
+                <option value="h5">Header 5</option>
+              </select>
+              <button onClick={() => execCmd('bold')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><Bold size={16} /></button>
+              <button onClick={() => execCmd('italic')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><Italic size={16} /></button>
+              <button onClick={() => execCmd('insertUnorderedList')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><List size={16} /></button>
+              <button onClick={() => execCmd('insertOrderedList')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><ListOrdered size={16} /></button>
+              <button onClick={() => { const url = prompt('Enter URL:'); if (url) execCmd('createLink', url); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`}><LinkIcon size={16} /></button>
+            </div>
+            
+            <div 
+              ref={editorRef}
+              contentEditable
+              onInput={handleEditorChange}
+              className={`p-4 min-h-[400px] outline-none text-sm overflow-y-auto ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
+              style={{ fontFamily: 'sans-serif' }}
+            />
           </div>
 
           <div>
@@ -194,7 +257,7 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
               {form.attachments?.map((a, i) => (
                 <div key={i} className={`flex justify-between items-center p-2 rounded border ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
                   <div className="flex items-center gap-2 text-sm"><FileText size={14} className="text-slate-400" /> <span className="truncate max-w-[250px]">{a.filename}</span></div>
-                  <button onClick={() => removeAttachment(i)} className="text-red-500 hover:text-red-400 p-1"><Trash2 size={14} /></button>
+                  <button onClick={() => setForm(prev => ({ ...prev, attachments: prev.attachments.filter((_, idx) => idx !== i) }))} className="text-red-500 hover:text-red-400 p-1"><Trash2 size={14} /></button>
                 </div>
               ))}
               <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
@@ -205,39 +268,31 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
           </div>
         </div>
 
-        {/* RIGHT: PREVIEW (matches actual email wrapper) */}
+        {/* RIGHT: PREVIEW */}
         <div className={`w-1/2 p-6 overflow-y-auto ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
           <div className="max-w-2xl mx-auto">
-            <div className="bg-white rounded-lg shadow-xl overflow-hidden">
-              {/* Email header */}
+            <div className="bg-white rounded-lg shadow-xl overflow-hidden border border-gray-200">
               <div className="p-4 border-b border-gray-200 bg-gray-50 text-xs space-y-1">
                 <div><span className="text-gray-500">From:</span> <span className="font-medium">NOC Platform &lt;alerts@updates.securenet-ghana.com&gt;</span></div>
-                <div><span className="text-gray-500">To:</span> <span className="font-medium">{isTenantView ? 'Tenant Admin' : 'All Tenant Admins'}</span></div>
+                <div><span className="text-gray-500">To:</span> <span className="font-medium">{isTenantView ? form.audience?.type === 'industries' ? 'Selected Industries' : 'Selected Tenants' : 'All Tenant Admins'}</span></div>
                 <div><span className="text-gray-500">Subject:</span> <span className="font-bold">{form.subject || '(No subject)'}</span></div>
               </div>
-              {/* Full email rendering — exactly how it appears in the inbox */}
               <div dangerouslySetInnerHTML={{ __html: form.html_body || '<p style="padding:40px;text-align:center;color:#94a3b8;font-style:italic;">Preview appears here...</p>' }} />
             </div>
-            <p className={`text-xs text-center mt-3 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-              This is how the email will appear in the recipient's inbox.
-            </p>
           </div>
         </div>
       </div>
 
-      {/* TEMPLATE PICKER MODAL */}
+      {/* MODALS */}
       {showTemplateModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className={`w-full max-w-4xl rounded-xl shadow-2xl border overflow-hidden ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
             <div className={`flex justify-between items-center p-5 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-              <div>
-                <h2 className="text-lg font-bold">Choose a Template</h2>
-                <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Start with a pre-designed layout. You can edit everything after.</p>
-              </div>
+              <h2 className="text-lg font-bold">Choose a Template</h2>
               <button onClick={() => setShowTemplateModal(false)} className={`p-2 rounded-full ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}><X size={20} /></button>
             </div>
             <div className="p-6 max-h-[70vh] overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {TEMPLATE_LIBRARY.map(t => (
+              {templates.map(t => (
                 <button key={t.id} onClick={() => applyTemplate(t.fn)} className={`text-left p-4 rounded-lg border-2 transition-all hover:scale-[1.02] ${isDark ? 'border-slate-700 hover:border-indigo-500 bg-slate-800' : 'border-slate-200 hover:border-indigo-500 bg-white'}`}>
                   <div className="w-full h-20 rounded mb-3 flex items-center justify-center" style={{ background: `${t.previewColor}15` }}>
                     <div className="w-16 h-12 rounded shadow" style={{ background: t.previewColor }} />
@@ -251,12 +306,10 @@ export default function EmailBuilder({ campaign, tenants, onBack, onSave, isTena
         </div>
       )}
 
-      {/* TEST SEND MODAL */}
       {showTestModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className={`w-full max-w-sm rounded-xl shadow-2xl p-6 border ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
             <h3 className="text-lg font-bold mb-2">Send Test Email</h3>
-            <p className={`text-sm mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Send a test copy to review before blasting the list.</p>
             <input type="email" value={testEmail} onChange={e => setTestEmail(e.target.value)} placeholder="you@example.com" className={`w-full border rounded-lg p-2.5 mb-4 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowTestModal(false)} className={`px-4 py-2 rounded-lg font-medium text-sm ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}>Cancel</button>

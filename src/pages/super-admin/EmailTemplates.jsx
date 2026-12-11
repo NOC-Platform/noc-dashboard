@@ -1,176 +1,175 @@
-// All email templates used by the Super Admin email builder.
-// Each function returns { subject, html }.
-// Templates use pure HTML/CSS — no external images, no emojis.
-
-const wrapper = (primaryColor, logoUrl, companyName, bodyHtml, footerText = "") => `
+// ─── TEMPLATE WRAPPER ───
+const wrapper = (primaryColor, bodyHtml, footerText = "") => `
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; background: #f8fafc;">
   <div style="background: #ffffff; border-radius: 12px; padding: 40px; box-shadow: 0 4px 20px rgba(0,0,0,0.05);">
-    ${logoUrl
-      ? `<div style="text-align: center; margin-bottom: 24px;"><img src="${logoUrl}" alt="${companyName}" style="max-height: 48px;" /></div>`
-      : `<div style="text-align: center; margin-bottom: 24px;"><h2 style="color: ${primaryColor}; margin: 0; font-size: 22px; letter-spacing: 0.5px;">${companyName}</h2></div>`}
     ${bodyHtml}
     <div style="text-align: center; margin-top: 40px; padding-top: 20px; border-top: 1px solid #e2e8f0;">
-      <p style="color: #94a3b8; font-size: 12px; margin: 0;">${footerText || `© ${new Date().getFullYear()} ${companyName}. All rights reserved.`}</p>
+      <p style="color: #94a3b8; font-size: 12px; margin: 0;">${footerText || `© ${new Date().getFullYear()} NOC Platform. All rights reserved.`}</p>
     </div>
   </div>
 </div>`;
 
-// ─── ONBOARDING TEMPLATES ───
-export const templateOnboardingClassic = ({ companyName = "NOC Platform", primaryColor = "#2563EB", logoUrl = "" }) => ({
-  subject: `Welcome to ${companyName} — Your Account is Ready`,
-  html: wrapper(primaryColor, logoUrl, companyName, `
-    <p style="color: #1e293b; font-size: 16px;">Hi [Admin Name],</p>
-    <p style="color: #64748b; line-height: 1.6;">
-      Your <strong>${companyName}</strong> workspace has been created on the NOC Platform.
-      Your industry template has been automatically applied with customized colors, modules, and terminology.
-    </p>
-
-    <div style="background: #f1f5f9; border-left: 4px solid ${primaryColor}; padding: 20px; margin: 30px 0; border-radius: 4px;">
-      <h3 style="margin: 0 0 15px; color: #1e293b; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;">Your Login Details</h3>
-      <p style="margin: 8px 0; color: #334155;"><strong>Login URL:</strong> <a href="[Login URL]" style="color: ${primaryColor};">[Login URL]</a></p>
-      <p style="margin: 8px 0; color: #334155;"><strong>Email:</strong> [Email]</p>
-      <p style="margin: 8px 0; color: #334155;"><strong>Password:</strong> [Password]</p>
-    </div>
-
-    <p style="color: #64748b; font-size: 14px; line-height: 1.6;">
-      Please change your password after your first login. If you have any questions, reply to this email.
-    </p>
-  `, `Welcome aboard,<br><strong>The ${companyName} Team</strong>`)
-});
-
-export const templateOnboardingModern = ({ companyName = "NOC Platform", primaryColor = "#6366F1", logoUrl = "" }) => ({
-  subject: `${companyName} is ready for you`,
-  html: wrapper(primaryColor, logoUrl, companyName, `
+// ─── GLOBAL TEMPLATES (9 Total) ───
+export const templateGlobal1 = ({ primaryColor }) => ({
+  subject: `Important Update from NOC Platform`,
+  html: wrapper(primaryColor, `
     <div style="text-align: center; margin-bottom: 30px;">
-      <div style="display: inline-block; background: ${primaryColor}20; color: ${primaryColor}; padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Welcome Aboard</div>
+      <h1 style="color: ${primaryColor}; font-size: 24px; margin: 0;">Important Update</h1>
     </div>
-    <h1 style="color: #1e293b; font-size: 24px; text-align: center; margin-bottom: 20px;">Hello [Admin Name]</h1>
-    <p style="color: #64748b; line-height: 1.6; text-align: center;">
-      We've set everything up. Your <strong>${companyName}</strong> workspace is ready.
-      Click the button below to log in and get started.
-    </p>
-
-    <div style="text-align: center; margin: 40px 0;">
-      <a href="[Login URL]" style="display: inline-block; background: ${primaryColor}; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px;">Open My Dashboard</a>
+    <p style="color: #334155; font-size: 16px; line-height: 1.6;">Hi [Admin Name],</p>
+    <p style="color: #64748b; line-height: 1.6;">We have an important update to share with you about your account.</p>
+    <div style="background: #f1f5f9; border-left: 4px solid ${primaryColor}; padding: 20px; margin: 30px 0; border-radius: 4px;">
+      <p style="margin: 0; color: #334155;">Replace this text with your update details. Use bullet points or short paragraphs.</p>
     </div>
-
-    <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin: 30px 0;">
-      <p style="margin: 4px 0; color: #64748b; font-size: 13px;"><strong>Email:</strong> [Email]</p>
-      <p style="margin: 4px 0; color: #64748b; font-size: 13px;"><strong>Password:</strong> [Password]</p>
-    </div>
-
-    <p style="color: #94a3b8; font-size: 12px; text-align: center;">For security, change your password after first login.</p>
+    <p style="color: #64748b; font-size: 14px;">If you have questions, reply to this email.</p>
   `)
 });
 
-// ─── PASSWORD RESET TEMPLATES ───
-export const templatePasswordResetClassic = ({ companyName = "NOC Platform", primaryColor = "#2563EB", logoUrl = "" }) => ({
-  subject: `Reset your ${companyName} password`,
-  html: wrapper(primaryColor, logoUrl, companyName, `
-    <p style="color: #1e293b; font-size: 16px;">Hi [Name],</p>
-    <p style="color: #64748b; line-height: 1.6;">
-      We received a request to reset your ${companyName} password. Click the button below to set a new password.
-    </p>
-
-    <div style="text-align: center; margin: 40px 0;">
-      <a href="[Reset URL]" style="display: inline-block; background: ${primaryColor}; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold;">Reset My Password</a>
-    </div>
-
-    <div style="background: #fef3c7; border: 1px solid #f59e0b; padding: 15px; border-radius: 8px;">
-      <p style="margin: 0; color: #92400e; font-size: 14px;"><strong>Note:</strong> This link expires in 30 minutes.</p>
-    </div>
-
-    <p style="color: #94a3b8; font-size: 13px; margin-top: 20px;">
-      If you didn't request this, you can safely ignore this email.
-    </p>
-  `)
-});
-
-export const templatePasswordResetMinimal = ({ companyName = "NOC Platform", primaryColor = "#0ea5e9", logoUrl = "" }) => ({
-  subject: `Password reset request`,
-  html: wrapper(primaryColor, logoUrl, companyName, `
-    <h2 style="color: #1e293b; font-size: 20px; margin-bottom: 20px;">Password Reset</h2>
-    <p style="color: #64748b; line-height: 1.6;">Hi [Name], someone requested a password reset for your account.</p>
-    <p style="margin: 30px 0;">
-      <a href="[Reset URL]" style="color: ${primaryColor}; font-weight: bold; text-decoration: underline; font-size: 16px;">Set a new password</a>
-    </p>
-    <p style="color: #94a3b8; font-size: 13px;">This link expires in 30 minutes. If this wasn't you, no action is required.</p>
-  `)
-});
-
-// ─── NEWSLETTER TEMPLATES ───
-export const templateNewsletterFeature = ({ companyName = "NOC Platform", primaryColor = "#7c3aed", logoUrl = "" }) => ({
-  subject: `New from ${companyName}`,
-  html: wrapper(primaryColor, logoUrl, companyName, `
-    <h1 style="color: #1e293b; font-size: 26px; margin-bottom: 8px;">What's New This Month</h1>
-    <p style="color: #64748b; font-size: 15px; margin-bottom: 30px;">Here's what we've been building for you.</p>
-
+export const templateGlobal2 = ({ primaryColor }) => ({
+  subject: `New Feature Available`,
+  html: wrapper(primaryColor, `
+    <h2 style="color: #1e293b; font-size: 22px; margin-bottom: 8px;">What's New</h2>
+    <p style="color: #64748b; font-size: 15px; margin-bottom: 30px;">We've been hard at work adding new features.</p>
     <div style="border-left: 4px solid ${primaryColor}; padding: 4px 20px; margin: 20px 0;">
       <h3 style="color: #1e293b; margin: 0 0 8px;">Feature One</h3>
-      <p style="color: #64748b; line-height: 1.6; margin: 0;">Describe a new feature or improvement here.</p>
+      <p style="color: #64748b; margin: 0;">Describe the feature here.</p>
     </div>
-
     <div style="border-left: 4px solid ${primaryColor}; padding: 4px 20px; margin: 20px 0;">
       <h3 style="color: #1e293b; margin: 0 0 8px;">Feature Two</h3>
-      <p style="color: #64748b; line-height: 1.6; margin: 0;">Another highlight or announcement goes here.</p>
+      <p style="color: #64748b; margin: 0;">Describe the feature here.</p>
     </div>
-
-    <div style="border-left: 4px solid ${primaryColor}; padding: 4px 20px; margin: 20px 0;">
-      <h3 style="color: #1e293b; margin: 0 0 8px;">Feature Three</h3>
-      <p style="color: #64748b; line-height: 1.6; margin: 0;">One more update to share with your users.</p>
-    </div>
-
     <div style="text-align: center; margin: 40px 0;">
-      <a href="[Link URL]" style="display: inline-block; background: ${primaryColor}; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: bold;">Learn More</a>
+      <a href="#" style="display: inline-block; background: ${primaryColor}; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: bold;">Learn More</a>
     </div>
   `)
 });
 
-export const templateNewsletterAnnouncement = ({ companyName = "NOC Platform", primaryColor = "#dc2626", logoUrl = "" }) => ({
-  subject: `Important update from ${companyName}`,
-  html: wrapper(primaryColor, logoUrl, companyName, `
-    <div style="background: ${primaryColor}15; border: 2px solid ${primaryColor}; border-radius: 12px; padding: 20px; margin-bottom: 30px; text-align: center;">
-      <h2 style="color: ${primaryColor}; margin: 0; font-size: 20px;">Important Announcement</h2>
+export const templateGlobal3 = ({ primaryColor }) => ({
+  subject: `System Maintenance Scheduled`,
+  html: wrapper(primaryColor, `
+    <div style="background: #fef2f2; border: 2px solid #ef4444; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 30px;">
+      <h2 style="color: #b91c1c; margin: 0; font-size: 20px;">Scheduled Maintenance</h2>
     </div>
+    <p style="color: #334155; line-height: 1.6;">Please be advised that we will be performing scheduled maintenance on <strong>[Date]</strong> from <strong>[Start Time]</strong> to <strong>[End Time]</strong>.</p>
+    <p style="color: #64748b; line-height: 1.6;">During this time, the platform may be temporarily unavailable.</p>
+  `)
+});
 
-    <p style="color: #1e293b; font-size: 16px; font-weight: bold;">Hi [Name],</p>
-    <p style="color: #64748b; line-height: 1.6;">
-      We have an important update to share with you about your ${companyName} account.
-    </p>
+export const templateGlobal4 = ({ primaryColor }) => ({
+  subject: `Quarterly Newsletter`,
+  html: wrapper(primaryColor, `
+    <h1 style="color: #1e293b; font-size: 26px; text-align: center; margin-bottom: 20px;">Quarterly Newsletter</h1>
+    <p style="color: #64748b; line-height: 1.6;">Here is a recap of what happened this quarter and what's coming next.</p>
+    <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
+    <h3 style="color: #1e293b;">Highlights</h3>
+    <ul style="color: #64748b; line-height: 1.8; padding-left: 20px;">
+      <li>Milestone one</li>
+      <li>Milestone two</li>
+      <li>Milestone three</li>
+    </ul>
+  `)
+});
 
-    <div style="background: #f8fafc; border-radius: 8px; padding: 24px; margin: 30px 0;">
-      <p style="color: #334155; line-height: 1.6; margin: 0;">
-        Replace this paragraph with your announcement body. You can write multiple paragraphs here.
-      </p>
+export const templateGlobal5 = ({ primaryColor }) => ({
+  subject: `A Message from Our CEO`,
+  html: wrapper(primaryColor, `
+    <p style="color: #334155; font-size: 16px;">Hello,</p>
+    <p style="color: #475569; line-height: 1.8; font-size: 15px;">I wanted to personally thank you for being a valued part of the NOC Platform community.</p>
+    <p style="color: #475569; line-height: 1.8; font-size: 15px;">This year has been incredible, and we couldn't have done it without you.</p>
+    <p style="color: #1e293b; margin-top: 30px;">Sincerely,<br/><strong>The CEO</strong></p>
+  `)
+});
+
+export const templateGlobal6 = ({ primaryColor }) => ({
+  subject: `Security Update`,
+  html: wrapper(primaryColor, `
+    <h2 style="color: #1e293b;">Security Update</h2>
+    <p style="color: #64748b; line-height: 1.6;">We recently rolled out new security enhancements to keep your data safe.</p>
+    <div style="background: #f0fdf4; border: 1px solid #22c55e; padding: 15px; border-radius: 8px; margin-top: 20px;">
+      <p style="color: #166534; margin: 0; font-size: 14px;"><strong>Action Required:</strong> Please review your account settings.</p>
     </div>
+  `)
+});
 
-    <p style="color: #64748b; font-size: 14px; line-height: 1.6;">
-      If you have any questions, please don't hesitate to reach out to our team.
+export const templateGlobal7 = ({ primaryColor }) => ({
+  subject: `Holiday Greetings`,
+  html: wrapper(primaryColor, `
+    <div style="text-align: center; padding: 20px 0;">
+      <h1 style="color: ${primaryColor}; font-size: 28px;">Happy Holidays</h1>
+      <p style="color: #64748b; line-height: 1.6; margin-top: 20px;">Wishing you a wonderful holiday season from all of us at NOC Platform.</p>
+    </div>
+  `)
+});
+
+export const templateGlobal8 = ({ primaryColor }) => ({
+  subject: `New Integration Released`,
+  html: wrapper(primaryColor, `
+    <h2 style="color: #1e293b;">New Integration</h2>
+    <p style="color: #64748b; line-height: 1.6;">We've just released a new integration that connects your platform to popular tools.</p>
+    <p style="margin: 30px 0; text-align: center;">
+      <a href="#" style="color: ${primaryColor}; font-weight: bold; text-decoration: underline;">View Integration Docs</a>
     </p>
   `)
 });
 
-export const templateNewsletterMinimal = ({ companyName = "NOC Platform", primaryColor = "#0f172a", logoUrl = "" }) => ({
-  subject: `A note from ${companyName}`,
-  html: wrapper(primaryColor, logoUrl, companyName, `
-    <p style="color: #1e293b; font-size: 16px;">Hello,</p>
-    <p style="color: #475569; line-height: 1.8; font-size: 15px;">
-      Write your message here. Minimal, clean, and distraction-free.
-    </p>
-    <p style="color: #475569; line-height: 1.8; font-size: 15px;">
-      You can add multiple paragraphs. Each one will render with comfortable spacing.
-    </p>
-    <p style="color: #1e293b; font-size: 15px; margin-top: 30px;">Best regards,<br><strong>The ${companyName} Team</strong></p>
+export const templateGlobal9 = ({ primaryColor }) => ({
+  subject: `Community Update`,
+  html: wrapper(primaryColor, `
+    <h1 style="color: #1e293b; font-size: 24px;">Community Update</h1>
+    <p style="color: #64748b; line-height: 1.6;">Our community is growing! Here's what's happening.</p>
+    <div style="background: #f8fafc; border-radius: 8px; padding: 20px; margin-top: 20px;">
+      <p style="margin: 0; color: #334155;">Share your story or feedback by replying to this email.</p>
+    </div>
   `)
 });
 
-// ─── REGISTRY ───
-export const TEMPLATE_LIBRARY = [
-  { id: "onboarding-classic", name: "Onboarding (Classic)", category: "Onboarding", fn: templateOnboardingClassic, previewColor: "#2563EB" },
-  { id: "onboarding-modern", name: "Onboarding (Modern)", category: "Onboarding", fn: templateOnboardingModern, previewColor: "#6366F1" },
-  { id: "reset-classic", name: "Password Reset (Classic)", category: "Password Reset", fn: templatePasswordResetClassic, previewColor: "#2563EB" },
-  { id: "reset-minimal", name: "Password Reset (Minimal)", category: "Password Reset", fn: templatePasswordResetMinimal, previewColor: "#0ea5e9" },
-  { id: "newsletter-feature", name: "Newsletter (Features)", category: "Newsletter", fn: templateNewsletterFeature, previewColor: "#7c3aed" },
-  { id: "newsletter-announcement", name: "Newsletter (Announcement)", category: "Newsletter", fn: templateNewsletterAnnouncement, previewColor: "#dc2626" },
-  { id: "newsletter-minimal", name: "Newsletter (Minimal)", category: "Newsletter", fn: templateNewsletterMinimal, previewColor: "#0f172a" },
+// ─── TENANT TEMPLATES (3 Total) ───
+export const templateTenant1 = ({ companyName, primaryColor }) => ({
+  subject: `Welcome to ${companyName}`,
+  html: wrapper(primaryColor, `
+    <p style="color: #334155; font-size: 16px;">Hi [Admin Name],</p>
+    <p style="color: #64748b; line-height: 1.6;">Your <strong>${companyName}</strong> workspace is ready. Click below to log in.</p>
+    <div style="text-align: center; margin: 40px 0;">
+      <a href="[Login URL]" style="display: inline-block; background: ${primaryColor}; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold;">Open Dashboard</a>
+    </div>
+  `)
+});
+
+export const templateTenant2 = ({ companyName, primaryColor }) => ({
+  subject: `Password Reset for ${companyName}`,
+  html: wrapper(primaryColor, `
+    <p style="color: #334155;">Hi [Name],</p>
+    <p style="color: #64748b;">We received a request to reset your password.</p>
+    <div style="text-align: center; margin: 40px 0;">
+      <a href="[Reset URL]" style="display: inline-block; background: ${primaryColor}; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold;">Reset Password</a>
+    </div>
+  `)
+});
+
+export const templateTenant3 = ({ companyName, primaryColor }) => ({
+  subject: `Custom Message for ${companyName}`,
+  html: wrapper(primaryColor, `
+    <p style="color: #334155;">Hello,</p>
+    <p style="color: #64748b;">Write your custom message here.</p>
+  `)
+});
+
+
+// ─── REGISTRIES ───
+export const GLOBAL_TEMPLATES = [
+  { id: "global-1", name: "Important Update", category: "Announcement", fn: templateGlobal1, previewColor: "#2563EB" },
+  { id: "global-2", name: "New Feature", category: "Newsletter", fn: templateGlobal2, previewColor: "#7c3aed" },
+  { id: "global-3", name: "Maintenance Alert", category: "Alert", fn: templateGlobal3, previewColor: "#ef4444" },
+  { id: "global-4", name: "Quarterly Recap", category: "Newsletter", fn: templateGlobal4, previewColor: "#0ea5e9" },
+  { id: "global-5", name: "CEO Message", category: "Newsletter", fn: templateGlobal5, previewColor: "#0f172a" },
+  { id: "global-6", name: "Security Update", category: "Alert", fn: templateGlobal6, previewColor: "#10b981" },
+  { id: "global-7", name: "Holiday Greeting", category: "Greeting", fn: templateGlobal7, previewColor: "#f59e0b" },
+  { id: "global-8", name: "Integration Release", category: "Product", fn: templateGlobal8, previewColor: "#06b6d4" },
+  { id: "global-9", name: "Community Note", category: "Community", fn: templateGlobal9, previewColor: "#8b5cf6" },
+];
+
+export const TENANT_TEMPLATES = [
+  { id: "tenant-1", name: "Onboarding", category: "Onboarding", fn: templateTenant1, previewColor: "#2563EB" },
+  { id: "tenant-2", name: "Password Reset", category: "Security", fn: templateTenant2, previewColor: "#f59e0b" },
+  { id: "tenant-3", name: "Custom Message", category: "Custom", fn: templateTenant3, previewColor: "#10b981" },
 ];

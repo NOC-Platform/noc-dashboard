@@ -9,6 +9,7 @@ export default function TenantEmail() {
   const isDark = theme === 'dark';
   const [campaigns, setCampaigns] = useState([]);
   const [tenants, setTenants] = useState([]);
+  const [industries, setIndustries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingCampaign, setEditingCampaign] = useState(null); 
 
@@ -17,12 +18,14 @@ export default function TenantEmail() {
 
   const fetchData = async () => {
     try {
-      const [campRes, tenRes] = await Promise.all([
+      const [campRes, tenRes, indRes] = await Promise.all([
         axios.get(`${API_URL}/email-services/campaigns?scope=tenant`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${API_URL}/email-services/tenants`, { headers: { Authorization: `Bearer ${token}` } })
+        axios.get(`${API_URL}/email-services/tenants`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API_URL}/email-services/industries`, { headers: { Authorization: `Bearer ${token}` } })
       ]);
       setCampaigns(campRes.data);
       setTenants(tenRes.data);
+      setIndustries(indRes.data);
     } catch (err) {
       console.error(err);
     } finally {
@@ -42,11 +45,28 @@ export default function TenantEmail() {
     } catch (err) { alert('Failed to delete.'); }
   };
 
+  // Helper to describe the audience
+  const getAudienceLabel = (c) => {
+    if (!c.audience || c.audience.type === 'all') return 'All Tenants';
+    if (c.audience.type === 'tenants') {
+      return c.audience.tenant_ids?.length > 0 
+        ? `${c.audience.tenant_ids.length} Tenant(s)` 
+        : 'No Tenants Selected';
+    }
+    if (c.audience.type === 'industries') {
+      return c.audience.industry_ids?.length > 0 
+        ? `${c.audience.industry_ids.length} Industry(s)` 
+        : 'No Industries Selected';
+    }
+    return 'Custom Target';
+  };
+
   if (editingCampaign) {
     return (
       <EmailBuilder 
         campaign={editingCampaign} 
         tenants={tenants}
+        industries={industries}
         onBack={() => setEditingCampaign(null)} 
         onSave={fetchData}
         isTenantView={true}
@@ -62,7 +82,7 @@ export default function TenantEmail() {
             <Building2 className="text-indigo-500" /> Tenant Email Campaigns
           </h1>
           <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Create custom, targeted emails for specific tenants.
+            Create custom, targeted emails for specific tenants or industries.
           </p>
         </div>
         <button onClick={() => setEditingCampaign({})} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold flex items-center gap-2">
@@ -76,35 +96,34 @@ export default function TenantEmail() {
         <div className={`p-12 text-center rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
           <Mail size={48} className={`mx-auto mb-4 ${isDark ? 'text-slate-700' : 'text-slate-300'}`} />
           <h3 className="text-lg font-bold mb-2">No tenant emails yet</h3>
-          <p className={`text-sm mb-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Send a targeted message to just one tenant.</p>
+          <p className={`text-sm mb-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Send a targeted message to just one tenant or an entire industry.</p>
           <button onClick={() => setEditingCampaign({})} className="px-6 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold">Create Custom Email</button>
         </div>
       ) : (
         <div className="space-y-3">
-          {campaigns.map(c => {
-            const tenant = tenants.find(t => t.id === c.tenant_id);
-            return (
-              <div key={c.id} className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                <div>
-                  <div className="flex items-center gap-3 mb-1">
-                    <h3 className="font-bold">{c.name}</h3>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-indigo-500/10 text-indigo-500">{tenant?.company_name || 'Unknown'}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                      c.status === 'sent' ? 'bg-emerald-500/10 text-emerald-500' : 
-                      c.status === 'tested' ? 'bg-orange-500/10 text-orange-500' : 
-                      'bg-slate-500/10 text-slate-500'
-                    }`}>{c.status}</span>
-                  </div>
-                  <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Subject: {c.subject}</p>
-                  {c.sent_at && <p className={`text-xs mt-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Sent {new Date(c.sent_at).toLocaleString()} to {c.recipient_count} admins</p>}
+          {campaigns.map(c => (
+            <div key={c.id} className={`p-4 rounded-xl border flex items-center justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <div>
+                <div className="flex items-center gap-3 mb-1">
+                  <h3 className="font-bold">{c.name}</h3>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-indigo-500/10 text-indigo-500">
+                    {getAudienceLabel(c)}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                    c.status === 'sent' ? 'bg-emerald-500/10 text-emerald-500' : 
+                    c.status === 'tested' ? 'bg-orange-500/10 text-orange-500' : 
+                    'bg-slate-500/10 text-slate-500'
+                  }`}>{c.status}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setEditingCampaign(c)} className={`p-2 rounded-lg ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`} title="Edit"><Edit size={16} /></button>
-                  <button onClick={() => handleDelete(c.id)} className="p-2 rounded-lg text-red-500 hover:bg-red-500/10" title="Delete"><Trash2 size={16} /></button>
-                </div>
+                <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Subject: {c.subject}</p>
+                {c.sent_at && <p className={`text-xs mt-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Sent {new Date(c.sent_at).toLocaleString()} to {c.recipient_count} admins</p>}
               </div>
-            );
-          })}
+              <div className="flex items-center gap-2">
+                <button onClick={() => setEditingCampaign(c)} className={`p-2 rounded-lg ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`} title="Edit"><Edit size={16} /></button>
+                <button onClick={() => handleDelete(c.id)} className="p-2 rounded-lg text-red-500 hover:bg-red-500/10" title="Delete"><Trash2 size={16} /></button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>

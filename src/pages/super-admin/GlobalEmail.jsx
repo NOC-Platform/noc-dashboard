@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Mail, Plus, Edit, Trash2, CheckCircle, Send, Eye } from 'lucide-react';
+import { Mail, Plus, Edit, Trash2 } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import EmailBuilder from './EmailBuilder';
 
@@ -9,17 +9,20 @@ export default function GlobalEmail() {
   const isDark = theme === 'dark';
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [editingCampaign, setEditingCampaign] = useState(null); // null = list view, {} = builder view
+  const [editingCampaign, setEditingCampaign] = useState(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
 
-  const fetchCampaigns = async () => {
+  const fetchData = async () => {
     try {
-      const res = await axios.get(`${API_URL}/email-services/campaigns?scope=global`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setCampaigns(res.data);
+      const [campRes, tenRes, indRes] = await Promise.all([
+        axios.get(`${API_URL}/email-services/campaigns?scope=global`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API_URL}/email-services/tenants`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API_URL}/email-services/industries`, { headers: { Authorization: `Bearer ${token}` } })
+      ]);
+      setCampaigns(campRes.data);
+      // We don't strictly need tenants/industries for Global, but the Builder requires the props
     } catch (err) {
       console.error(err);
     } finally {
@@ -27,7 +30,7 @@ export default function GlobalEmail() {
     }
   };
 
-  useEffect(() => { fetchCampaigns(); }, [token]);
+  useEffect(() => { fetchData(); }, [token]);
 
   const handleDelete = async (id) => {
     if (!window.confirm('Delete this campaign?')) return;
@@ -35,7 +38,7 @@ export default function GlobalEmail() {
       await axios.delete(`${API_URL}/email-services/campaigns/${id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      fetchCampaigns();
+      fetchData();
     } catch (err) { alert('Failed to delete.'); }
   };
 
@@ -43,8 +46,10 @@ export default function GlobalEmail() {
     return (
       <EmailBuilder 
         campaign={editingCampaign} 
+        tenants={[]} 
+        industries={[]}
         onBack={() => setEditingCampaign(null)} 
-        onSave={fetchCampaigns}
+        onSave={fetchData}
         isTenantView={false}
       />
     );
