@@ -24,7 +24,8 @@ export default function SuperAdminLayout({ children }) {
   const location = useLocation();
   const { theme, toggleTheme } = useSuperAdminTheme();
   
-  const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
+  // Sidebar state - Defaults to EXPANDED
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
   
   const [showOnboard, setShowOnboard] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -286,45 +287,42 @@ export default function SuperAdminLayout({ children }) {
   return (
     <div className={`h-screen flex overflow-hidden font-sans transition-colors duration-300 ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
       
-      {/* COLLAPSED/EXPANDED SIDEBAR */}
-      <aside 
-        onMouseEnter={() => setIsSidebarExpanded(true)}
-        onMouseLeave={() => setIsSidebarExpanded(false)}
-        className={`border-r flex flex-col transition-all duration-300 ease-in-out z-40 relative ${
-          isSidebarExpanded ? 'w-64 shadow-2xl' : 'w-20'
-        } ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}
-      >
+      {/* SIDEBAR */}
+      <aside className={`border-r flex flex-col transition-all duration-300 ease-in-out relative z-40 shrink-0 ${
+        isSidebarExpanded ? 'w-64' : 'w-20'
+      } ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className={`h-16 border-b flex items-center px-4 overflow-hidden whitespace-nowrap ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
             <span className="font-bold text-white text-lg">SA</span>
           </div>
-          <div className={`ml-3 transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : 'opacity-0 hidden'}`}>
+          <div className={`ml-3 transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100 block' : 'opacity-0 hidden'}`}>
             <h1 className="font-bold text-lg leading-tight">Super Admin</h1>
-            <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Control Panel</p>
+            <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>SaaS Control Panel</p>
           </div>
         </div>
 
-        <nav className="p-3 space-y-2 flex-1 overflow-y-auto overflow-x-hidden">
+        <nav className="p-3 space-y-1 flex-1 overflow-y-auto overflow-x-hidden">
           {navItems.map((item) => {
             if (item.isDropdown) {
               return (
-                <div key={item.name} className="relative group">
+                <div key={item.name} className="pt-1">
                   <button 
                     onClick={item.toggle} 
-                    className={`w-full flex items-center px-3 py-3 rounded-xl transition-colors font-medium text-sm ${
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors font-medium text-sm ${
                       item.isActive 
-                        ? 'bg-emerald-600 text-white shadow-md' 
+                        ? 'bg-indigo-600 text-white shadow-md' 
                         : isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
-                    <div className="shrink-0">{item.icon}</div>
-                    <span className={`ml-3 flex-1 text-left whitespace-nowrap transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : 'opacity-0 hidden'}`}>{item.name}</span>
+                    <div className="flex items-center gap-3 shrink-0">
+                      {item.icon}
+                      {isSidebarExpanded && <span className="whitespace-nowrap">{item.name}</span>}
+                    </div>
                     {isSidebarExpanded && (
                       <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
                     )}
                   </button>
                   
-                  {/* Sub-items */}
                   {item.isOpen && isSidebarExpanded && (
                     <div className={`mt-1 ml-5 pl-4 border-l-2 space-y-1 ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
                       {item.subItems.map(sub => (
@@ -333,7 +331,7 @@ export default function SuperAdminLayout({ children }) {
                           onClick={() => navigate(sub.path)} 
                           className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
                             location.pathname + location.search === sub.path || (!location.search && location.pathname === sub.path) 
-                              ? isDark ? 'text-emerald-400 font-bold bg-emerald-900/20' : 'text-emerald-600 font-bold bg-emerald-50' 
+                              ? isDark ? 'text-indigo-400 font-bold bg-indigo-900/20' : 'text-indigo-600 font-bold bg-indigo-50' 
                               : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                           }`}
                         >
@@ -349,14 +347,15 @@ export default function SuperAdminLayout({ children }) {
               <button 
                 key={item.name} 
                 onClick={() => navigate(item.path)} 
-                className={`w-full flex items-center px-3 py-3 rounded-xl transition-all duration-200 font-medium text-sm ${
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 font-medium text-sm ${
                   location.pathname === item.path 
-                    ? 'bg-emerald-600 text-white shadow-md' 
+                    ? 'bg-indigo-600 text-white shadow-md' 
                     : isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
+                title={!isSidebarExpanded ? item.name : ''}
               >
                 <div className="shrink-0">{item.icon}</div>
-                <span className={`ml-3 whitespace-nowrap transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : 'opacity-0 hidden'}`}>{item.name}</span>
+                {isSidebarExpanded && <span className="whitespace-nowrap">{item.name}</span>}
               </button>
             );
           })}
@@ -371,7 +370,10 @@ export default function SuperAdminLayout({ children }) {
            
            {/* Left Side: Menu Icon & Title */}
            <div className="flex items-center gap-4">
-             <button className={`p-2 rounded-lg ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}>
+             <button 
+               onClick={() => setIsSidebarExpanded(!isSidebarExpanded)} 
+               className={`p-2 rounded-lg transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+             >
                <Menu size={24} className={isDark ? 'text-slate-400' : 'text-slate-600'} />
              </button>
              <div>
@@ -391,7 +393,7 @@ export default function SuperAdminLayout({ children }) {
                  value={searchQuery}
                  onChange={(e) => { setSearchQuery(e.target.value); setShowSearchDropdown(true); }}
                  onFocus={() => setShowSearchDropdown(true)}
-                 className={`w-full pl-9 pr-4 py-2 rounded-lg border text-sm outline-none transition-colors focus:border-emerald-500 ${
+                 className={`w-full pl-9 pr-4 py-2 rounded-lg border text-sm outline-none transition-colors focus:border-indigo-500 ${
                    isDark ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
                  }`} 
                />
