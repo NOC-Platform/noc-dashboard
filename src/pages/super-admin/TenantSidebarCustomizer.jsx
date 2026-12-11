@@ -1,24 +1,43 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import {
-  X, Save, CheckCircle, Plus, Trash2, ChevronUp, ChevronDown, RefreshCw
+  X, Save, CheckCircle, Plus, Trash2, ChevronUp, ChevronDown, RefreshCw, ChevronRight
 } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { getRoutesForModule } from '../../config/knownRoutes';
 
 const ALL_MODULES = [
-  { key: 'dashboard', label: 'Dashboard' },
-  { key: 'jobs', label: 'Jobs' },
-  { key: 'engineers', label: 'Engineers' },
-  { key: 'dispatchers', label: 'Dispatcher Management' },
-  { key: 'analytics', label: 'Analytics' },
-  { key: 'performance', label: 'Performance' },
-  { key: 'sla', label: 'SLA Reports' },
-  { key: 'customers', label: 'Customers' },
-  { key: 'logs', label: 'System Logs' },
-  { key: 'support', label: 'Support' },
-  { key: 'settings', label: 'Settings' },
+  { key: 'dashboard', label: 'Dashboard', defaultDesc: 'Overview of platform health, metrics, and recent activity.' },
+  { key: 'jobs', label: 'Jobs', defaultDesc: 'Manage open tickets, alerts, and assignments.' },
+  { key: 'engineers', label: 'Engineers', defaultDesc: 'Manage field engineers and assignments.' },
+  { key: 'dispatchers', label: 'Dispatcher Management', defaultDesc: 'Manage dispatchers and activity.' },
+  { key: 'analytics', label: 'Analytics', defaultDesc: 'View platform analytics and metrics.' },
+  { key: 'performance', label: 'Performance', defaultDesc: 'Track engineer and platform performance.' },
+  { key: 'sla', label: 'SLA Reports', defaultDesc: 'View SLA breaches and reports.' },
+  { key: 'customers', label: 'Customers', defaultDesc: 'Manage customer accounts and billing.' },
+  { key: 'logs', label: 'System Logs', defaultDesc: 'View system audit logs and events.' },
+  { key: 'support', label: 'Support', defaultDesc: 'Manage support tickets and requests.' },
+  { key: 'settings', label: 'Settings', defaultDesc: 'Configure account and platform settings.' },
 ];
+
+// Map module keys to known route labels/descriptions for default rendering
+const ROUTE_META = {
+  '/jobs': { title: 'Active Jobs', desc: 'Manage open tickets, alerts, and assignments.' },
+  '/pending-jobs': { title: 'Pending Jobs', desc: 'View jobs waiting to be dispatched.' },
+  '/closed-jobs': { title: 'Closed Jobs', desc: 'View resolved and archived jobs.' },
+  '/admin': { title: 'Engineers', desc: 'Manage field engineers.' },
+  '/dispatchers': { title: 'Dispatchers', desc: 'Manage dispatcher accounts.' },
+  '/dispatcher-activity': { title: 'Dispatcher Activity', desc: 'Monitor dispatcher actions.' },
+  '/analytics': { title: 'Analytics', desc: 'View platform analytics.' },
+  '/performance': { title: 'Performance', desc: 'Track engineer performance.' },
+  '/sla': { title: 'SLA Reports', desc: 'View SLA breaches.' },
+  '/customers': { title: 'Customers', desc: 'Manage customer accounts.' },
+  '/logs': { title: 'System Logs', desc: 'View audit logs.' },
+  '/support': { title: 'Support', desc: 'Manage support tickets.' },
+  '/settings/profile': { title: 'Profile & Branding', desc: 'Manage your personal details.' },
+  '/settings/subscription': { title: 'Subscription', desc: 'Manage subscription plans.' },
+  '/settings/security': { title: 'Security & MFA', desc: 'Manage security settings.' },
+};
 
 export default function TenantSidebarCustomizer({ tenant, onClose }) {
   const { theme } = useSuperAdminTheme();
@@ -30,6 +49,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
   const [message, setMessage] = useState({ type: '', text: '' });
   const [busy, setBusy] = useState(false);
   const drawerRef = useRef(null);
+  const [expandedModule, setExpandedModule] = useState(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
@@ -73,7 +93,15 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     const next = [...modulesConfig];
     const i = next.findIndex(m => m.key === k);
     if (i >= 0) next[i] = { ...next[i], enabled: !next[i].enabled };
-    else next.push({ key: k, enabled: true, submenu: [] });
+    else next.push({ key: k, enabled: true, submenu: [], custom_name: '' });
+    setModulesConfig(next);
+  };
+
+  const updateCustomName = (k, name) => {
+    const next = [...modulesConfig];
+    const i = next.findIndex(m => m.key === k);
+    if (i < 0) return;
+    next[i] = { ...next[i], custom_name: name };
     setModulesConfig(next);
   };
 
@@ -82,8 +110,9 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     const i = next.findIndex(m => m.key === k);
     if (i < 0) return;
     const routes = getRoutesForModule(k);
-    next[i] = { ...next[i], submenu: [...(next[i].submenu || []), { name: 'New Item', path: routes[0]?.path || '', enabled: true }] };
+    next[i] = { ...next[i], submenu: [...(next[i].submenu || []), { name: '', path: routes[0]?.path || '', enabled: true, title: '', description: '' }] };
     setModulesConfig(next);
+    setExpandedModule(k);
   };
 
   const updateSub = (k, si, patch) => {
@@ -204,42 +233,105 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
               const entry = modulesConfig.find(m => m.key === mod.key);
               const submenu = entry?.submenu || [];
               const routes = getRoutesForModule(mod.key);
+              const isExpanded = expandedModule === mod.key;
+              const customName = entry?.custom_name || mod.label;
 
               return (
                 <div key={mod.key} className={`rounded-lg border ${enabled ? 'border-indigo-500 bg-indigo-500/5' : isDark ? 'border-slate-700' : 'border-slate-200'}`}>
-                  <label className="flex items-center gap-2 p-3 cursor-pointer">
+                  <div className="flex items-center gap-2 p-3">
                     <input type="checkbox" checked={enabled} onChange={() => toggleModule(mod.key)} className="w-4 h-4" />
                     <span className="text-sm font-medium flex-1">{mod.label}</span>
                     {enabled && (
                       <button
                         type="button"
-                        onClick={(e) => { e.preventDefault(); addSubmenu(mod.key); }}
-                        className="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
-                        disabled={routes.length === 0}
+                        onClick={() => setExpandedModule(isExpanded ? null : mod.key)}
+                        className={`text-xs px-2 py-1 rounded flex items-center gap-1 font-bold ${isExpanded ? 'bg-indigo-500 text-white' : 'bg-indigo-600 hover:bg-indigo-500 text-white'}`}
                       >
-                        <Plus size={12} /> Submenu
+                        {isExpanded ? 'Collapse' : 'Expand'} 
+                        <ChevronRight size={12} className={`transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
                       </button>
                     )}
-                  </label>
+                  </div>
 
-                  {enabled && submenu.length > 0 && (
-                    <div className={`px-3 pb-3 space-y-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-200'} pt-3`}>
-                      {submenu.map((item, si) => (
-                        <div key={si} className={`flex gap-2 items-center p-2 rounded border ${isDark ? 'bg-slate-950 border-slate-700' : 'bg-white border-slate-200'}`}>
-                          <input type="checkbox" checked={item.enabled} onChange={(e) => updateSub(mod.key, si, { enabled: e.target.checked })} className="w-4 h-4" />
-                          <input type="text" value={item.name} onChange={(e) => updateSub(mod.key, si, { name: e.target.value })}
-                            className={`flex-1 border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
-                          <select value={item.path} onChange={(e) => updateSub(mod.key, si, { path: e.target.value })}
-                            className={`flex-1 border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}>
-                            {routes.map(r => <option key={r.path} value={r.path}>{r.path} — {r.label}</option>)}
-                          </select>
-                          <button type="button" onClick={() => moveSub(mod.key, si, -1)} disabled={si === 0}
-                            className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}><ChevronUp size={12} /></button>
-                          <button type="button" onClick={() => moveSub(mod.key, si, 1)} disabled={si === submenu.length - 1}
-                            className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}><ChevronDown size={12} /></button>
-                          <button type="button" onClick={() => removeSub(mod.key, si)} className="p-1 rounded text-red-500 hover:bg-red-500/10"><Trash2 size={12} /></button>
+                  {enabled && isExpanded && (
+                    <div className={`px-3 pb-3 space-y-4 border-t ${isDark ? 'border-slate-700' : 'border-slate-200'} pt-3`}>
+                      
+                      {/* Custom Parent Name Input */}
+                      <div className="space-y-1">
+                        <label className={`block text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Parent Module Display Name</label>
+                        <input
+                          type="text"
+                          value={customName}
+                          onChange={(e) => updateCustomName(mod.key, e.target.value)}
+                          placeholder={mod.label}
+                          className={`w-full border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                        />
+                      </div>
+
+                      {/* Submenu Builder */}
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center mb-1">
+                           <label className={`block text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Submenu Items</label>
+                           <button
+                            type="button"
+                            onClick={() => addSubmenu(mod.key)}
+                            className="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
+                            disabled={routes.length === 0}
+                          >
+                            <Plus size={12} /> Add Submenu
+                          </button>
                         </div>
-                      ))}
+
+                        {submenu.length === 0 && (
+                          <p className={`text-xs italic ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>No submenu items added yet.</p>
+                        )}
+
+                        {submenu.map((item, si) => {
+                          const routeMeta = ROUTE_META[item.path] || { title: '', desc: '' };
+                          return (
+                            <div key={si} className={`flex flex-col gap-2 p-2 rounded border ${isDark ? 'bg-slate-950 border-slate-700' : 'bg-white border-slate-200'}`}>
+                              <div className="flex gap-2 items-center">
+                                <input type="checkbox" checked={item.enabled !== false} onChange={(e) => updateSub(mod.key, si, { enabled: e.target.checked })} className="w-4 h-4" />
+                                <select
+                                  value={item.path}
+                                  onChange={(e) => updateSub(mod.key, si, { path: e.target.value })}
+                                  className={`flex-1 border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                                >
+                                  <option value="">-- pick a route --</option>
+                                  {routes.map(r => <option key={r.path} value={r.path}>{r.path} — {r.label}</option>)}
+                                </select>
+                                <button type="button" onClick={() => moveSub(mod.key, si, -1)} disabled={si === 0} className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}><ChevronUp size={12} /></button>
+                                <button type="button" onClick={() => moveSub(mod.key, si, 1)} disabled={si === submenu.length - 1} className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}><ChevronDown size={12} /></button>
+                                <button type="button" onClick={() => removeSub(mod.key, si)} className="p-1 rounded text-red-500 hover:bg-red-500/10"><Trash2 size={12} /></button>
+                              </div>
+                              
+                              {/* Title & Description Inputs */}
+                              <div className="grid grid-cols-2 gap-2 mt-1">
+                                <div>
+                                  <label className={`block text-[10px] uppercase font-bold mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Title / Name</label>
+                                  <input
+                                    type="text"
+                                    value={item.title || ''}
+                                    onChange={(e) => updateSub(mod.key, si, { title: e.target.value })}
+                                    placeholder={routeMeta.title || 'e.g. Active Jobs'}
+                                    className={`w-full border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                                  />
+                                </div>
+                                <div>
+                                  <label className={`block text-[10px] uppercase font-bold mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Description</label>
+                                  <input
+                                    type="text"
+                                    value={item.description || ''}
+                                    onChange={(e) => updateSub(mod.key, si, { description: e.target.value })}
+                                    placeholder={routeMeta.desc || 'Manage open tickets...'}
+                                    className={`w-full border rounded p-1.5 text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
