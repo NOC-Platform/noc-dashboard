@@ -119,16 +119,6 @@ export default function GlobalLogs() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">
-          {isTenantView ? 'Tenant Logs' : 'System Logs'}
-        </h1>
-{/*         <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          {isTenantView 
-            ? 'Monitor platform-wide errors, security alerts, and issues for all tenants.' 
-            : 'Monitor platform-wide events, security alerts, and Super Admin activity.'}
-        </p> */}
-      </div>
 
       {/* FILTERS */}
       <div className={`p-4 rounded-xl border flex flex-wrap gap-4 items-center justify-between ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
