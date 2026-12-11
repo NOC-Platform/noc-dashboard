@@ -286,6 +286,7 @@ export default function SuperAdminLayout({ children }) {
   );
 
   return (
+    // FIX 1: Outer wrapper uses conditional instead of hardcoded bg
     <div className={`h-screen flex overflow-hidden font-sans transition-colors duration-300 ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
       
       <aside className={`border-r flex flex-col transition-all duration-300 ease-in-out relative z-40 shrink-0 ${
@@ -364,7 +365,8 @@ export default function SuperAdminLayout({ children }) {
 
       <main className={`flex-1 flex flex-col overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
         
-        <div className={`sticky top-0 z-30 flex justify-between items-center gap-6 px-8 py-4 border-b transition-colors duration-300 bg-white dark:bg-slate-900 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+        {/* FIX 2: Header bar uses conditional instead of hardcoded bg-white dark:bg-slate-900 */}
+        <div className={`sticky top-0 z-30 flex justify-between items-center gap-6 px-8 py-4 border-b transition-colors duration-300 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
            
            <div className="flex items-center gap-4">
              <button 

@@ -6,21 +6,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>NOC Platform</title>
     
-    <!-- THEME BLOCKING SCRIPT: Prevents flicker on refresh -->
+    <!-- THEME BLOCKING SCRIPT -->
     <script>
       (function() {
         try {
-          // Check Super Admin Theme first
           const saTheme = localStorage.getItem('super_admin_theme');
-          // Check Tenant Theme next
           const tenantTheme = localStorage.getItem('theme');
+          const isDark = saTheme === 'dark' || tenantTheme === 'dark' || (!saTheme && !tenantTheme);
           
-          // Apply dark class if either is 'dark', or if neither is set (default to dark)
-          if (saTheme === 'dark' || tenantTheme === 'dark' || (!saTheme && !tenantTheme)) {
+          if (isDark) {
             document.documentElement.classList.add('dark');
+            document.documentElement.style.backgroundColor = '#0f172a'; // Matches slate-900
             document.documentElement.style.colorScheme = 'dark';
           } else {
-            document.documentElement.classList.remove('dark');
+            document.documentElement.style.backgroundColor = '#f8fafc'; // Matches slate-50
             document.documentElement.style.colorScheme = 'light';
           }
         } catch (e) {}
