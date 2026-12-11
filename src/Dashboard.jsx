@@ -7,10 +7,12 @@ import {
   LineChart, Line, PieChart, Pie, Cell, Legend
 } from 'recharts';
 import { AlertTriangle, CheckCircle, Users, Clock } from 'lucide-react';
+import { useTerminology } from './TerminologyContext'; // CORRECTED PATH
 
 export default function Dashboard() {
   const theme = useTheme();
   const isDark = theme?.isDark ?? true;
+  const { t, tp } = useTerminology(); // INITIALIZE TRANSLATION
 
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
@@ -88,7 +90,7 @@ export default function Dashboard() {
             <AlertTriangle size={20} />
           </div>
           <div className="min-w-0">
-            <p className="text-sm text-gray-500 font-medium truncate">Active Tickets</p>
+            <p className="text-sm text-gray-500 font-medium truncate">Active {tp('jobs')}</p>
             <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{activeTickets.length}</h3>
           </div>
         </div>
@@ -108,7 +110,7 @@ export default function Dashboard() {
             <Users size={20} />
           </div>
           <div className="min-w-0">
-            <p className="text-sm text-gray-500 font-medium truncate">Engineers</p>
+            <p className="text-sm text-gray-500 font-medium truncate">{t('engineers', 'Engineers')}</p>
             <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{availableEngineers.length}/{technicians.length}</h3>
           </div>
         </div>
@@ -160,7 +162,7 @@ export default function Dashboard() {
       {/* BOTTOM ROW */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 p-4 rounded-xl border shadow-sm bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
-          <h2 className="text-lg font-bold mb-2 text-gray-900 dark:text-white">Ticket Trends</h2>
+          <h2 className="text-lg font-bold mb-2 text-gray-900 dark:text-white">{t('jobs', 'Jobs')} Trends</h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>

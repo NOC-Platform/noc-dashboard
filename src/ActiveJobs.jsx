@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Clock, Filter } from 'lucide-react';
 import { useTheme } from './ThemeContext';
+import { useTerminology } from './TerminologyContext'; // INITIALIZE TRANSLATION
 import TicketDetailModal from './components/TicketDetailModal';
 
 export default function ActiveJobs() {
   const { isDark } = useTheme();
+  const { t, tp } = useTerminology(); // USE HOOK
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
   const [regionFilter, setRegionFilter] = useState('all');
@@ -62,8 +64,8 @@ export default function ActiveJobs() {
     <div>
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Active Jobs</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Manage open tickets, alerts, and assignments.</p>
+          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Active {tp('jobs')}</h1>
+          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Manage open {tp('tickets')}, alerts, and assignments.</p>
         </div>
 
         <div className="flex items-center gap-3">
