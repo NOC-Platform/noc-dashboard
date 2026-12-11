@@ -273,10 +273,15 @@ export default function SuperAdminLayout({ children }) {
 
   // Find current page data for the header
   const currentPageData = allSearchablePages.find(item => {
+    // Check if both pathname and search match exactly
     if (item.path.includes('?')) {
       return (location.pathname + location.search) === item.path;
     }
-    return location.pathname === item.path;
+    // If no search params in item, match pathname only (and ensure no search params are active that might conflict)
+    if (!item.path.includes('?')) {
+      return location.pathname === item.path && !location.search;
+    }
+    return false;
   }) || { title: 'Super Admin', description: 'SaaS Control Panel' };
 
   const searchResults = searchQuery.trim() === '' ? [] : allSearchablePages.filter(page => 
