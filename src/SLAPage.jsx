@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { AlertCircle, ShieldCheck } from 'lucide-react';
+import { useTerminology } from './TerminologyContext'; // ADDED
 
 export default function SLAPage() {
+  const { t, tp } = useTerminology(); // USE HOOK
   const [tickets, setTickets] = useState([]);
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export default function SLAPage() {
             <ShieldCheck size={24} />
           </div>
           <div>
-            <p className="text-sm text-gray-500">Healthy Tickets</p>
+            <p className="text-sm text-gray-500">Healthy {tp('tickets')}</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">{healthy.length}</p>
           </div>
         </div>
@@ -42,7 +44,7 @@ export default function SLAPage() {
       </div>
 
       <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-        <h2 className="text-xl font-bold mb-4 text-gray-900 dark:text-white">Breached Tickets</h2>
+        <h2 className="text-xl font-bold mb-4 text-gray-900 dark:text-white">Breached {tp('tickets')}</h2>
         {breached.length === 0 ? (
           <p className="text-green-600 dark:text-green-400 font-medium">No SLA breaches detected. Excellent service levels.</p>
         ) : (

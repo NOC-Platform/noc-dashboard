@@ -2,12 +2,13 @@ import { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { Download, Search, Filter, Calendar, User, Activity } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { useTerminology } from '../../TerminologyContext'; // ADDED
 
 export default function SystemLogs() {
+  const { t, tp } = useTerminology(); // USE HOOK
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Filter States
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [actionFilter, setActionFilter] = useState('all');
@@ -23,7 +24,6 @@ export default function SystemLogs() {
         const res = await axios.get(`${API_URL}/analytics/audit-logs`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        // Sort newest first
         const sorted = res.data.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
         setLogs(sorted);
       } catch (err) {
@@ -37,7 +37,6 @@ export default function SystemLogs() {
     return () => clearInterval(interval);
   }, []);
 
-  // --- EXPORT TO EXCEL ---
   const handleExport = () => {
     const dataToExport = filteredLogs.map(log => ({
       'Timestamp': new Date(log.timestamp).toLocaleString(),
@@ -55,28 +54,20 @@ export default function SystemLogs() {
     XLSX.writeFile(workbook, `NOC_Audit_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
-  // --- FILTERING ENGINE ---
-  // Get unique actions for the dropdown
   const uniqueActions = [...new Set(logs.map(l => l.action))];
 
   const filteredLogs = useMemo(() => {
     return logs.filter(log => {
-      // 1. Search (User Name, Email, or Action)
       const matchesSearch = 
         log.user_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         log.user_email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         log.action?.toLowerCase().includes(searchTerm.toLowerCase());
 
-      // 2. Role Filter
       const matchesRole = roleFilter === 'all' || log.user_role === roleFilter;
-
-      // 3. Action Filter
       const matchesAction = actionFilter === 'all' || log.action === actionFilter;
 
-      // 4. Date Filter
       const logDate = new Date(log.timestamp);
       const matchesStartDate = !startDate || logDate >= new Date(startDate);
-      // Add 1 day to end date so it includes the full day
       const matchesEndDate = !endDate || logDate <= new Date(new Date(endDate).setDate(new Date(endDate).getDate() + 1));
 
       return matchesSearch && matchesRole && matchesAction && matchesStartDate && matchesEndDate;
@@ -88,7 +79,6 @@ export default function SystemLogs() {
   return (
     <div className="flex flex-col h-[calc(100vh-130px)]">
       
-      {/* HEADER & EXPORT BUTTON */}
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">System Logs</h1>
@@ -102,11 +92,9 @@ export default function SystemLogs() {
         </button>
       </div>
 
-      {/* FILTER BAR */}
       <div className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm mb-4 shrink-0">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
           
-          {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
             <input 
@@ -118,7 +106,6 @@ export default function SystemLogs() {
             />
           </div>
 
-          {/* Role Filter */}
           <div className="relative flex items-center">
             <User className="absolute left-3 text-gray-400 pointer-events-none" size={16} />
             <select 
@@ -128,12 +115,11 @@ export default function SystemLogs() {
             >
               <option value="all">All Roles</option>
               <option value="admin">Admin</option>
-              <option value="dispatcher">Dispatcher</option>
-              <option value="technician">Technician</option>
+              <option value="dispatcher">{t('dispatcher', 'Dispatcher')}</option>
+              <option value="technician">{t('engineers', 'Technician')}</option>
             </select>
           </div>
 
-          {/* Action Filter */}
           <div className="relative flex items-center">
             <Filter className="absolute left-3 text-gray-400 pointer-events-none" size={16} />
             <select 
@@ -150,7 +136,6 @@ export default function SystemLogs() {
             </select>
           </div>
 
-          {/* Start Date */}
           <div className="relative flex items-center">
             <Calendar className="absolute left-3 text-gray-400 pointer-events-none" size={16} />
             <input 
@@ -162,7 +147,6 @@ export default function SystemLogs() {
             />
           </div>
 
-          {/* End Date */}
           <div className="relative flex items-center">
             <Calendar className="absolute left-3 text-gray-400 pointer-events-none" size={16} />
             <input 
@@ -177,7 +161,6 @@ export default function SystemLogs() {
         </div>
       </div>
 
-      {/* TABLE WITH INTERNAL SCROLL */}
       <div className="rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm flex flex-col flex-1 min-h-0">
         <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 shrink-0 bg-gray-50 dark:bg-gray-900/50 rounded-t-xl">
           <div className="flex items-center gap-2">
@@ -189,7 +172,6 @@ export default function SystemLogs() {
           </span>
         </div>
 
-        {/* THE SCROLLING CONTAINER */}
         <div className="overflow-auto flex-1 min-h-0">
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 z-10 uppercase text-xs bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">

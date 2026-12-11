@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { UserPlus, Search, Power, PowerOff, Trash2, Edit, X, CheckCircle, AlertCircle } from 'lucide-react';
+import { useTerminology } from '../../TerminologyContext'; // ADDED
 
 export default function DispatcherManagement() {
+  const { t, tp } = useTerminology(); // USE HOOK
   const [dispatchers, setDispatchers] = useState([]);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -14,7 +16,6 @@ export default function DispatcherManagement() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
   
-  // Timer ref to properly handle auto-dismissing messages
   const messageTimer = useRef(null);
 
   const fetchDispatchers = async () => {
@@ -34,14 +35,12 @@ export default function DispatcherManagement() {
     return () => clearInterval(interval);
   }, []);
 
-  // Cleanup timer on unmount
   useEffect(() => {
     return () => {
       if (messageTimer.current) clearTimeout(messageTimer.current);
     };
   }, []);
 
-  // Helper to show message and auto-dismiss after 5 seconds
   const showMessage = (type, text) => {
     if (messageTimer.current) clearTimeout(messageTimer.current);
     setMessage({ type, text });
@@ -70,7 +69,6 @@ export default function DispatcherManagement() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // Clear existing message/timer at start
     if (messageTimer.current) clearTimeout(messageTimer.current);
     setMessage({ type: '', text: '' });
 
@@ -82,12 +80,12 @@ export default function DispatcherManagement() {
         await axios.put(`${API_URL}/dispatchers/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        showMessage('success', 'Dispatcher updated successfully!');
+        showMessage('success', `${t('dispatcher', 'Dispatcher')} updated successfully!`);
       } else {
         await axios.post(`${API_URL}/dispatchers/`, form, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        showMessage('success', 'Dispatcher created successfully!');
+        showMessage('success', `${t('dispatcher', 'Dispatcher')} created successfully!`);
       }
       setShowModal(false);
       fetchDispatchers();
@@ -118,7 +116,7 @@ export default function DispatcherManagement() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this dispatcher permanently?')) return;
+    if (!window.confirm(`Delete this ${t('dispatcher', 'dispatcher').toLowerCase()} permanently?`)) return;
     try {
       await axios.delete(`${API_URL}/dispatchers/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -138,15 +136,14 @@ export default function DispatcherManagement() {
     <div className="max-w-7xl mx-auto">
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Dispatcher Management</h1>
-          <p className="text-gray-500 dark:text-gray-400">Create, edit, suspend, or delete dispatcher accounts.</p>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">{t('dispatcher', 'Dispatcher')} Management</h1>
+          <p className="text-gray-500 dark:text-gray-400">Create, edit, suspend, or delete {t('dispatcher', 'dispatcher').toLowerCase()} accounts.</p>
         </div>
         <button onClick={openCreateModal} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2">
-          <UserPlus size={16} /> Add Dispatcher
+          <UserPlus size={16} /> Add {t('dispatcher', 'Dispatcher')}
         </button>
       </div>
 
-      {/* UPDATED MESSAGE BANNER TO MATCH ENGINEERS PAGE */}
       {message.text && (
         <div className={`mb-4 p-3 rounded-lg flex items-center gap-2 ${message.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/30 border border-red-500 text-red-700 dark:text-red-300'}`}>
           {message.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
@@ -158,14 +155,14 @@ export default function DispatcherManagement() {
         <div className="p-4 border-b border-gray-200 dark:border-gray-700">
           <div className="relative w-full md:w-64">
             <Search className="absolute left-3 top-2.5 text-gray-500" size={16} />
-            <input type="text" placeholder="Search dispatchers..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-10 pr-4 py-2 rounded border text-sm bg-gray-50 border-gray-300 dark:bg-gray-900 dark:border-gray-600 dark:text-white" />
+            <input type="text" placeholder={`Search ${tp('dispatcher').toLowerCase()}...`} value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-10 pr-4 py-2 rounded border text-sm bg-gray-50 border-gray-300 dark:bg-gray-900 dark:border-gray-600 dark:text-white" />
           </div>
         </div>
 
         <table className="w-full text-left text-sm">
           <thead className="uppercase text-xs bg-gray-50 dark:bg-gray-900 text-gray-500">
             <tr>
-              <th className="px-6 py-3">Dispatcher</th>
+              <th className="px-6 py-3">{t('dispatcher', 'Dispatcher')}</th>
               <th className="px-6 py-3">Contact</th>
               <th className="px-6 py-3">Status</th>
               <th className="px-6 py-3 text-right">Actions</th>
@@ -198,7 +195,7 @@ export default function DispatcherManagement() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan="4" className="text-center py-12 text-gray-500">No dispatchers yet.</td></tr>
+              <tr><td colSpan="4" className="text-center py-12 text-gray-500">No {tp('dispatcher').toLowerCase()} yet.</td></tr>
             )}
           </tbody>
         </table>
@@ -209,7 +206,7 @@ export default function DispatcherManagement() {
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-gray-700 overflow-hidden">
             <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                {editingId ? 'Edit Dispatcher' : 'Add New Dispatcher'}
+                {editingId ? `Edit ${t('dispatcher', 'Dispatcher')}` : `Add New ${t('dispatcher', 'Dispatcher')}`}
               </h2>
               <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
                 <X size={20} />
@@ -241,7 +238,7 @@ export default function DispatcherManagement() {
                   Cancel
                 </button>
                 <button type="submit" className="px-6 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold">
-                  {editingId ? 'Save Changes' : 'Create Dispatcher'}
+                  {editingId ? 'Save Changes' : `Create ${t('dispatcher', 'Dispatcher')}`}
                 </button>
               </div>
             </form>

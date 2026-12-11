@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Search, CheckCircle } from 'lucide-react';
+import { useTerminology } from './TerminologyContext'; // ADDED TERMINOLOGY
 import TicketDetailModal from './components/TicketDetailModal';
 
 const ALL_REGIONS = [
@@ -10,6 +11,7 @@ const ALL_REGIONS = [
 ];
 
 export default function ClosedJobs() {
+  const { t, tp } = useTerminology(); // USE HOOK
   const [tickets, setTickets] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [regionFilter, setRegionFilter] = useState('all');
@@ -57,8 +59,8 @@ export default function ClosedJobs() {
   return (
     <div className="flex flex-col h-[calc(100vh-130px)]">
       <div className="mb-4 shrink-0">
-        <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">Closed Jobs</h1>
-        <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Review all resolved tickets by engineer and region.</p>
+        <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">Closed {tp('jobs')}</h1>
+        <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Review all resolved tickets by {t('engineers', 'engineer').toLowerCase()} and region.</p>
       </div>
 
       <div className="rounded-lg border overflow-hidden bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex flex-col flex-1 min-h-0">
@@ -78,7 +80,7 @@ export default function ClosedJobs() {
             {ALL_REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
           </select>
           <select value={engineerFilter} onChange={(e) => setEngineerFilter(e.target.value)} className="px-3 py-2 rounded border text-sm bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white">
-            <option value="all">All Engineers</option>
+            <option value="all">All {tp('engineers')}</option>
             {engineers.map(eng => <option key={eng.id} value={eng.id}>{eng.name}</option>)}
           </select>
         </div>

@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Clock, AlertCircle, ChevronRight } from 'lucide-react';
-
+import { useTerminology } from '../../TerminologyContext'; 
 export default function PendingJobs() {
+  const { t, tp } = useTerminology(); // USE HOOK
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
@@ -39,9 +40,9 @@ export default function PendingJobs() {
   return (
     <div className="flex flex-col h-[calc(100vh-130px)]">
       <div className="mb-4 shrink-0">
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Pending Jobs</h1>
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Pending {tp('jobs')}</h1>
         <p className="text-gray-500 dark:text-gray-400">
-          {tickets.length} ticket{tickets.length === 1 ? '' : 's'} awaiting parts, vendor response, or customer action
+          {tickets.length} {t('tickets', 'ticket').toLowerCase()}{tickets.length === 1 ? '' : 's'} awaiting parts, vendor response, or customer action
         </p>
       </div>
 
@@ -49,7 +50,7 @@ export default function PendingJobs() {
         <div className="overflow-auto h-full">
           {tickets.length === 0 ? (
             <div className="text-center py-12 text-gray-500">
-              🎉 No pending tickets. All jobs are in progress or completed.
+              No pending tickets. All jobs are in progress or completed.
             </div>
           ) : (
             <div className="divide-y divide-gray-200 dark:divide-gray-700">
