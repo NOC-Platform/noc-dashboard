@@ -123,11 +123,11 @@ export default function GlobalLogs() {
         <h1 className="text-2xl font-bold">
           {isTenantView ? 'Tenant Logs' : 'System Logs'}
         </h1>
-        <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+{/*         <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
           {isTenantView 
             ? 'Monitor platform-wide errors, security alerts, and issues for all tenants.' 
             : 'Monitor platform-wide events, security alerts, and Super Admin activity.'}
-        </p>
+        </p> */}
       </div>
 
       {/* FILTERS */}
