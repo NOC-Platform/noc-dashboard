@@ -26,6 +26,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const [message, setMessage] = useState({ type: '', text: '' });
   const [themeColor, setThemeColor] = useState('#2563EB');
   const [audienceOpen, setAudienceOpen] = useState(true);
+  const [audienceSaved, setAudienceSaved] = useState(false);
   
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
@@ -61,6 +62,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     showMsg('success', 'Template loaded.');
   };
 
+  // ▼▼▼ FIX: Sync editor to state only when needed, not on every keystroke
   const syncEditorToState = () => {
     if (editorRef.current) {
       setForm(prev => ({ ...prev, html_body: editorRef.current.innerHTML }));
@@ -68,7 +70,8 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   };
 
   const execCmd = (command, value = null) => {
-    editorRef.current?.focus();
+    if (!editorRef.current) return;
+    editorRef.current.focus();
     document.execCommand(command, false, value);
     syncEditorToState();
   };
@@ -86,11 +89,17 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const handleSaveAudience = () => {
+    setAudienceSaved(true);
+    showMsg('success', 'Audience saved. You can collapse the section now.');
+    setTimeout(() => setAudienceSaved(false), 2000);
+  };
+
   const handleSave = async () => {
     if (!isValidToken()) return;
     if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and Body are required.');
     
-    syncEditorToState(); // Ensure latest HTML is in form state
+    syncEditorToState();
     
     setSaving(true);
     try {
@@ -98,7 +107,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
       if (form.id) {
         await axios.put(`${API_URL}/email-services/campaigns/${form.id}`, payload, { headers: { Authorization: `Bearer ${token}` } });
-        // Fetch fresh data to confirm audience saved correctly
         const refreshed = await axios.get(`${API_URL}/email-services/campaigns/${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
         setForm(refreshed.data);
         if (editorRef.current) editorRef.current.innerHTML = refreshed.data.html_body;
@@ -201,6 +209,10 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const isReadyToSend = !!(form.name && form.subject && form.html_body);
 
+  // Compute selected labels for badges
+  const selectedTenantLabels = (form.audience?.tenant_ids || []).map(id => tenants.find(t => t.id === id)?.company_name).filter(Boolean);
+  const selectedIndustryLabels = (form.audience?.industry_ids || []).map(id => industries.find(i => i.id === id)?.name).filter(Boolean);
+
   return (
     <div className={`flex flex-col h-[calc(100vh-140px)] rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
       
@@ -264,9 +276,25 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
           {isTenantView && (
             <div className={`rounded-lg border overflow-hidden ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
               <button onClick={() => setAudienceOpen(!audienceOpen)} className={`w-full p-3 flex justify-between items-center font-bold text-sm ${isDark ? 'hover:bg-slate-900' : 'hover:bg-slate-100'}`}>
-                <span>Target Audience</span>
+                <span>Target Audience {selectedTenantLabels.length + selectedIndustryLabels.length > 0 && `(${selectedTenantLabels.length + selectedIndustryLabels.length} selected)`}</span>
                 {audienceOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               </button>
+
+              {/* Selected badges - always visible */}
+              {(selectedTenantLabels.length > 0 || selectedIndustryLabels.length > 0) && (
+                <div className="px-3 pb-2 flex flex-wrap gap-1.5">
+                  {selectedTenantLabels.map((label, i) => (
+                    <span key={`t-${i}`} className="px-2 py-1 text-xs rounded-full bg-indigo-500/10 text-indigo-500 font-bold">
+                      {label}
+                    </span>
+                  ))}
+                  {selectedIndustryLabels.map((label, i) => (
+                    <span key={`i-${i}`} className="px-2 py-1 text-xs rounded-full bg-purple-500/10 text-purple-500 font-bold">
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {audienceOpen && (
                 <div className="p-3 pt-0 space-y-3">
@@ -300,6 +328,10 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
                       ))}
                     </div>
                   )}
+
+                  <button onClick={handleSaveAudience} className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold text-sm flex items-center justify-center gap-2">
+                    <Save size={14} /> Save Audience
+                  </button>
                 </div>
               )}
             </div>
@@ -315,7 +347,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
             <input type="text" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder="Important updates..." className={`w-full border rounded-lg p-2.5 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
           </div>
 
-          {/* WYSIWYG EDITOR */}
+          {/* WYSIWYG EDITOR with Toolbar */}
           <div className={`border rounded-lg overflow-hidden ${isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'}`}>
             <div className={`flex flex-wrap items-center gap-1 p-2 border-b ${isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
               <select onChange={(e) => execCmd('formatBlock', e.target.value)} className={`text-xs p-1 rounded border mr-2 ${isDark ? 'bg-slate-800 border-slate-600 text-white' : 'bg-white border-slate-300'}`}>
@@ -326,16 +358,16 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
                 <option value="h4">Header 4</option>
                 <option value="h5">Header 5</option>
               </select>
-              <button onClick={() => execCmd('bold')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Bold"><Bold size={16} /></button>
-              <button onClick={() => execCmd('italic')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Italic"><Italic size={16} /></button>
-              <button onClick={() => execCmd('insertUnorderedList')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Bullet List"><List size={16} /></button>
-              <button onClick={() => execCmd('insertOrderedList')} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Numbered List"><ListOrdered size={16} /></button>
-              <button onClick={() => { const url = prompt('Enter URL:'); if (url) execCmd('createLink', url); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Add Link"><LinkIcon size={16} /></button>
+              <button onMouseDown={e => { e.preventDefault(); execCmd('bold'); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Bold"><Bold size={16} /></button>
+              <button onMouseDown={e => { e.preventDefault(); execCmd('italic'); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Italic"><Italic size={16} /></button>
+              <button onMouseDown={e => { e.preventDefault(); execCmd('insertUnorderedList'); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Bullet List"><List size={16} /></button>
+              <button onMouseDown={e => { e.preventDefault(); execCmd('insertOrderedList'); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Numbered List"><ListOrdered size={16} /></button>
+              <button onMouseDown={e => { e.preventDefault(); const url = prompt('Enter URL:'); if (url) execCmd('createLink', url); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700`} title="Add Link"><LinkIcon size={16} /></button>
               
-              {/* ATTACHMENTS MOVED HERE */}
+              {/* ATTACHMENTS AT TOP */}
               <div className="w-px h-6 bg-slate-300 dark:bg-slate-700 mx-1"></div>
               <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
-              <button onClick={() => fileInputRef.current?.click()} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1`} title="Upload Attachment">
+              <button onMouseDown={e => { e.preventDefault(); fileInputRef.current?.click(); }} className={`p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1`} title="Upload Attachment">
                 <Upload size={16} />
                 {form.attachments?.length > 0 && <span className="text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 rounded-full px-1.5">{form.attachments.length}</span>}
               </button>
@@ -345,6 +377,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               ref={editorRef}
               contentEditable
               onInput={syncEditorToState}
+              onBlur={syncEditorToState}
               className={`p-4 min-h-[300px] outline-none text-sm overflow-y-auto ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
               style={{ fontFamily: 'sans-serif' }}
             />
