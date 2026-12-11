@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Building2, Users, Ticket, Activity, TrendingUp, Filter } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
 
 export default function SuperAdminDashboard() {
   const { theme } = useSuperAdminTheme();
@@ -58,9 +58,17 @@ export default function SuperAdminDashboard() {
 
   if (loading && !data) return <div className="p-8 text-center animate-pulse">Loading Analytics...</div>;
 
-  const kpis = data?.kpis || { total_tenants: 0, active_users: 0, tickets_processed: 0, platform_health: '0%' };
+  const kpis = data?.kpis || { total_tenants: 0, active_users: 0, tickets_processed: 0, platform_health: '0%', tiers: { starter: 0, growth: 0, enterprise: 0 } };
   const observability = data?.observability || [];
   const userActivity = data?.user_activity || [];
+
+  const tierData = [
+    { name: 'Starter', value: kpis.tiers?.starter || 0 },
+    { name: 'Growth', value: kpis.tiers?.growth || 0 },
+    { name: 'Enterprise', value: kpis.tiers?.enterprise || 0 },
+  ];
+  
+  const COLORS = ['#6366f1', '#10b981', '#f59e0b'];
 
   return (
     <div className="space-y-6">
@@ -230,30 +238,26 @@ export default function SuperAdminDashboard() {
           </div>
         </div>
 
-        {/* 4. Tenants by Tier (Existing) */}
+        {/* 4. Tenants by Tier (Now Dynamic) */}
         <div className={`p-6 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
           <h2 className="text-lg font-bold mb-6">Tenants by Tier</h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={[
-                  { name: 'Starter', value: 1 }, // You can calculate this from data.kpis if you pass tier counts
-                  { name: 'Growth', value: 1 },
-                  { name: 'Enterprise', value: 1 }
-                ]} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
-                  <Cell fill="#6366f1" />
-                  <Cell fill="#10b981" />
-                  <Cell fill="#f59e0b" />
+                <Pie data={tierData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
+                  {tierData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
                 </Pie>
                 <Tooltip contentStyle={tooltipStyle} />
               </PieChart>
             </ResponsiveContainer>
           </div>
           <div className="flex justify-center gap-4 mt-2 text-sm">
-            {['Starter', 'Growth', 'Enterprise'].map((t, i) => (
-              <div key={t} className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: ['#6366f1', '#10b981', '#f59e0b'][i] }}></div>
-                <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>{t}</span>
+            {tierData.map((t, i) => (
+              <div key={t.name} className="flex items-center gap-1.5">
+                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[i] }}></div>
+                <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>{t.name}</span>
               </div>
             ))}
           </div>
