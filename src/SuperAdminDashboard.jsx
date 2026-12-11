@@ -55,12 +55,12 @@ export default function SuperAdminDashboard() {
   const axisStyle = { fontSize: 10, fontWeight: 'bold', fill: isDark ? '#cbd5e1' : '#475569' };
 
   const FilterButtons = () => (
-    <div className="flex gap-1 bg-slate-200 dark:bg-slate-800 p-1 rounded-lg overflow-x-auto">
+    <div className="flex gap-1 bg-slate-200 dark:bg-slate-800 p-1 rounded-lg overflow-x-auto transition-colors duration-200">
       {['today', 'yesterday', 'week', 'last_week', 'last_month', '6months'].map((t) => (
         <button
           key={t}
           onClick={() => setTimeframe(t)}
-          className={`px-2 py-1 text-[10px] font-bold uppercase rounded-md transition-colors whitespace-nowrap ${
+          className={`px-2 py-1 text-[10px] font-bold uppercase rounded-md transition-colors duration-200 whitespace-nowrap ${
             timeframe === t 
               ? 'bg-indigo-600 text-white shadow-sm' 
               : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'

@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { 
-  LayoutDashboard, Building2, CreditCard, FileText, 
+import {
+  LayoutDashboard, Building2, CreditCard, FileText,
   LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert, Upload,
   Eye, EyeOff, RefreshCw, Briefcase, Wifi, Radio, ShieldCheck, Server, Network, Zap, Flame,
   Camera, Building, Sun as SunIcon, BatteryCharging, HeartPulse, Landmark, Cpu, Truck, TrainFront,
@@ -22,13 +22,13 @@ export default function SuperAdminLayout({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { theme, toggleTheme } = useSuperAdminTheme();
-  
+
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
-  
+
   const [showOnboard, setShowOnboard] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [profile, setProfile] = useState({ full_name: 'Platform Owner', email: 'owner@nocplatform.com', avatar_url: null });
-  
+
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const searchRef = useRef(null);
@@ -37,15 +37,15 @@ export default function SuperAdminLayout({ children }) {
   const [countdown, setCountdown] = useState(15);
   const idleTimeoutRef = useRef(null);
   const countdownIntervalRef = useRef(null);
-  
+
   const [showTenantMenu, setShowTenantMenu] = useState(location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'));
   const [showLogsMenu, setShowLogsMenu] = useState(location.pathname.startsWith('/super-admin/logs'));
   const [showSettingsMenu, setShowSettingsMenu] = useState(location.pathname.startsWith('/super-admin/settings'));
   const [showIndustryMenu, setShowIndustryMenu] = useState(location.pathname.startsWith('/super-admin/industries') || location.pathname.startsWith('/super-admin/custom-industries'));
-  
+
   const [showPassword, setShowPassword] = useState(false);
   const [industries, setIndustries] = useState([]);
-  
+
   const [form, setForm] = useState({
     name: '', company_name: '', website: '', contact_name: '', contact_phone: '',
     country: '', region: '', admin_email: '', admin_password: '', admin_full_name: '',
@@ -174,19 +174,19 @@ export default function SuperAdminLayout({ children }) {
     const digits = '23456789';
     const symbols = '!@#$%^&*';
     const all = upper + lower + digits + symbols;
-    
+
     let password = '';
     password += upper[Math.floor(Math.random() * upper.length)];
     password += lower[Math.floor(Math.random() * lower.length)];
     password += digits[Math.floor(Math.random() * digits.length)];
     password += symbols[Math.floor(Math.random() * symbols.length)];
-    
+
     for (let i = password.length; i < length; i++) {
       password += all[Math.floor(Math.random() * all.length)];
     }
-    
+
     password = password.split('').sort(() => Math.random() - 0.5).join('');
-    
+
     setForm({ ...form, admin_password: password });
     setShowPassword(true);
   };
@@ -211,57 +211,57 @@ export default function SuperAdminLayout({ children }) {
 
   const navItems = [
     { name: 'Dashboard', path: '/super-admin/dashboard', icon: <LayoutDashboard size={20} />, title: 'Dashboard', description: 'Overview of platform health, metrics, and recent activity.' },
-    { 
-      name: 'Tenants', 
-      icon: <Building2 size={20} />, 
-      isDropdown: true, 
-      isOpen: showTenantMenu, 
-      toggle: () => setShowTenantMenu(!showTenantMenu), 
-      isActive: location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'), 
+    {
+      name: 'Tenants',
+      icon: <Building2 size={20} />,
+      isDropdown: true,
+      isOpen: showTenantMenu,
+      toggle: () => setShowTenantMenu(!showTenantMenu),
+      isActive: location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'),
       subItems: [
-        { name: 'All Tenants', path: '/super-admin/tenants', title: 'Tenant Directory', description: 'Manage all ISPs and their subscriptions.' }, 
-        { name: 'Tenant Billing', path: '/super-admin/billing', title: 'Global Tenant Billing', description: 'Manage subscriptions, invoices, and billing history across all tenants.' }, 
+        { name: 'All Tenants', path: '/super-admin/tenants', title: 'Tenant Directory', description: 'Manage all ISPs and their subscriptions.' },
+        { name: 'Tenant Billing', path: '/super-admin/billing', title: 'Global Tenant Billing', description: 'Manage subscriptions, invoices, and billing history across all tenants.' },
         { name: 'Tenant Utilization', path: '/super-admin/utilization', title: 'Global Tenant Utilization', description: 'Monitor platform-wide resource consumption and tenant activity.' }
-      ] 
+      ]
     },
-    { 
-      name: 'Global Logs', 
-      icon: <FileText size={20} />, 
-      isDropdown: true, 
-      isOpen: showLogsMenu, 
-      toggle: () => setShowLogsMenu(!showLogsMenu), 
-      isActive: location.pathname.startsWith('/super-admin/logs'), 
+    {
+      name: 'Global Logs',
+      icon: <FileText size={20} />,
+      isDropdown: true,
+      isOpen: showLogsMenu,
+      toggle: () => setShowLogsMenu(!showLogsMenu),
+      isActive: location.pathname.startsWith('/super-admin/logs'),
       subItems: [
-        { name: 'System Logs', path: '/super-admin/logs', title: 'System Logs', description: 'Monitor platform-wide events, security alerts, and Super Admin activity.' }, 
+        { name: 'System Logs', path: '/super-admin/logs', title: 'System Logs', description: 'Monitor platform-wide events, security alerts, and Super Admin activity.' },
         { name: 'Tenant Logs', path: '/super-admin/logs?tab=tenant', title: 'Tenant Logs', description: 'Monitor platform-wide errors, security alerts, and issues for all tenants.' }
-      ] 
+      ]
     },
     { name: 'Support Tickets', path: '/super-admin/support', icon: <LifeBuoy size={20} />, title: 'Support Tickets', description: 'Manage incoming requests and help tickets from tenants.' },
     { name: 'API Keys', path: '/super-admin/keys', icon: <Key size={20} />, title: 'API Keys', description: 'Manage Zabbix webhook API keys for all tenants.' },
-    { 
-      name: 'Industry Profiles', 
-      icon: <Briefcase size={20} />, 
-      isDropdown: true, 
+    {
+      name: 'Industry Profiles',
+      icon: <Briefcase size={20} />,
+      isDropdown: true,
       isOpen: showIndustryMenu,
-      toggle: () => setShowIndustryMenu(!showIndustryMenu), 
-      isActive: location.pathname.startsWith('/super-admin/industries') || location.pathname.startsWith('/super-admin/custom-industries'), 
+      toggle: () => setShowIndustryMenu(!showIndustryMenu),
+      isActive: location.pathname.startsWith('/super-admin/industries') || location.pathname.startsWith('/super-admin/custom-industries'),
       subItems: [
-        { name: 'Global Industry Profile', path: '/super-admin/industries', title: 'Global Industry Profile', description: 'Set the baseline modules, colors, and terminology for an industry.' }, 
+        { name: 'Global Industry Profile', path: '/super-admin/industries', title: 'Global Industry Profile', description: 'Set the baseline modules, colors, and terminology for an industry.' },
         { name: 'Custom Industry Profile', path: '/super-admin/custom-industries', title: 'Custom Industry Profile', description: 'Select an industry to view its assigned tenants, then customize their specific sidebars, submenus, and layouts.' }
-      ] 
+      ]
     },
-    { 
-      name: 'Platform Settings', 
-      icon: <Settings size={20} />, 
-      isDropdown: true, 
-      isOpen: showSettingsMenu, 
-      toggle: () => setShowSettingsMenu(!showSettingsMenu), 
-      isActive: location.pathname.startsWith('/super-admin/settings'), 
+    {
+      name: 'Platform Settings',
+      icon: <Settings size={20} />,
+      isDropdown: true,
+      isOpen: showSettingsMenu,
+      toggle: () => setShowSettingsMenu(!showSettingsMenu),
+      isActive: location.pathname.startsWith('/super-admin/settings'),
       subItems: [
-        { name: 'Admin Profile & Security', path: '/super-admin/settings/profile', title: 'Admin Profile & Security', description: 'Manage your personal details and security.' }, 
-        { name: 'Global Config & Settings', path: '/super-admin/settings/config', title: 'Global Config & Settings', description: 'Site identity, contact details, brand colours and sign-in screens.' }, 
+        { name: 'Admin Profile & Security', path: '/super-admin/settings/profile', title: 'Admin Profile & Security', description: 'Manage your personal details and security.' },
+        { name: 'Global Config & Settings', path: '/super-admin/settings/config', title: 'Global Config & Settings', description: 'Site identity, contact details, brand colours and sign-in screens.' },
         { name: 'Platform Defaults', path: '/super-admin/settings/defaults', title: 'Platform Defaults', description: 'Configure what every new tenant automatically inherits when you onboard them.' }
-      ] 
+      ]
     },
   ];
 
@@ -280,18 +280,17 @@ export default function SuperAdminLayout({ children }) {
     return false;
   }) || { title: 'Super Admin', description: 'SaaS Control Panel' };
 
-  const searchResults = searchQuery.trim() === '' ? [] : allSearchablePages.filter(page => 
-    page.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+  const searchResults = searchQuery.trim() === '' ? [] : allSearchablePages.filter(page =>
+    page.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     page.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
     // FIX 1: Outer wrapper uses conditional instead of hardcoded bg
-    <div className={`h-screen flex overflow-hidden font-sans transition-colors duration-300 ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
-      
-      <aside className={`border-r flex flex-col transition-all duration-300 ease-in-out relative z-40 shrink-0 ${
-        isSidebarExpanded ? 'w-64' : 'w-20'
-      } ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+    <div className={`h-screen flex overflow-hidden font-sans ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
+
+      <aside className={`border-r flex flex-col transition-all duration-300 ease-in-out relative z-40 shrink-0 ${isSidebarExpanded ? 'w-64' : 'w-20'
+        } ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div className={`h-16 border-b flex items-center px-4 overflow-hidden whitespace-nowrap ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
             <span className="font-bold text-white text-lg">SA</span>
@@ -307,13 +306,12 @@ export default function SuperAdminLayout({ children }) {
             if (item.isDropdown) {
               return (
                 <div key={item.name} className="pt-1">
-                  <button 
-                    onClick={item.toggle} 
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors font-medium text-sm ${
-                      item.isActive 
-                        ? 'bg-indigo-600 text-white shadow-md' 
+                  <button
+                    onClick={item.toggle}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors font-medium text-sm ${item.isActive
+                        ? 'bg-indigo-600 text-white shadow-md'
                         : isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-3 shrink-0">
                       {item.icon}
@@ -323,18 +321,17 @@ export default function SuperAdminLayout({ children }) {
                       <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
                     )}
                   </button>
-                  
+
                   {item.isOpen && isSidebarExpanded && (
                     <div className={`mt-1 ml-5 pl-4 border-l-2 space-y-1 ${isDark ? 'border-slate-700' : 'border-slate-200'}`}>
                       {item.subItems.map(sub => (
-                        <button 
-                          key={sub.name} 
-                          onClick={() => navigate(sub.path)} 
-                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
-                            location.pathname + location.search === sub.path || (!location.search && location.pathname === sub.path) 
-                              ? isDark ? 'text-indigo-400 font-bold bg-indigo-900/20' : 'text-indigo-600 font-bold bg-indigo-50' 
+                        <button
+                          key={sub.name}
+                          onClick={() => navigate(sub.path)}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${location.pathname + location.search === sub.path || (!location.search && location.pathname === sub.path)
+                              ? isDark ? 'text-indigo-400 font-bold bg-indigo-900/20' : 'text-indigo-600 font-bold bg-indigo-50'
                               : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
-                          }`}
+                            }`}
                         >
                           {sub.name}
                         </button>
@@ -345,14 +342,13 @@ export default function SuperAdminLayout({ children }) {
               );
             }
             return (
-              <button 
-                key={item.name} 
-                onClick={() => navigate(item.path)} 
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 font-medium text-sm ${
-                  location.pathname === item.path 
-                    ? 'bg-indigo-600 text-white shadow-md' 
+              <button
+                key={item.name}
+                onClick={() => navigate(item.path)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 font-medium text-sm ${location.pathname === item.path
+                    ? 'bg-indigo-600 text-white shadow-md'
                     : isDark ? 'text-slate-400 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
+                  }`}
                 title={!isSidebarExpanded ? item.name : ''}
               >
                 <div className="shrink-0">{item.icon}</div>
@@ -364,89 +360,88 @@ export default function SuperAdminLayout({ children }) {
       </aside>
 
       <main className={`flex-1 flex flex-col overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
-        
+
         {/* FIX 2: Header bar uses conditional instead of hardcoded bg-white dark:bg-slate-900 */}
         <div className={`sticky top-0 z-30 flex justify-between items-center gap-6 px-8 py-4 border-b transition-colors duration-300 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-           
-           <div className="flex items-center gap-4">
-             <button 
-               onClick={() => setIsSidebarExpanded(!isSidebarExpanded)} 
-               className={`p-2 rounded-lg transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
-             >
-               <Menu size={24} className={isDark ? 'text-slate-400' : 'text-slate-600'} />
-             </button>
-             <div>
-               <h2 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{currentPageData.title}</h2>
-               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{currentPageData.description}</p>
-             </div>
-           </div>
 
-           <div className="flex items-center gap-4">
-             
-             <div className="relative w-72 hidden md:block" ref={searchRef}>
-               <Search className={`absolute left-3 top-2.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} size={16} />
-               <input 
-                 type="text" 
-                 placeholder="Search the platform..." 
-                 value={searchQuery}
-                 onChange={(e) => { setSearchQuery(e.target.value); setShowSearchDropdown(true); }}
-                 onFocus={() => setShowSearchDropdown(true)}
-                 className={`w-full pl-9 pr-4 py-2 rounded-lg border text-sm outline-none transition-colors focus:border-indigo-500 ${
-                   isDark ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
-                 }`} 
-               />
-               
-               {showSearchDropdown && searchQuery.trim() !== '' && (
-                 <div className={`absolute top-full left-0 right-0 mt-2 rounded-xl shadow-xl border z-50 overflow-hidden ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
-                   {searchResults.length === 0 ? (
-                     <div className="p-4 text-sm text-slate-500">No pages found.</div>
-                   ) : (
-                     <div className="max-h-64 overflow-y-auto">
-                       {searchResults.map((result, idx) => (
-                         <button
-                           key={idx}
-                           onClick={() => { navigate(result.path); setSearchQuery(''); setShowSearchDropdown(false); }}
-                           className={`w-full text-left px-4 py-3 border-b last:border-0 text-sm flex flex-col gap-1 transition-colors ${isDark ? 'border-slate-700 hover:bg-slate-700' : 'border-slate-100 hover:bg-slate-50'}`}
-                         >
-                           <span className="font-bold">{result.name}</span>
-                           <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{result.description}</span>
-                         </button>
-                       ))}
-                     </div>
-                   )}
-                 </div>
-               )}
-             </div>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setIsSidebarExpanded(!isSidebarExpanded)}
+              className={`p-2 rounded-lg transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+            >
+              <Menu size={24} className={isDark ? 'text-slate-400' : 'text-slate-600'} />
+            </button>
+            <div>
+              <h2 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{currentPageData.title}</h2>
+              <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{currentPageData.description}</p>
+            </div>
+          </div>
 
-             <button onClick={toggleTheme} className={`p-2.5 rounded-full transition-all duration-300 border shadow-sm ${isDark ? 'bg-slate-800 border-slate-700 text-yellow-400 hover:bg-slate-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}`}>
-               {isDark ? <Sun size={20} /> : <Moon size={20} />}
-             </button>
+          <div className="flex items-center gap-4">
 
-             <button onClick={() => setShowOnboard(true)} className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg font-medium flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all duration-200">
-               <Plus size={18} /> <span className="hidden md:inline">Onboard New Tenant</span>
-             </button>
+            <div className="relative w-72 hidden md:block" ref={searchRef}>
+              <Search className={`absolute left-3 top-2.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} size={16} />
+              <input
+                type="text"
+                placeholder="Search the platform..."
+                value={searchQuery}
+                onChange={(e) => { setSearchQuery(e.target.value); setShowSearchDropdown(true); }}
+                onFocus={() => setShowSearchDropdown(true)}
+                className={`w-full pl-9 pr-4 py-2 rounded-lg border text-sm outline-none transition-colors focus:border-indigo-500 ${isDark ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
+                  }`}
+              />
 
-             <div className="relative">
-               <button onClick={() => setShowProfileMenu(!showProfileMenu)} className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all duration-300 overflow-hidden ${isDark ? 'bg-indigo-900 border-indigo-500 text-indigo-300 hover:border-indigo-400' : 'bg-indigo-100 border-indigo-300 text-indigo-700 hover:border-indigo-500'}`}>
-                 {profile.avatar_url ? <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : <span className="font-bold text-sm">{profile.full_name?.charAt(0) || 'SA'}</span>}
-               </button>
-               {showProfileMenu && (
-                 <div className={`absolute right-0 mt-2 w-56 rounded-xl shadow-xl overflow-hidden border z-50 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
-                   <div className={`px-4 py-4 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-                     <p className="text-sm font-bold">{profile.full_name}</p>
-                     <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{profile.email}</p>
-                   </div>
-                   <div className="p-2">
-                     <button onClick={() => { navigate('/super-admin/settings/profile'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-700 hover:bg-slate-100'}`}><User size={16} /> My Profile</button>
-                     <button onClick={() => { navigate('/super-admin/settings/config'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-700 hover:bg-slate-100'}`}><Settings size={16} /> Account Settings</button>
-                   </div>
-                   <div className={`p-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-                     <button onClick={handleLogout} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'}`}><LogOut size={16} /> Logout</button>
-                   </div>
-                 </div>
-               )}
-             </div>
-           </div>
+              {showSearchDropdown && searchQuery.trim() !== '' && (
+                <div className={`absolute top-full left-0 right-0 mt-2 rounded-xl shadow-xl border z-50 overflow-hidden ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+                  {searchResults.length === 0 ? (
+                    <div className="p-4 text-sm text-slate-500">No pages found.</div>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto">
+                      {searchResults.map((result, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => { navigate(result.path); setSearchQuery(''); setShowSearchDropdown(false); }}
+                          className={`w-full text-left px-4 py-3 border-b last:border-0 text-sm flex flex-col gap-1 transition-colors ${isDark ? 'border-slate-700 hover:bg-slate-700' : 'border-slate-100 hover:bg-slate-50'}`}
+                        >
+                          <span className="font-bold">{result.name}</span>
+                          <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{result.description}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button onClick={toggleTheme} className={`p-2.5 rounded-full transition-all duration-300 border shadow-sm ${isDark ? 'bg-slate-800 border-slate-700 text-yellow-400 hover:bg-slate-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}`}>
+              {isDark ? <Sun size={20} /> : <Moon size={20} />}
+            </button>
+
+            <button onClick={() => setShowOnboard(true)} className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg font-medium flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all duration-200">
+              <Plus size={18} /> <span className="hidden md:inline">Onboard New Tenant</span>
+            </button>
+
+            <div className="relative">
+              <button onClick={() => setShowProfileMenu(!showProfileMenu)} className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all duration-300 overflow-hidden ${isDark ? 'bg-indigo-900 border-indigo-500 text-indigo-300 hover:border-indigo-400' : 'bg-indigo-100 border-indigo-300 text-indigo-700 hover:border-indigo-500'}`}>
+                {profile.avatar_url ? <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : <span className="font-bold text-sm">{profile.full_name?.charAt(0) || 'SA'}</span>}
+              </button>
+              {showProfileMenu && (
+                <div className={`absolute right-0 mt-2 w-56 rounded-xl shadow-xl overflow-hidden border z-50 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+                  <div className={`px-4 py-4 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+                    <p className="text-sm font-bold">{profile.full_name}</p>
+                    <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{profile.email}</p>
+                  </div>
+                  <div className="p-2">
+                    <button onClick={() => { navigate('/super-admin/settings/profile'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-700 hover:bg-slate-100'}`}><User size={16} /> My Profile</button>
+                    <button onClick={() => { navigate('/super-admin/settings/config'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-700 hover:bg-slate-100'}`}><Settings size={16} /> Account Settings</button>
+                  </div>
+                  <div className={`p-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+                    <button onClick={handleLogout} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'}`}><LogOut size={16} /> Logout</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="p-8 flex-1 overflow-y-auto">{children}</div>
@@ -480,7 +475,7 @@ export default function SuperAdminLayout({ children }) {
             </div>
             <form onSubmit={handleOnboard} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
               {message.text && <div className={`p-3 rounded-lg text-sm border ${message.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-500' : 'bg-red-500/10 border-red-500/50 text-red-500'}`}>{message.text}</div>}
-              
+
               <div>
                 <label className="block text-sm font-medium mb-2">Select Industry</label>
                 <div className="relative">
@@ -517,20 +512,20 @@ export default function SuperAdminLayout({ children }) {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <input type="text" required placeholder="Internal Name" value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
-                <input type="text" required placeholder="Company Name" value={form.company_name} onChange={(e) => setForm({...form, company_name: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
-                <input type="email" required placeholder="Admin Email" value={form.admin_email} onChange={(e) => setForm({...form, admin_email: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
-                
+                <input type="text" required placeholder="Internal Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                <input type="text" required placeholder="Company Name" value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                <input type="email" required placeholder="Admin Email" value={form.admin_email} onChange={(e) => setForm({ ...form, admin_email: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Temporary Password</label>
                   <div className="relative">
-                    <input 
-                      type={showPassword ? 'text' : 'password'} 
-                      required 
-                      placeholder="Min 8 characters" 
-                      value={form.admin_password} 
-                      onChange={(e) => setForm({...form, admin_password: e.target.value})} 
-                      className={`w-full border rounded-lg p-2 pr-20 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} 
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      placeholder="Min 8 characters"
+                      value={form.admin_password}
+                      onChange={(e) => setForm({ ...form, admin_password: e.target.value })}
+                      className={`w-full border rounded-lg p-2 pr-20 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
                     />
                     <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-12 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -566,7 +561,7 @@ export default function SuperAdminLayout({ children }) {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Subscription Tier</label>
-                  <select value={form.subscription_tier} onChange={(e) => setForm({...form, subscription_tier: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`}>
+                  <select value={form.subscription_tier} onChange={(e) => setForm({ ...form, subscription_tier: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`}>
                     <option value="starter">Starter</option>
                     <option value="growth">Growth</option>
                     <option value="enterprise">Enterprise</option>
@@ -574,15 +569,15 @@ export default function SuperAdminLayout({ children }) {
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Max Users</label>
-                  <input type="number" min="1" value={form.max_users} onChange={(e) => setForm({...form, max_users: parseInt(e.target.value) || 5})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                  <input type="number" min="1" value={form.max_users} onChange={(e) => setForm({ ...form, max_users: parseInt(e.target.value) || 5 })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Country</label>
-                  <input type="text" placeholder="e.g. Ghana" value={form.country} onChange={(e) => setForm({...form, country: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                  <input type="text" placeholder="e.g. Ghana" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Region</label>
-                  <input type="text" placeholder="e.g. Greater Accra" value={form.region} onChange={(e) => setForm({...form, region: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
+                  <input type="text" placeholder="e.g. Greater Accra" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 </div>
               </div>
 
