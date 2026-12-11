@@ -20,7 +20,6 @@ const BASE_MODULES = [
   { key: 'settings', label: 'Settings', defaultDesc: 'Configure account and platform settings.' },
 ];
 
-// Map module keys to known route labels/descriptions for default rendering
 const ROUTE_META = {
   '/jobs': { title: 'Active Jobs', desc: 'Manage open tickets, alerts, and assignments.' },
   '/pending-jobs': { title: 'Pending Jobs', desc: 'View jobs waiting to be dispatched.' },
@@ -46,7 +45,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [modulesConfig, setModulesConfig] = useState([]);
-  const [customModules, setCustomModules] = useState([]); // NEW
+  const [customModules, setCustomModules] = useState([]);
   const [message, setMessage] = useState({ type: '', text: '' });
   const [busy, setBusy] = useState(false);
   const drawerRef = useRef(null);
@@ -69,7 +68,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
       setProfile(res.data);
       setModulesConfig(res.data.modules_config || []);
 
-      // NEW: Also fetch the industry profile to grab custom modules
       if (res.data.industry_profile_id) {
         try {
           const indRes = await axios.get(`${API_URL}/super-admin/industries/${res.data.industry_profile_id}`, {
@@ -108,6 +106,19 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     })),
   ];
 
+  // Filter to ONLY show modules that exist in the ALL_MODULES list, in the order they appear in modulesConfig
+  const orderedModules = modulesConfig
+    .map(cfg => {
+      const meta = ALL_MODULES.find(m => m.key === cfg.key);
+      return meta ? { ...meta, ...cfg } : null;
+    })
+    .filter(Boolean);
+
+  // Any modules not yet in modulesConfig (newly created custom ones) 
+  const unconfiguredModules = ALL_MODULES.filter(
+    m => !modulesConfig.some(cfg => cfg.key === m.key)
+  );
+
   const isModuleEnabled = (k) => {
     const m = modulesConfig.find(x => x.key === k);
     return m ? m.enabled : false;
@@ -116,8 +127,24 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
   const toggleModule = (k) => {
     const next = [...modulesConfig];
     const i = next.findIndex(m => m.key === k);
-    if (i >= 0) next[i] = { ...next[i], enabled: !next[i].enabled };
-    else next.push({ key: k, enabled: true, submenu: [], custom_name: '' });
+    if (i >= 0) {
+      next[i] = { ...next[i], enabled: !next[i].enabled };
+    } else {
+      // If not in config yet, add it at the end
+      next.push({ key: k, enabled: true, submenu: [], custom_name: '' });
+    }
+    setModulesConfig(next);
+  };
+
+  // REORDER PARENT MODULES
+  const moveModule = (k, direction) => {
+    const idx = modulesConfig.findIndex(m => m.key === k);
+    if (idx < 0) return;
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= modulesConfig.length) return;
+
+    const next = [...modulesConfig];
+    [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
     setModulesConfig(next);
   };
 
@@ -134,7 +161,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     const i = next.findIndex(m => m.key === k);
     if (i < 0) return;
     
-    // Custom modules don't have known routes yet, so submenu can't be built for them
     const routes = getRoutesForModule(k);
     if (routes.length === 0) return;
 
@@ -200,6 +226,12 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     } finally { setBusy(false); }
   };
 
+  // Combine ordered + unconfigured for display
+  const displayModules = [
+    ...orderedModules,
+    ...unconfiguredModules.map(m => ({ ...m, enabled: false, submenu: [] }))
+  ];
+
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm">
       <div ref={drawerRef} className={`w-full max-w-2xl h-full ml-auto overflow-y-auto shadow-2xl ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
@@ -246,27 +278,49 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                 onClick={handleResync}
                 disabled={busy || !profile?.industry_name}
                 className="px-3 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1 disabled:opacity-50"
-                title={!profile?.industry_name ? 'No industry assigned' : 'Re-sync from industry'}
               >
                 <RefreshCw size={12} /> Re-sync from Industry
               </button>
             </div>
 
             <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              Only this tenant is affected by changes below.
+              Only this tenant is affected by changes below. Use the arrows to reorder.
             </p>
 
-            {ALL_MODULES.map((mod) => {
+            {displayModules.map((mod, index) => {
               const enabled = isModuleEnabled(mod.key);
               const entry = modulesConfig.find(m => m.key === mod.key);
               const submenu = entry?.submenu || [];
               const routes = mod.isCustom ? [] : getRoutesForModule(mod.key);
               const isExpanded = expandedModule === mod.key;
               const customName = entry?.custom_name || mod.label;
+              const isFirst = index === 0;
+              const isLast = index === displayModules.length - 1;
 
               return (
                 <div key={mod.key} className={`rounded-lg border ${enabled ? 'border-indigo-500 bg-indigo-500/5' : isDark ? 'border-slate-700' : 'border-slate-200'}`}>
                   <div className="flex items-center gap-2 p-3">
+                    
+                    {/* REORDER ARROWS */}
+                    <div className="flex flex-col gap-0.5">
+                      <button
+                        onClick={() => moveModule(mod.key, -1)}
+                        disabled={isFirst}
+                        className={`p-0.5 rounded text-slate-400 hover:text-indigo-500 disabled:opacity-20`}
+                        title="Move up"
+                      >
+                        <ChevronUp size={14} />
+                      </button>
+                      <button
+                        onClick={() => moveModule(mod.key, 1)}
+                        disabled={isLast}
+                        className={`p-0.5 rounded text-slate-400 hover:text-indigo-500 disabled:opacity-20`}
+                        title="Move down"
+                      >
+                        <ChevronDown size={14} />
+                      </button>
+                    </div>
+
                     <input type="checkbox" checked={enabled} onChange={() => toggleModule(mod.key)} className="w-4 h-4" />
                     {mod.isCustom ? <Boxes size={16} className="text-indigo-500" /> : null}
                     <span className="text-sm font-medium flex-1">{mod.label}</span>
@@ -298,7 +352,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                         />
                       </div>
 
-                      {/* Submenu Builder (only for standard modules) */}
                       {!mod.isCustom && (
                         <div className="space-y-2">
                           <div className="flex justify-between items-center mb-1">
@@ -336,7 +389,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                                   <button type="button" onClick={() => removeSub(mod.key, si)} className="p-1 rounded text-red-500 hover:bg-red-500/10"><Trash2 size={12} /></button>
                                 </div>
                                 
-                                {/* Title & Description Inputs */}
                                 <div className="grid grid-cols-2 gap-2 mt-1">
                                   <div>
                                     <label className={`block text-[10px] uppercase font-bold mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Title / Name</label>
