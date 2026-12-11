@@ -6,7 +6,7 @@ import {
   LifeBuoy, Settings, Key, Sun, Moon, LogOut, Plus, X, User, ChevronDown, ShieldAlert, Upload,
   Eye, EyeOff, RefreshCw, Briefcase, Wifi, Radio, ShieldCheck, Server, Network, Zap, Flame,
   Camera, Building, Sun as SunIcon, BatteryCharging, HeartPulse, Landmark, Cpu, Truck, TrainFront,
-  GraduationCap, Store, Factory, RadioTower
+  GraduationCap, Store, Factory, RadioTower, Search
 } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 
@@ -28,6 +28,11 @@ export default function SuperAdminLayout({ children }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [profile, setProfile] = useState({ full_name: 'Platform Owner', email: 'owner@nocplatform.com', avatar_url: null });
   
+  // Global Search State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const searchRef = useRef(null);
+
   // Auto-logout state
   const [showLogoutWarning, setShowLogoutWarning] = useState(false);
   const [countdown, setCountdown] = useState(15);
@@ -41,7 +46,7 @@ export default function SuperAdminLayout({ children }) {
   // Password visibility toggle
   const [showPassword, setShowPassword] = useState(false);
   
-  // NEW: Industries list
+  // Industries list
   const [industries, setIndustries] = useState([]);
   
   const [form, setForm] = useState({
@@ -56,6 +61,17 @@ export default function SuperAdminLayout({ children }) {
 
   const token = localStorage.getItem('super_admin_token');
   const isDark = theme === 'dark';
+
+  // Close search dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (searchRef.current && !searchRef.current.contains(event.target)) {
+        setShowSearchDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // ─── FETCH PROFILE + LISTEN FOR UPDATES ───
   const fetchProfile = async () => {
@@ -77,7 +93,6 @@ export default function SuperAdminLayout({ children }) {
     if (!showOnboard) return;
     (async () => {
       try {
-        // Load platform defaults
         const defRes = await axios.get(`${API_URL}/super-admin/defaults`, { headers: { Authorization: `Bearer ${token}` } });
         setForm(prev => ({
           ...prev,
@@ -87,7 +102,6 @@ export default function SuperAdminLayout({ children }) {
           region: defRes.data.default_region || prev.region,
         }));
 
-        // Load industries
         const indRes = await axios.get(`${API_URL}/super-admin/industries`, { headers: { Authorization: `Bearer ${token}` } });
         setIndustries(indRes.data);
       } catch (err) {
@@ -160,7 +174,6 @@ export default function SuperAdminLayout({ children }) {
     reader.readAsDataURL(file);
   };
 
-  // Generate random password
   const handleGeneratePassword = () => {
     const length = 14;
     const upper = 'ABCDEFGHIJKLMNPQRSTUVWXYZ';
@@ -185,7 +198,6 @@ export default function SuperAdminLayout({ children }) {
     setShowPassword(true);
   };
 
-  // NEW: When industry is selected, show its default info
   const selectedIndustry = industries.find(i => i.id === form.industry_profile_id);
 
   const handleOnboard = async (e) => {
@@ -204,15 +216,70 @@ export default function SuperAdminLayout({ children }) {
     finally { setLoading(false); }
   };
 
+  // Centralized Navigation Data (Used for Sidebar AND Search)
   const navItems = [
-    { name: 'Dashboard', path: '/super-admin/dashboard', icon: <LayoutDashboard size={20} /> },
-    { name: 'Tenants', icon: <Building2 size={20} />, isDropdown: true, isOpen: showTenantMenu, toggle: () => setShowTenantMenu(!showTenantMenu), isActive: location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'), subItems: [{ name: 'All Tenants', path: '/super-admin/tenants' }, { name: 'Tenant Billing', path: '/super-admin/billing' }, { name: 'Tenant Utilization', path: '/super-admin/utilization' }] },
-    { name: 'Global Logs', icon: <FileText size={20} />, isDropdown: true, isOpen: showLogsMenu, toggle: () => setShowLogsMenu(!showLogsMenu), isActive: location.pathname.startsWith('/super-admin/logs'), subItems: [{ name: 'System Logs', path: '/super-admin/logs' }, { name: 'Tenant Logs', path: '/super-admin/logs?tab=tenant' }] },
-    { name: 'Support Tickets', path: '/super-admin/support', icon: <LifeBuoy size={20} /> },
-    { name: 'API Keys', path: '/super-admin/keys', icon: <Key size={20} /> },
-    { name: 'Industry Profiles', path: '/super-admin/industries', icon: <Briefcase size={20} /> },
-    { name: 'Platform Settings', icon: <Settings size={20} />, isDropdown: true, isOpen: showSettingsMenu, toggle: () => setShowSettingsMenu(!showSettingsMenu), isActive: location.pathname.startsWith('/super-admin/settings'), subItems: [{ name: 'Admin Profile', path: '/super-admin/settings/profile' }, { name: 'Global Config', path: '/super-admin/settings/config' }, { name: 'Platform Defaults', path: '/super-admin/settings/defaults' }] },
+    { name: 'Dashboard', path: '/super-admin/dashboard', icon: <LayoutDashboard size={20} />, title: 'Dashboard', description: 'Overview of platform health, metrics, and recent activity.' },
+    { 
+      name: 'Tenants', 
+      icon: <Building2 size={20} />, 
+      isDropdown: true, 
+      isOpen: showTenantMenu, 
+      toggle: () => setShowTenantMenu(!showTenantMenu), 
+      isActive: location.pathname.startsWith('/super-admin/tenants') || location.pathname.startsWith('/super-admin/billing') || location.pathname.startsWith('/super-admin/utilization'), 
+      subItems: [
+        { name: 'All Tenants', path: '/super-admin/tenants', title: 'Tenant Directory', description: 'Manage all ISPs and their subscriptions.' }, 
+        { name: 'Tenant Billing', path: '/super-admin/billing', title: 'Global Tenant Billing', description: 'Manage subscriptions, invoices, and billing history across all tenants.' }, 
+        { name: 'Tenant Utilization', path: '/super-admin/utilization', title: 'Global Tenant Utilization', description: 'Monitor platform-wide resource consumption and tenant activity.' }
+      ] 
+    },
+    { 
+      name: 'Global Logs', 
+      icon: <FileText size={20} />, 
+      isDropdown: true, 
+      isOpen: showLogsMenu, 
+      toggle: () => setShowLogsMenu(!showLogsMenu), 
+      isActive: location.pathname.startsWith('/super-admin/logs'), 
+      subItems: [
+        { name: 'System Logs', path: '/super-admin/logs', title: 'System Logs', description: 'Monitor platform-wide events, security alerts, and Super Admin activity.' }, 
+        { name: 'Tenant Logs', path: '/super-admin/logs?tab=tenant', title: 'Tenant Logs', description: 'Monitor platform-wide errors, security alerts, and issues for all tenants.' }
+      ] 
+    },
+    { name: 'Support Tickets', path: '/super-admin/support', icon: <LifeBuoy size={20} />, title: 'Support Tickets', description: 'Manage incoming requests and help tickets from tenants.' },
+    { name: 'API Keys', path: '/super-admin/keys', icon: <Key size={20} />, title: 'API Keys', description: 'Manage Zabbix webhook API keys for all tenants.' },
+    { name: 'Industry Profiles', path: '/super-admin/industries', icon: <Briefcase size={20} />, title: 'Industry Profiles', description: 'Customize how the platform looks and feels for each industry.' },
+    { 
+      name: 'Platform Settings', 
+      icon: <Settings size={20} />, 
+      isDropdown: true, 
+      isOpen: showSettingsMenu, 
+      toggle: () => setShowSettingsMenu(!showSettingsMenu), 
+      isActive: location.pathname.startsWith('/super-admin/settings'), 
+      subItems: [
+        { name: 'Admin Profile', path: '/super-admin/settings/profile', title: 'Admin Profile', description: 'Manage your personal details and security.' }, 
+        { name: 'Global Config', path: '/super-admin/settings/config', title: 'Global Config', description: 'Configure global platform settings and maintenance mode.' }, 
+        { name: 'Platform Defaults', path: '/super-admin/settings/defaults', title: 'Platform Defaults', description: 'Set default onboarding values for new tenants.' }
+      ] 
+    },
   ];
+
+  // Flatten nav items for search
+  const allSearchablePages = navItems.flatMap(item => {
+    if (item.isDropdown) return item.subItems;
+    return [{ name: item.name, path: item.path, title: item.title, description: item.description }];
+  });
+
+  // Find current page data for the header
+  const currentPageData = allSearchablePages.find(item => {
+    if (item.path.includes('?')) {
+      return (location.pathname + location.search) === item.path;
+    }
+    return location.pathname === item.path;
+  }) || { title: 'Super Admin', description: 'SaaS Control Panel' };
+
+  const searchResults = searchQuery.trim() === '' ? [] : allSearchablePages.filter(page => 
+    page.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    page.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
     <div className={`h-screen flex overflow-hidden font-sans transition-colors duration-300 ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'}`}>
@@ -256,37 +323,86 @@ export default function SuperAdminLayout({ children }) {
         </nav>
       </aside>
 
-      <main className={`flex-1 overflow-y-auto transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
-        <div className={`sticky top-0 z-30 flex justify-end items-center gap-4 px-8 py-4 border-b ${isDark ? 'bg-slate-900/80 border-slate-800 backdrop-blur-md' : 'bg-slate-50/80 border-slate-200 backdrop-blur-md'}`}>
-          <button onClick={toggleTheme} className={`p-2.5 rounded-full transition-all duration-300 border shadow-sm ${isDark ? 'bg-slate-800 border-slate-700 text-yellow-400 hover:bg-slate-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}`}>
-            {isDark ? <Sun size={20} /> : <Moon size={20} />}
-          </button>
-          <button onClick={() => setShowOnboard(true)} className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg font-medium flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all duration-200">
-            <Plus size={18} /> Onboard New Tenant
-          </button>
-          <div className="relative">
-            <button onClick={() => setShowProfileMenu(!showProfileMenu)} className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all duration-300 overflow-hidden ${isDark ? 'bg-indigo-900 border-indigo-500 text-indigo-300 hover:border-indigo-400' : 'bg-indigo-100 border-indigo-300 text-indigo-700 hover:border-indigo-500'}`}>
-              {profile.avatar_url ? <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : <span className="font-bold text-sm">{profile.full_name?.charAt(0) || 'SA'}</span>}
-            </button>
-            {showProfileMenu && (
-              <div className={`absolute right-0 mt-2 w-56 rounded-xl shadow-xl overflow-hidden border z-50 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
-                <div className={`px-4 py-4 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-                  <p className="text-sm font-bold">{profile.full_name}</p>
-                  <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{profile.email}</p>
-                </div>
-                <div className="p-2">
-                  <button onClick={() => { navigate('/super-admin/settings/profile'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-700 hover:bg-slate-100'}`}><User size={16} /> My Profile</button>
-                  <button onClick={() => { navigate('/super-admin/settings/config'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-700 hover:bg-slate-100'}`}><Settings size={16} /> Account Settings</button>
-                </div>
-                <div className={`p-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
-                  <button onClick={handleLogout} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'}`}><LogOut size={16} /> Logout</button>
-                </div>
-              </div>
-            )}
-          </div>
+      <main className={`flex-1 flex flex-col overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-slate-50'}`}>
+        
+        {/* TOP HEADER */}
+        <div className={`sticky top-0 z-30 flex justify-between items-center gap-6 px-8 py-4 border-b transition-colors duration-300 ${isDark ? 'bg-slate-900/90 border-slate-800 backdrop-blur-md' : 'bg-slate-50/90 border-slate-200 backdrop-blur-md'}`}>
+           
+           {/* Left Side: Dynamic Title & Search */}
+           <div className="flex items-center gap-8 flex-1">
+             <div>
+               <h2 className="text-xl font-bold">{currentPageData.title}</h2>
+               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{currentPageData.description}</p>
+             </div>
+
+             {/* GLOBAL SEARCH */}
+             <div className="relative w-72" ref={searchRef}>
+               <Search className={`absolute left-3 top-2.5 ${isDark ? 'text-slate-500' : 'text-slate-400'}`} size={16} />
+               <input 
+                 type="text" 
+                 placeholder="Search pages..." 
+                 value={searchQuery}
+                 onChange={(e) => { setSearchQuery(e.target.value); setShowSearchDropdown(true); }}
+                 onFocus={() => setShowSearchDropdown(true)}
+                 className={`w-full pl-9 pr-4 py-2 rounded-lg border text-sm outline-none transition-colors focus:border-indigo-500 ${isDark ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'}`} 
+               />
+               
+               {/* Search Dropdown */}
+               {showSearchDropdown && searchQuery.trim() !== '' && (
+                 <div className={`absolute top-full left-0 right-0 mt-2 rounded-xl shadow-xl border z-50 overflow-hidden ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+                   {searchResults.length === 0 ? (
+                     <div className="p-4 text-sm text-slate-500">No pages found.</div>
+                   ) : (
+                     <div className="max-h-64 overflow-y-auto">
+                       {searchResults.map((result, idx) => (
+                         <button
+                           key={idx}
+                           onClick={() => { navigate(result.path); setSearchQuery(''); setShowSearchDropdown(false); }}
+                           className={`w-full text-left px-4 py-3 border-b last:border-0 text-sm flex flex-col gap-1 transition-colors ${isDark ? 'border-slate-700 hover:bg-slate-700' : 'border-slate-100 hover:bg-slate-50'}`}
+                         >
+                           <span className="font-bold">{result.name}</span>
+                           <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{result.description}</span>
+                         </button>
+                       ))}
+                     </div>
+                   )}
+                 </div>
+               )}
+             </div>
+           </div>
+
+           {/* Right Side: Actions */}
+           <div className="flex items-center gap-4">
+             <button onClick={toggleTheme} className={`p-2.5 rounded-full transition-all duration-300 border shadow-sm ${isDark ? 'bg-slate-800 border-slate-700 text-yellow-400 hover:bg-slate-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}`}>
+               {isDark ? <Sun size={20} /> : <Moon size={20} />}
+             </button>
+             <button onClick={() => setShowOnboard(true)} className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-lg font-medium flex items-center gap-2 shadow-lg shadow-indigo-500/20 transition-all duration-200">
+               <Plus size={18} /> Onboard New Tenant
+             </button>
+             <div className="relative">
+               <button onClick={() => setShowProfileMenu(!showProfileMenu)} className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all duration-300 overflow-hidden ${isDark ? 'bg-indigo-900 border-indigo-500 text-indigo-300 hover:border-indigo-400' : 'bg-indigo-100 border-indigo-300 text-indigo-700 hover:border-indigo-500'}`}>
+                 {profile.avatar_url ? <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : <span className="font-bold text-sm">{profile.full_name?.charAt(0) || 'SA'}</span>}
+               </button>
+               {showProfileMenu && (
+                 <div className={`absolute right-0 mt-2 w-56 rounded-xl shadow-xl overflow-hidden border z-50 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+                   <div className={`px-4 py-4 border-b ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+                     <p className="text-sm font-bold">{profile.full_name}</p>
+                     <p className={`text-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{profile.email}</p>
+                   </div>
+                   <div className="p-2">
+                     <button onClick={() => { navigate('/super-admin/settings/profile'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-700 hover:bg-slate-100'}`}><User size={16} /> My Profile</button>
+                     <button onClick={() => { navigate('/super-admin/settings/config'); setShowProfileMenu(false); }} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-700 hover:bg-slate-100'}`}><Settings size={16} /> Account Settings</button>
+                   </div>
+                   <div className={`p-2 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`}>
+                     <button onClick={handleLogout} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center gap-2 ${isDark ? 'text-red-400 hover:bg-red-500/10' : 'text-red-600 hover:bg-red-50'}`}><LogOut size={16} /> Logout</button>
+                   </div>
+                 </div>
+               )}
+             </div>
+           </div>
         </div>
 
-        <div className="p-8">{children}</div>
+        <div className="p-8 flex-1 overflow-y-auto">{children}</div>
       </main>
 
       {/* AUTO LOGOUT WARNING MODAL */}
@@ -320,7 +436,6 @@ export default function SuperAdminLayout({ children }) {
             <form onSubmit={handleOnboard} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
               {message.text && <div className={`p-3 rounded-lg text-sm border ${message.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-500' : 'bg-red-500/10 border-red-500/50 text-red-500'}`}>{message.text}</div>}
               
-              {/* NEW: Industry Dropdown */}
               <div>
                 <label className="block text-sm font-medium mb-2">Select Industry</label>
                 <div className="relative">
@@ -356,7 +471,6 @@ export default function SuperAdminLayout({ children }) {
                 </p>
               </div>
 
-              {/* Existing fields */}
               <div className="grid grid-cols-2 gap-4">
                 <input type="text" required placeholder="Internal Name" value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
                 <input type="text" required placeholder="Company Name" value={form.company_name} onChange={(e) => setForm({...form, company_name: e.target.value})} className={`w-full border rounded-lg p-2 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} />
@@ -373,25 +487,16 @@ export default function SuperAdminLayout({ children }) {
                       onChange={(e) => setForm({...form, admin_password: e.target.value})} 
                       className={`w-full border rounded-lg p-2 pr-20 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`} 
                     />
-                    <button 
-                      type="button" 
-                      onClick={() => setShowPassword(!showPassword)} 
-                      className="absolute right-12 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
-                    >
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-12 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
-                    <button 
-                      type="button" 
-                      onClick={handleGeneratePassword} 
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md bg-indigo-500 hover:bg-indigo-400 text-white transition-colors"
-                    >
+                    <button type="button" onClick={handleGeneratePassword} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md bg-indigo-500 hover:bg-indigo-400 text-white transition-colors">
                       <RefreshCw size={14} />
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Company Logo Upload */}
               <div className={`p-4 rounded-lg border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                 <label className="block text-sm font-medium mb-2">Company Logo (optional)</label>
                 <div className="flex items-center gap-3">
@@ -407,15 +512,12 @@ export default function SuperAdminLayout({ children }) {
                     <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
                   </label>
                   {form.logo_url && (
-                    <button type="button" onClick={() => setForm({ ...form, logo_url: '' })} className="text-xs text-red-500 hover:text-red-400">
-                      Remove
-                    </button>
+                    <button type="button" onClick={() => setForm({ ...form, logo_url: '' })} className="text-xs text-red-500 hover:text-red-400">Remove</button>
                   )}
                 </div>
                 <p className="text-xs text-slate-500 mt-2">PNG or JPG, max 500KB. Tenant can change it later.</p>
               </div>
 
-              {/* Subscription + Location Defaults */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium mb-1 text-slate-500">Subscription Tier</label>
