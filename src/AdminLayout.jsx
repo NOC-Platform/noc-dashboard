@@ -8,8 +8,6 @@ import { getRoutesForModule, isKnownPath } from './config/knownRoutes';
 const MODULE_META = {
   dashboard:    { name: 'Dashboard',       icon: <LayoutDashboard size={20} /> },
   jobs:         { name: 'Jobs',            icon: <Wrench size={20} /> },
-  'pending-jobs': { name: 'Pending Jobs',  icon: <Clock size={20} /> },
-  'closed-jobs': { name: 'Closed Jobs',    icon: <CheckCircle size={20} /> },
   engineers:    { name: 'Engineers',       icon: <Users size={20} /> },
   dispatchers:  { name: 'Dispatcher Mgmt', icon: <UserCog size={20} /> },
   analytics:    { name: 'Analytics',       icon: <BarChart2 size={20} /> },
@@ -39,7 +37,6 @@ export default function AdminLayout({ children }) {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // ── Fetch tenant branding + modules
   useEffect(() => {
     (async () => {
       try {
@@ -66,7 +63,6 @@ export default function AdminLayout({ children }) {
           document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
           document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
 
-          // Prefer custom_profile → fall back to industry_profile
           const customCfg = data.custom_profile?.modules_config;
           const industryModules = data.industry_profile?.enabled_modules;
 
@@ -125,27 +121,33 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  // ── Build nav from modulesConfig (new) or legacy enabledModules (fallback)
+  // ── STRICT NAVIGATION BUILDER ──
   const buildNav = () => {
     if (modulesConfig.length > 0) {
+      // We strictly map over the modulesConfig array.
       return modulesConfig
-        .filter(m => m.enabled)
+        .filter(m => m.enabled) // Only render modules explicitly enabled
         .map(m => {
           const meta = MODULE_META[m.key] || { name: m.key, icon: <LayoutDashboard size={20} /> };
+          
+          // Extract ONLY the submenus that are enabled and have a valid route
           const submenu = (m.submenu || [])
             .filter(s => s.enabled !== false && isKnownPath(s.path))
             .map(s => ({ name: s.name, path: s.path }));
 
+          // If a module has submenus, render as a dropdown
           if (submenu.length > 0) {
             return { name: meta.name, icon: meta.icon, module: m.key, subModules: submenu };
           }
-          // Flat link — use first known route for this module
+          
+          // If no submenus, render as a flat link. 
+          // We fall back to the first available route for this module key.
           const fallback = getRoutesForModule(m.key)[0]?.path || '/dashboard';
           return { name: meta.name, path: fallback, icon: meta.icon, module: m.key };
         });
     }
 
-    // Legacy fallback (no custom profile)
+    // Fallback for tenants without custom config
     return [
       { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
       { name: 'Jobs', icon: <Wrench size={20} />, module: 'jobs', subModules: [
@@ -173,6 +175,8 @@ export default function AdminLayout({ children }) {
   };
 
   const allAdminNav = buildNav();
+  
+  // Filter again just in case the fallback array is used
   const adminNav = enabledModules.length > 0
     ? allAdminNav.filter(item => enabledModules.includes(item.module))
     : allAdminNav;
@@ -182,7 +186,6 @@ export default function AdminLayout({ children }) {
   };
 
   const isDropdownOpen = (key) => {
-    // Auto-open on initial render if current route matches a submenu
     if (openDropdowns[key] !== undefined) return openDropdowns[key];
     const item = adminNav.find(x => x.module === key);
     return item?.subModules?.some(s => s.path === location.pathname) || false;
