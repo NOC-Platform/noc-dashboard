@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
-import { Save, Send, Paperclip, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft, LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette } from 'lucide-react';
+import { Save, Send, Paperclip, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft, LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette, ChevronDown, ChevronUp } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { GLOBAL_TEMPLATES, TENANT_TEMPLATES } from './EmailTemplates';
 
@@ -9,7 +9,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const isDark = theme === 'dark';
   const token = localStorage.getItem('super_admin_token');
 
-  // Ensure defaults
   const initialAudience = campaign?.audience || { type: isTenantView ? 'tenants' : 'all', tenant_ids: [], industry_ids: [] };
   
   const [form, setForm] = useState(campaign || {
@@ -20,11 +19,13 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [sending, setSending] = useState(false);
   const [testEmail, setTestEmail] = useState('');
   const [showTestModal, setShowTestModal] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(!campaign?.id && !campaign?.html_body);
   const [message, setMessage] = useState({ type: '', text: '' });
   const [themeColor, setThemeColor] = useState('#2563EB');
+  const [audienceOpen, setAudienceOpen] = useState(true);
   
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
@@ -41,6 +42,15 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const showMsg = (type, text) => {
     setMessage({ type, text });
     setTimeout(() => setMessage({ type: '', text: '' }), 5000);
+  };
+
+  // ── TOKEN GUARD ──
+  const isValidToken = () => {
+    if (!token || token === 'undefined' || token === 'null') {
+      showMsg('error', 'Session expired. Please log out and log back in.');
+      return false;
+    }
+    return true;
   };
 
   const applyTemplate = (templateFn) => {
@@ -62,16 +72,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     handleEditorChange();
   };
 
-  const handleColorChange = (e) => {
-    const newColor = e.target.value;
-    setThemeColor(newColor);
-    if (form.html_body) {
-      // Simple heuristic: replace the old hex code with the new one
-      const updatedHtml = form.html_body.replace(/#[0-9A-Fa-f]{6}/g, newColor);
-      setForm(prev => ({ ...prev, html_body: updatedHtml }));
-    }
-  };
-
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -86,24 +86,14 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   };
 
   const handleSave = async () => {
+    if (!isValidToken()) return;
     if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and Body are required.');
     
-    // Validate targeting
-    if (isTenantView) {
-      if (form.audience.type === 'tenants' && form.audience.tenant_ids.length === 0) {
-        return showMsg('error', 'Please select at least one tenant.');
-      }
-      if (form.audience.type === 'industries' && form.audience.industry_ids.length === 0) {
-        return showMsg('error', 'Please select at least one industry.');
-      }
-    }
-
     setSaving(true);
     try {
       const payload = { 
         ...form, 
         scope: isTenantView ? 'tenant' : 'global',
-        audience: form.audience 
       };
 
       if (form.id) {
@@ -121,7 +111,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const handleSendTest = async () => {
     if (!testEmail) return showMsg('error', 'Enter a test email address.');
-    if (!token || token === 'undefined') return showMsg('error', 'Session expired. Please refresh and log in again.');
+    if (!isValidToken()) return;
 
     setTesting(true);
     try {
@@ -140,6 +130,22 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     } finally { setTesting(false); }
   };
 
+  const handleSendReal = async () => {
+    if (!form.id) return showMsg('error', 'Save the campaign before sending.');
+    if (!isValidToken()) return;
+    if (!window.confirm(`Send to ${isTenantView ? 'selected recipients' : 'ALL TENANTS'}? This cannot be undone.`)) return;
+
+    setSending(true);
+    try {
+      const res = await axios.post(`${API_URL}/email-services/campaigns/${form.id}/send`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      showMsg('success', `Sent to ${res.data.sent} recipients!`);
+      onSave();
+      setTimeout(() => onBack(), 2000);
+    } catch (err) {
+      showMsg('error', err.response?.data?.detail || 'Failed to send.');
+    } finally { setSending(false); }
+  };
+
   const handleToggleAudience = (type, id) => {
     const key = type === 'tenants' ? 'tenant_ids' : 'industry_ids';
     const currentIds = form.audience[key] || [];
@@ -154,6 +160,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   return (
     <div className={`flex flex-col h-[calc(100vh-140px)] rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
       
+      {/* HEADER */}
       <div className={`p-4 border-b flex justify-between items-center shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
         <div className="flex items-center gap-3">
           <button onClick={onBack} className={`p-2 rounded-lg ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-600'}`}>
@@ -170,7 +177,10 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 mr-4">
             <Palette size={16} className="text-slate-400" />
-            <input type="color" value={themeColor} onChange={handleColorChange} className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Theme Color" />
+            <input type="color" value={themeColor} onChange={(e) => {
+              setThemeColor(e.target.value);
+              setForm(prev => ({ ...prev, html_body: prev.html_body.replace(/#[0-9A-Fa-f]{6}/g, e.target.value) }));
+            }} className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Theme Color" />
           </div>
           <button onClick={() => setShowTemplateModal(true)} className={`px-3 py-2 text-sm font-bold rounded-lg border flex items-center gap-2 ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>
             <LayoutTemplate size={16} /> Templates
@@ -181,6 +191,11 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
           <button onClick={handleSave} disabled={saving} className="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-2 disabled:opacity-50">
             <Save size={16} /> {saving ? 'Saving...' : 'Save Draft'}
           </button>
+          {form.id && (
+            <button onClick={handleSendReal} disabled={sending} className="px-4 py-2 text-sm font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 disabled:opacity-50">
+              <Send size={16} /> {sending ? 'Sending...' : 'Send Now'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -191,39 +206,48 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       )}
 
       <div className="flex flex-1 overflow-hidden">
+        {/* LEFT: EDITOR */}
         <div className={`w-1/2 p-6 overflow-y-auto border-r space-y-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           
           {isTenantView && (
-            <div className={`p-4 rounded-lg border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-              <label className="block text-sm font-bold mb-3">Target Audience</label>
-              <select 
-                value={form.audience?.type || 'tenants'} 
-                onChange={e => setForm({ ...form, audience: { ...form.audience, type: e.target.value } })}
-                className={`w-full border rounded-lg p-2 mb-3 text-sm ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
-              >
-                <option value="tenants">Specific Tenants</option>
-                <option value="industries">Specific Industries</option>
-              </select>
+            <div className={`rounded-lg border overflow-hidden ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+              <button onClick={() => setAudienceOpen(!audienceOpen)} className={`w-full p-3 flex justify-between items-center font-bold text-sm ${isDark ? 'hover:bg-slate-900' : 'hover:bg-slate-100'}`}>
+                <span>Target Audience</span>
+                {audienceOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
 
-              {form.audience?.type === 'tenants' && (
-                <div className={`max-h-40 overflow-y-auto space-y-1 p-2 border rounded ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-300'}`}>
-                  {tenants.length === 0 ? <p className="text-xs text-slate-500">No tenants available.</p> : tenants.map(t => (
-                    <label key={t.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded cursor-pointer text-sm">
-                      <input type="checkbox" checked={form.audience.tenant_ids?.includes(t.id) || false} onChange={() => handleToggleAudience('tenants', t.id)} className="w-4 h-4" />
-                      {t.company_name}
-                    </label>
-                  ))}
-                </div>
-              )}
+              {audienceOpen && (
+                <div className="p-3 pt-0 space-y-3">
+                  <select 
+                    value={form.audience?.type || 'tenants'} 
+                    onChange={e => setForm({ ...form, audience: { ...form.audience, type: e.target.value } })}
+                    className={`w-full border rounded-lg p-2 text-sm ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
+                  >
+                    <option value="tenants">Specific Tenants</option>
+                    <option value="industries">Specific Industries</option>
+                  </select>
 
-              {form.audience?.type === 'industries' && (
-                <div className={`max-h-40 overflow-y-auto space-y-1 p-2 border rounded ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-300'}`}>
-                  {industries.length === 0 ? <p className="text-xs text-slate-500">No industries available.</p> : industries.map(i => (
-                    <label key={i.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded cursor-pointer text-sm">
-                      <input type="checkbox" checked={form.audience.industry_ids?.includes(i.id) || false} onChange={() => handleToggleAudience('industries', i.id)} className="w-4 h-4" />
-                      {i.name}
-                    </label>
-                  ))}
+                  {form.audience?.type === 'tenants' && (
+                    <div className={`max-h-40 overflow-y-auto space-y-1 p-2 border rounded ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-300'}`}>
+                      {tenants.length === 0 ? <p className="text-xs text-slate-500">No tenants available.</p> : tenants.map(t => (
+                        <label key={t.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded cursor-pointer text-sm">
+                          <input type="checkbox" checked={form.audience.tenant_ids?.includes(t.id) || false} onChange={() => handleToggleAudience('tenants', t.id)} className="w-4 h-4" />
+                          {t.company_name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+
+                  {form.audience?.type === 'industries' && (
+                    <div className={`max-h-40 overflow-y-auto space-y-1 p-2 border rounded ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-300'}`}>
+                      {industries.length === 0 ? <p className="text-xs text-slate-500">No industries available.</p> : industries.map(i => (
+                        <label key={i.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 rounded cursor-pointer text-sm">
+                          <input type="checkbox" checked={form.audience.industry_ids?.includes(i.id) || false} onChange={() => handleToggleAudience('industries', i.id)} className="w-4 h-4" />
+                          {i.name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -261,7 +285,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               ref={editorRef}
               contentEditable
               onInput={handleEditorChange}
-              className={`p-4 min-h-[400px] outline-none text-sm overflow-y-auto ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
+              className={`p-4 min-h-[300px] outline-none text-sm overflow-y-auto ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
               style={{ fontFamily: 'sans-serif' }}
             />
           </div>
