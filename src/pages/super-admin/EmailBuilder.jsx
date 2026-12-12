@@ -1,22 +1,273 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
-import { Save, Send, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft, LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette, ChevronDown, ChevronUp, Upload, Search, RotateCcw } from 'lucide-react';
+import {
+  Save, Send, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft,
+  LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette,
+  ChevronDown, ChevronUp, Upload, Search, RotateCcw, Building2, Factory, Users
+} from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { GLOBAL_TEMPLATES, TENANT_TEMPLATES } from './EmailTemplates';
 
+/*
+  WHY FORMATTING WASN'T SHOWING IN THE EDITOR
+  Tailwind's "preflight" reset strips the browser defaults from h1–h5 (no size/weight),
+  ul/ol (no bullets or numbers, no padding) and links. execCommand DID insert the right tags
+  (which is why the test email looked correct, where the email client applies its own defaults),
+  but inside your app those tags were rendered unstyled. The block below restores sensible
+  email-like styles for the editor and the preview pane only.
+*/
+const CONTENT_CSS = `
+.eb-content h1 { font-size: 1.875rem; font-weight: 700; line-height: 1.2; margin: 0.75em 0 0.4em; }
+.eb-content h2 { font-size: 1.5rem;   font-weight: 700; line-height: 1.25; margin: 0.75em 0 0.4em; }
+.eb-content h3 { font-size: 1.25rem;  font-weight: 700; line-height: 1.3; margin: 0.75em 0 0.4em; }
+.eb-content h4 { font-size: 1.1rem;   font-weight: 700; line-height: 1.3; margin: 0.75em 0 0.4em; }
+.eb-content h5 { font-size: 0.95rem;  font-weight: 700; line-height: 1.3; margin: 0.75em 0 0.4em; }
+.eb-content p  { margin: 0 0 0.75em; }
+.eb-content ul { list-style: disc;    padding-left: 1.5rem; margin: 0 0 0.75em; }
+.eb-content ol { list-style: decimal; padding-left: 1.5rem; margin: 0 0 0.75em; }
+.eb-content li { margin: 0.2em 0; }
+.eb-content b, .eb-content strong { font-weight: 700; }
+.eb-content i, .eb-content em { font-style: italic; }
+.eb-content a  { color: #2563eb; text-decoration: underline; }
+.eb-content blockquote { border-left: 3px solid #cbd5e1; padding-left: 1rem; margin: 0 0 0.75em; color: #64748b; }
+.eb-content:empty::before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
+`;
+
+/* ------------------------------------------------------------------ */
+/*  Audience picker                                                    */
+/* ------------------------------------------------------------------ */
+function AudiencePicker({
+  isDark, audience, tenants, industries, search, setSearch,
+  onSetType, onToggle, onSelectMany, onClearType, onResetAll
+}) {
+  const [open, setOpen] = useState(true);
+  const type = audience.type === 'industries' ? 'industries' : 'tenants';
+
+  const tenantIds = audience.tenant_ids || [];
+  const industryIds = audience.industry_ids || [];
+  const totalSelected = tenantIds.length + industryIds.length;
+
+  const items = type === 'tenants'
+    ? tenants.map(t => ({ id: t.id, label: t.company_name || '(Unnamed tenant)' }))
+    : industries.map(i => ({ id: i.id, label: i.name || '(Unnamed industry)' }));
+  const selectedIds = type === 'tenants' ? tenantIds : industryIds;
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return q ? items.filter(i => i.label.toLowerCase().includes(q)) : items;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenants, industries, type, search]);
+
+  const allShownSelected = filtered.length > 0 && filtered.every(i => selectedIds.includes(i.id));
+
+  const chips = [
+    ...tenantIds.map(id => ({ kind: 'tenants', id, label: tenants.find(t => t.id === id)?.company_name })),
+    ...industryIds.map(id => ({ kind: 'industries', id, label: industries.find(i => i.id === id)?.name })),
+  ].filter(c => c.label);
+
+  const border = isDark ? 'border-slate-800' : 'border-slate-200';
+  const muted = isDark ? 'text-slate-400' : 'text-slate-500';
+
+  const Tab = ({ value, icon: Icon, label, count }) => {
+    const active = type === value;
+    return (
+      <button
+        type="button"
+        onClick={() => onSetType(value)}
+        className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-semibold rounded-md transition
+          ${active
+            ? 'bg-indigo-600 text-white shadow-sm'
+            : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-600 hover:text-slate-900 hover:bg-white'}`}
+      >
+        <Icon size={15} />
+        {label}
+        <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold
+          ${active ? 'bg-white/20 text-white' : isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+          {count}
+        </span>
+      </button>
+    );
+  };
+
+  return (
+    <div className={`rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 p-4">
+        <button
+          type="button"
+          onClick={() => setOpen(o => !o)}
+          className="flex items-center gap-3 text-left flex-1 min-w-0"
+        >
+          <div className={`p-2 rounded-lg ${isDark ? 'bg-indigo-500/10 text-indigo-400' : 'bg-indigo-50 text-indigo-600'}`}>
+            <Users size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold">Target audience</p>
+            <p className={`text-xs ${muted}`}>
+              {totalSelected === 0
+                ? 'No recipients selected yet'
+                : `${tenantIds.length} tenant${tenantIds.length === 1 ? '' : 's'} · ${industryIds.length} industr${industryIds.length === 1 ? 'y' : 'ies'} selected`}
+            </p>
+          </div>
+        </button>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {totalSelected > 0 && (
+            <button
+              type="button"
+              onClick={onResetAll}
+              className="px-2.5 py-1.5 text-xs font-bold rounded-lg flex items-center gap-1.5 text-red-500 hover:bg-red-500/10 transition"
+            >
+              <RotateCcw size={13} /> Reset
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen(o => !o)}
+            className={`p-1.5 rounded-lg ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
+            aria-label={open ? 'Collapse audience' : 'Expand audience'}
+          >
+            {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </button>
+        </div>
+      </div>
+
+      {/* Selected chips (always visible so you can see what you picked, even when collapsed) */}
+      {chips.length > 0 && (
+        <div className="px-4 pb-3 flex flex-wrap gap-1.5">
+          {chips.map(c => (
+            <span
+              key={`${c.kind}-${c.id}`}
+              className={`inline-flex items-center gap-1 pl-2 pr-1 py-1 text-xs rounded-md font-semibold border
+                ${c.kind === 'tenants'
+                  ? 'bg-indigo-500/10 text-indigo-500 border-indigo-500/30'
+                  : 'bg-violet-500/10 text-violet-500 border-violet-500/30'}`}
+            >
+              {c.kind === 'tenants' ? <Building2 size={11} /> : <Factory size={11} />}
+              {c.label}
+              <button
+                type="button"
+                onClick={() => onToggle(c.kind, c.id)}
+                className="p-0.5 rounded hover:bg-black/10"
+                aria-label={`Remove ${c.label}`}
+              >
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {open && (
+        <div className={`p-4 space-y-3 border-t ${border}`}>
+          {/* Tabs */}
+          <div className={`flex gap-1 p-1 rounded-lg ${isDark ? 'bg-slate-900' : 'bg-slate-100'}`}>
+            <Tab value="tenants" icon={Building2} label="Tenants" count={tenantIds.length} />
+            <Tab value="industries" icon={Factory} label="Industries" count={industryIds.length} />
+          </div>
+
+          {/* Search */}
+          <div className="relative">
+            <Search className={`absolute left-3 top-1/2 -translate-y-1/2 ${muted}`} size={15} />
+            <input
+              type="text"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder={`Search ${type}…`}
+              className={`w-full pl-9 pr-9 py-2 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-indigo-500/40
+                ${isDark ? 'bg-slate-900 border-slate-700 text-white placeholder:text-slate-500' : 'bg-white border-slate-300'}`}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className={`absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+                aria-label="Clear search"
+              >
+                <X size={14} className={muted} />
+              </button>
+            )}
+          </div>
+
+          {/* List toolbar */}
+          <div className="flex items-center justify-between text-xs">
+            <span className={muted}>
+              {filtered.length} {search ? 'match' + (filtered.length === 1 ? '' : 'es') : 'available'}
+              {selectedIds.length > 0 && ` · ${selectedIds.length} selected`}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={filtered.length === 0}
+                onClick={() => onSelectMany(type, filtered.map(i => i.id), !allShownSelected)}
+                className="px-2 py-1 rounded font-bold text-indigo-500 hover:bg-indigo-500/10 disabled:opacity-40"
+              >
+                {allShownSelected ? 'Deselect shown' : search ? 'Select shown' : 'Select all'}
+              </button>
+              {selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onClearType(type)}
+                  className="px-2 py-1 rounded font-bold text-red-500 hover:bg-red-500/10"
+                >
+                  Clear {type}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* List */}
+          <div className={`max-h-64 overflow-y-auto rounded-lg border divide-y
+            ${isDark ? 'bg-slate-900 border-slate-700 divide-slate-800' : 'bg-white border-slate-200 divide-slate-100'}`}>
+            {filtered.length === 0 ? (
+              <p className={`text-sm text-center py-8 ${muted}`}>
+                {search ? `No ${type} match “${search}”.` : `No ${type} available.`}
+              </p>
+            ) : (
+              filtered.map(item => {
+                const checked = selectedIds.includes(item.id);
+                return (
+                  <label
+                    key={item.id}
+                    className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer text-sm transition-colors
+                      ${checked
+                        ? isDark ? 'bg-indigo-500/10' : 'bg-indigo-50'
+                        : isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-50'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => onToggle(type, item.id)}
+                      className="w-4 h-4 rounded accent-indigo-600"
+                    />
+                    <span className={`truncate ${checked ? 'font-semibold' : ''}`}>{item.label}</span>
+                  </label>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Email builder                                                      */
+/* ------------------------------------------------------------------ */
 export default function EmailBuilder({ campaign, tenants = [], industries = [], onBack, onSave, isTenantView }) {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
   const token = localStorage.getItem('super_admin_token');
 
   const initialAudience = campaign?.audience || { type: isTenantView ? 'tenants' : 'all', tenant_ids: [], industry_ids: [] };
-  
+
   const [form, setForm] = useState(campaign || {
     name: '', subject: '', html_body: '',
     audience: initialAudience,
     attachments: []
   });
-  
+
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [sending, setSending] = useState(false);
@@ -25,23 +276,39 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const [showTemplateModal, setShowTemplateModal] = useState(!campaign?.id && !campaign?.html_body);
   const [message, setMessage] = useState({ type: '', text: '' });
   const [themeColor, setThemeColor] = useState('#2563EB');
-  const [audienceOpen, setAudienceOpen] = useState(true);
   const [audienceSearch, setAudienceSearch] = useState('');
-  
+
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
-  
-  // ▼▼▼ CRITICAL: Live DOM content, decoupled from React state ▼▼▼
+  const savedRangeRef = useRef(null); // last selection that was inside the editor
+
+  // Live DOM content, decoupled from React state
   const editorHtmlRef = useRef(campaign?.html_body || '');
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const templates = isTenantView ? TENANT_TEMPLATES : GLOBAL_TEMPLATES;
+  const audience = form.audience || initialAudience;
+  const authHeaders = { headers: { Authorization: `Bearer ${token}` } };
 
   // Initialize editor ONCE on mount
   useEffect(() => {
     if (editorRef.current) {
       editorRef.current.innerHTML = editorHtmlRef.current;
     }
+    try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* not supported */ }
+  }, []);
+
+  // Remember the caret/selection whenever it is inside the editor, so toolbar
+  // controls (dropdown, link prompt) can restore it after stealing focus.
+  useEffect(() => {
+    const onSelectionChange = () => {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount && editorRef.current?.contains(sel.anchorNode)) {
+        savedRangeRef.current = sel.getRangeAt(0).cloneRange();
+      }
+    };
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => document.removeEventListener('selectionchange', onSelectionChange);
   }, []);
 
   const showMsg = (type, text) => {
@@ -57,52 +324,65 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     return true;
   };
 
+  // Push editor DOM -> ref + state (the editor div has no React children, so this never resets the caret)
+  const syncEditor = useCallback(() => {
+    if (!editorRef.current) return;
+    const html = editorRef.current.innerHTML;
+    editorHtmlRef.current = html;
+    setForm(prev => (prev.html_body === html ? prev : { ...prev, html_body: html }));
+  }, []);
+
   const applyTemplate = (templateFn) => {
     const { subject, html } = templateFn({ companyName: 'NOC Platform', primaryColor: themeColor });
-    
-    // Update BOTH ref AND DOM directly
     editorHtmlRef.current = html;
     if (editorRef.current) editorRef.current.innerHTML = html;
-    
     setForm(prev => ({ ...prev, subject, html_body: html, name: prev.name || 'New Campaign' }));
     setShowTemplateModal(false);
     showMsg('success', 'Template loaded.');
   };
 
-  // ▼▼▼ Update the REF, not React state. This keeps formatting visible. ▼▼▼
   const execCmd = (command, value = null) => {
-    if (!editorRef.current) return;
-    
-    editorRef.current.focus();
-    
-    // Ensure there's a valid selection
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    editor.focus();
+
     const sel = window.getSelection();
-    if (!sel.rangeCount || sel.isCollapsed) {
-      const range = document.createRange();
-      range.selectNodeContents(editorRef.current);
-      range.collapse(false);
+    const insideEditor = sel.rangeCount && editor.contains(sel.anchorNode);
+
+    if (!insideEditor) {
+      // Restore the last selection, or fall back to the end of the content
       sel.removeAllRanges();
-      sel.addRange(range);
+      if (savedRangeRef.current) {
+        sel.addRange(savedRangeRef.current);
+      } else {
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        range.collapse(false);
+        sel.addRange(range);
+      }
     }
-    
+
     document.execCommand(command, false, value);
-    
-    // Update ref (NOT state — state stays stale until blur/save)
-    editorHtmlRef.current = editorRef.current.innerHTML;
+    syncEditor();
   };
 
-  const handleEditorBlur = () => {
-    if (editorRef.current) {
-      editorHtmlRef.current = editorRef.current.innerHTML;
-      // Sync to state so preview pane updates
-      setForm(prev => ({ ...prev, html_body: editorRef.current.innerHTML }));
-    }
+  const handleHeadingChange = (e) => {
+    const val = e.target.value;
+    if (!val) return;
+    execCmd('formatBlock', `<${val}>`); // most browsers require the angle brackets
   };
 
-  const handleEditorInput = () => {
-    if (editorRef.current) {
-      editorHtmlRef.current = editorRef.current.innerHTML;
-    }
+  const handleAddLink = () => {
+    const url = window.prompt('Enter URL:');
+    if (url) execCmd('createLink', url);
+  };
+
+  // Paste as plain text so copied styles (e.g. dark-mode colours) don't leak into the email
+  const handlePaste = (e) => {
+    e.preventDefault();
+    const text = e.clipboardData.getData('text/plain');
+    document.execCommand('insertText', false, text);
   };
 
   const handleFileUpload = (e) => {
@@ -120,25 +400,24 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const handleSave = async () => {
     if (!isValidToken()) return;
-    
-    // Read from ref (source of truth), not stale state
+
     const currentHtml = editorHtmlRef.current || form.html_body;
     if (!form.name || !form.subject || !currentHtml) {
       return showMsg('error', 'Name, Subject, and Body are required.');
     }
-    
+
     setSaving(true);
     try {
       const payload = { ...form, html_body: currentHtml, scope: isTenantView ? 'tenant' : 'global' };
 
       if (form.id) {
-        await axios.put(`${API_URL}/email-services/campaigns/${form.id}`, payload, { headers: { Authorization: `Bearer ${token}` } });
-        const refreshed = await axios.get(`${API_URL}/email-services/campaigns/${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        await axios.put(`${API_URL}/email-services/campaigns/${form.id}`, payload, authHeaders);
+        const refreshed = await axios.get(`${API_URL}/email-services/campaigns/${form.id}`, authHeaders);
         setForm(refreshed.data);
         editorHtmlRef.current = refreshed.data.html_body || '';
         if (editorRef.current) editorRef.current.innerHTML = refreshed.data.html_body || '';
       } else {
-        const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, { headers: { Authorization: `Bearer ${token}` } });
+        const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, authHeaders);
         setForm(prev => ({ ...prev, id: res.data.id }));
       }
       showMsg('success', 'Campaign saved.');
@@ -157,12 +436,11 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       await axios.post(`${API_URL}/email-services/test-send`, {
         recipient_email: testEmail,
         subject: form.subject,
-        // ▼▼▼ Read from ref — has the latest formatting ▼▼▼
         html_body: editorHtmlRef.current || form.html_body,
         text_body: '',
         attachments: form.attachments || [],
-      }, { headers: { Authorization: `Bearer ${token}` } });
-      
+      }, authHeaders);
+
       showMsg('success', `Test email sent to ${testEmail}!`);
       setShowTestModal(false);
     } catch (err) {
@@ -177,7 +455,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
     setSending(true);
     try {
-      const res = await axios.post(`${API_URL}/email-services/campaigns/${form.id}/send`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await axios.post(`${API_URL}/email-services/campaigns/${form.id}/send`, {}, authHeaders);
       showMsg('success', `Sent to ${res.data.sent} recipients!`);
       onSave();
       setTimeout(() => onBack(), 2000);
@@ -188,33 +466,33 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const handleSaveAndSend = async () => {
     if (!isValidToken()) return;
-    
+
     const currentHtml = editorHtmlRef.current || form.html_body;
     if (!form.name || !form.subject || !currentHtml) {
       return showMsg('error', 'Name, Subject, and Body are required.');
     }
-    
+
     setSaving(true);
     let campaignId = form.id;
-    
+
     try {
       const payload = { ...form, html_body: currentHtml, scope: isTenantView ? 'tenant' : 'global' };
-      
+
       if (campaignId) {
-        await axios.put(`${API_URL}/email-services/campaigns/${campaignId}`, payload, { headers: { Authorization: `Bearer ${token}` } });
+        await axios.put(`${API_URL}/email-services/campaigns/${campaignId}`, payload, authHeaders);
       } else {
-        const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, { headers: { Authorization: `Bearer ${token}` } });
+        const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, authHeaders);
         campaignId = res.data.id;
         setForm(prev => ({ ...prev, id: campaignId }));
       }
-      
+
       if (!window.confirm(`Send to ${isTenantView ? 'selected recipients' : 'ALL TENANTS'}? This cannot be undone.`)) {
         setSaving(false);
         return;
       }
-      
+
       setSending(true);
-      const sendRes = await axios.post(`${API_URL}/email-services/campaigns/${campaignId}/send`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      const sendRes = await axios.post(`${API_URL}/email-services/campaigns/${campaignId}/send`, {}, authHeaders);
       showMsg('success', `Sent to ${sendRes.data.sent} recipients!`);
       onSave();
       setTimeout(() => onBack(), 2000);
@@ -226,44 +504,55 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     }
   };
 
-  const handleToggleAudience = (type, id) => {
-    const key = type === 'tenants' ? 'tenant_ids' : 'industry_ids';
-    const currentIds = form.audience[key] || [];
-    const newIds = currentIds.includes(id) ? currentIds.filter(x => x !== id) : [...currentIds, id];
-    
-    setForm(prev => ({
-      ...prev,
-      audience: { ...prev.audience, [key]: newIds }
-    }));
+  /* ---------------- Audience handlers ---------------- */
+  const keyFor = (type) => (type === 'tenants' ? 'tenant_ids' : 'industry_ids');
+
+  const updateAudience = (patch) =>
+    setForm(prev => ({ ...prev, audience: { ...(prev.audience || initialAudience), ...patch } }));
+
+  const handleSetAudienceType = (type) => {
+    updateAudience({ type });
+    setAudienceSearch('');
   };
+
+  const handleToggleAudience = (type, id) => {
+    setForm(prev => {
+      const aud = prev.audience || initialAudience;
+      const key = keyFor(type);
+      const current = aud[key] || [];
+      const next = current.includes(id) ? current.filter(x => x !== id) : [...current, id];
+      return { ...prev, audience: { ...aud, [key]: next } };
+    });
+  };
+
+  const handleSelectMany = (type, ids, select) => {
+    setForm(prev => {
+      const aud = prev.audience || initialAudience;
+      const key = keyFor(type);
+      const current = aud[key] || [];
+      const next = select
+        ? Array.from(new Set([...current, ...ids]))
+        : current.filter(id => !ids.includes(id));
+      return { ...prev, audience: { ...aud, [key]: next } };
+    });
+  };
+
+  const handleClearType = (type) => updateAudience({ [keyFor(type)]: [] });
 
   const handleResetAudience = () => {
     if (!window.confirm('Clear all selected recipients?')) return;
-    setForm(prev => ({ ...prev, audience: { ...prev.audience, tenant_ids: [], industry_ids: [] } }));
+    updateAudience({ tenant_ids: [], industry_ids: [] });
     setAudienceSearch('');
     showMsg('success', 'Audience reset.');
   };
 
-  const isReadyToSend = !!(form.name && form.subject && (editorHtmlRef.current || form.html_body));
-
-  const selectedTenantLabels = (form.audience?.tenant_ids || []).map(id => tenants.find(t => t.id === id)?.company_name).filter(Boolean);
-  const selectedIndustryLabels = (form.audience?.industry_ids || []).map(id => industries.find(i => i.id === id)?.name).filter(Boolean);
-
-  const filteredTenants = useMemo(() => {
-    if (!audienceSearch) return tenants;
-    const q = audienceSearch.toLowerCase();
-    return tenants.filter(t => t.company_name?.toLowerCase().includes(q));
-  }, [tenants, audienceSearch]);
-
-  const filteredIndustries = useMemo(() => {
-    if (!audienceSearch) return industries;
-    const q = audienceSearch.toLowerCase();
-    return industries.filter(i => i.name?.toLowerCase().includes(q));
-  }, [industries, audienceSearch]);
+  const totalSelected = (audience.tenant_ids?.length || 0) + (audience.industry_ids?.length || 0);
+  const isReadyToSend = !!(form.name && form.subject && (form.html_body || editorHtmlRef.current));
 
   return (
     <div className={`flex flex-col h-[calc(100vh-140px)] rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-      
+      <style>{CONTENT_CSS}</style>
+
       {/* HEADER */}
       <div className={`p-4 border-b flex justify-between items-center shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
         <div className="flex items-center gap-3">
@@ -277,7 +566,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
             </p>
           </div>
         </div>
-        
+
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 mr-4">
             <Palette size={16} className="text-slate-400" />
@@ -300,14 +589,14 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
           <button onClick={handleSave} disabled={saving} className="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-2 disabled:opacity-50">
             <Save size={16} /> {saving ? 'Saving...' : 'Save Draft'}
           </button>
-          
+
           {isReadyToSend && (
-            <button 
+            <button
               onClick={form.id ? handleSendReal : handleSaveAndSend}
               disabled={saving || sending}
               className="px-4 py-2 text-sm font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 disabled:opacity-50"
             >
-              <Send size={16} /> 
+              <Send size={16} />
               {sending ? 'Sending...' : saving ? 'Saving...' : 'Send Now'}
             </button>
           )}
@@ -323,105 +612,21 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       <div className="flex flex-1 overflow-hidden">
         {/* LEFT: EDITOR */}
         <div className={`w-1/2 p-6 overflow-y-auto border-r space-y-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-          
+
           {isTenantView && (
-            <div className={`rounded-lg border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-              <button onClick={() => setAudienceOpen(!audienceOpen)} className={`w-full p-4 flex justify-between items-center font-bold text-sm ${isDark ? 'hover:bg-slate-900' : 'hover:bg-slate-50'} rounded-t-lg`}>
-                <span>Target Audience ({selectedTenantLabels.length + selectedIndustryLabels.length} selected)</span>
-                {audienceOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </button>
-
-              {/* Selected chips */}
-              {(selectedTenantLabels.length > 0 || selectedIndustryLabels.length > 0) && (
-                <div className="px-4 pb-3 flex flex-wrap gap-1.5">
-                  {selectedTenantLabels.map((label, i) => (
-                    <span key={`t-${i}`} className="px-2 py-1 text-xs rounded-md bg-indigo-500/10 text-indigo-500 font-bold border border-indigo-500/30">
-                      {label}
-                    </span>
-                  ))}
-                  {selectedIndustryLabels.map((label, i) => (
-                    <span key={`i-${i}`} className="px-2 py-1 text-xs rounded-md bg-purple-500/10 text-purple-500 font-bold border border-purple-500/30">
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {audienceOpen && (
-                <div className={`p-4 pt-3 space-y-3 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                  
-                  {/* Mode tabs */}
-                  <div className={`flex p-1 rounded-lg ${isDark ? 'bg-slate-900' : 'bg-slate-100'}`}>
-                    <button 
-                      onClick={() => setForm({ ...form, audience: { ...form.audience, type: 'tenants' } })}
-                      className={`flex-1 py-2 text-sm font-bold rounded-md transition ${form.audience?.type === 'tenants' ? 'bg-indigo-600 text-white shadow' : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600'}`}
-                    >
-                      Tenants
-                    </button>
-                    <button 
-                      onClick={() => setForm({ ...form, audience: { ...form.audience, type: 'industries' } })}
-                      className={`flex-1 py-2 text-sm font-bold rounded-md transition ${form.audience?.type === 'industries' ? 'bg-indigo-600 text-white shadow' : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600'}`}
-                    >
-                      Industries
-                    </button>
-                  </div>
-
-                  {/* Search */}
-                  <div className="relative">
-                    <Search className="absolute left-3 top-2.5 text-slate-400" size={16} />
-                    <input
-                      type="text"
-                      value={audienceSearch}
-                      onChange={(e) => setAudienceSearch(e.target.value)}
-                      placeholder={`Search ${form.audience?.type === 'tenants' ? 'tenants' : 'industries'}...`}
-                      className={`w-full pl-9 pr-3 py-2 rounded-lg border text-sm outline-none ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300'}`}
-                    />
-                  </div>
-
-                  {/* List */}
-                  <div className={`max-h-60 overflow-y-auto space-y-1 p-2 border rounded-lg ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
-                    {form.audience?.type === 'tenants' && (
-                      filteredTenants.length === 0 ? <p className="text-xs text-slate-500 p-2">No tenants match your search.</p> :
-                      filteredTenants.map(t => (
-                        <label key={t.id} className={`flex items-center gap-3 p-2 rounded cursor-pointer text-sm transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-white'}`}>
-                          <input 
-                            type="checkbox" 
-                            checked={form.audience.tenant_ids?.includes(t.id) || false} 
-                            onChange={() => handleToggleAudience('tenants', t.id)} 
-                            className="w-4 h-4 rounded"
-                          />
-                          <span>{t.company_name}</span>
-                        </label>
-                      ))
-                    )}
-                    {form.audience?.type === 'industries' && (
-                      filteredIndustries.length === 0 ? <p className="text-xs text-slate-500 p-2">No industries match your search.</p> :
-                      filteredIndustries.map(i => (
-                        <label key={i.id} className={`flex items-center gap-3 p-2 rounded cursor-pointer text-sm transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-white'}`}>
-                          <input 
-                            type="checkbox" 
-                            checked={form.audience.industry_ids?.includes(i.id) || false} 
-                            onChange={() => handleToggleAudience('industries', i.id)} 
-                            className="w-4 h-4 rounded"
-                          />
-                          <span>{i.name}</span>
-                        </label>
-                      ))
-                    )}
-                  </div>
-
-                  {/* Reset Button */}
-                  {(selectedTenantLabels.length > 0 || selectedIndustryLabels.length > 0) && (
-                    <button 
-                      onClick={handleResetAudience} 
-                      className="w-full py-2 text-sm font-bold text-red-500 hover:bg-red-500/10 rounded-lg flex items-center justify-center gap-2 transition"
-                    >
-                      <RotateCcw size={14} /> Reset Selections
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            <AudiencePicker
+              isDark={isDark}
+              audience={audience}
+              tenants={tenants}
+              industries={industries}
+              search={audienceSearch}
+              setSearch={setAudienceSearch}
+              onSetType={handleSetAudienceType}
+              onToggle={handleToggleAudience}
+              onSelectMany={handleSelectMany}
+              onClearType={handleClearType}
+              onResetAll={handleResetAudience}
+            />
           )}
 
           <div>
@@ -434,22 +639,15 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
             <input type="text" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder="Important updates..." className={`w-full border rounded-lg p-2.5 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
           </div>
 
-          {/* WYSIWYG EDITOR — THE CRITICAL PART */}
+          {/* WYSIWYG EDITOR */}
           <div className={`border rounded-lg overflow-hidden ${isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'}`}>
             <div className={`flex flex-wrap items-center gap-1 p-2 border-b ${isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
-              
-              {/* Header Dropdown */}
-              <select 
-                onMouseDown={(e) => e.stopPropagation()}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  e.target.blur();
-                  setTimeout(() => {
-                    execCmd('formatBlock', val);
-                  }, 10);
-                }}
+
+              {/* Heading dropdown — always reset to the placeholder so the same option can be picked again */}
+              <select
+                value=""
+                onChange={handleHeadingChange}
                 className={`text-xs p-1.5 rounded border mr-2 ${isDark ? 'bg-slate-800 border-slate-600 text-white' : 'bg-white border-slate-300'}`}
-                defaultValue=""
               >
                 <option value="" disabled>Heading</option>
                 <option value="p">Paragraph</option>
@@ -464,26 +662,28 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('italic')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><Italic size={16} /></button>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertUnorderedList')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bullet List"><List size={16} /></button>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertOrderedList')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><ListOrdered size={16} /></button>
-              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { const url = prompt('Enter URL:'); if (url) execCmd('createLink', url); }} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Add Link"><LinkIcon size={16} /></button>
-              
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleAddLink} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Add Link"><LinkIcon size={16} /></button>
+
               <div className="w-px h-6 bg-slate-300 dark:bg-slate-700 mx-1"></div>
-              
+
               <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => fileInputRef.current?.click()} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1" title="Upload Attachment">
                 <Upload size={16} />
                 {form.attachments?.length > 0 && <span className="text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 rounded-full px-1.5">{form.attachments.length}</span>}
               </button>
             </div>
-            
-            {/* EDITABLE AREA — decoupled from React re-renders */}
-            <div 
+
+            {/* EDITABLE AREA — no React children, so re-renders never touch its content */}
+            <div
               ref={editorRef}
               contentEditable
               suppressContentEditableWarning
-              onInput={handleEditorInput}
-              onBlur={handleEditorBlur}
-              className={`p-4 min-h-[300px] outline-none text-sm overflow-y-auto ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
-              style={{ fontFamily: 'sans-serif', whiteSpace: 'pre-wrap' }}
+              data-placeholder="Write your email here…"
+              onInput={syncEditor}
+              onBlur={syncEditor}
+              onPaste={handlePaste}
+              className={`eb-content p-4 min-h-[300px] outline-none text-sm overflow-y-auto ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
+              style={{ fontFamily: 'sans-serif' }}
             />
           </div>
 
@@ -505,12 +705,15 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         <div className={`w-1/2 p-6 overflow-y-auto ${isDark ? 'bg-slate-950' : 'bg-slate-100'}`}>
           <div className="max-w-2xl mx-auto">
             <div className="bg-white rounded-lg shadow-xl overflow-hidden border border-gray-200">
-              <div className="p-4 border-b border-gray-200 bg-gray-50 text-xs space-y-1">
+              <div className="p-4 border-b border-gray-200 bg-gray-50 text-xs space-y-1 text-slate-800">
                 <div><span className="text-gray-500">From:</span> <span className="font-medium">NOC Platform &lt;alerts@updates.securenet-ghana.com&gt;</span></div>
-                <div><span className="text-gray-500">To:</span> <span className="font-medium">{isTenantView ? `${selectedTenantLabels.length + selectedIndustryLabels.length} selected recipients` : 'All Tenant Admins'}</span></div>
+                <div><span className="text-gray-500">To:</span> <span className="font-medium">{isTenantView ? `${totalSelected} selected recipients` : 'All Tenant Admins'}</span></div>
                 <div><span className="text-gray-500">Subject:</span> <span className="font-bold">{form.subject || '(No subject)'}</span></div>
               </div>
-              <div dangerouslySetInnerHTML={{ __html: form.html_body || editorHtmlRef.current || '<p style="padding:40px;text-align:center;color:#94a3b8;font-style:italic;">Preview appears here...</p>' }} />
+              <div
+                className="eb-content text-slate-800"
+                dangerouslySetInnerHTML={{ __html: form.html_body || '<p style="padding:40px;text-align:center;color:#94a3b8;font-style:italic;">Preview appears here...</p>' }}
+              />
             </div>
           </div>
         </div>
