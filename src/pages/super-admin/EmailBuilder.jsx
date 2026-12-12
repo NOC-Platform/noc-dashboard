@@ -10,13 +10,13 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const token = localStorage.getItem('super_admin_token');
 
   const initialAudience = campaign?.audience || { type: isTenantView ? 'tenants' : 'all', tenant_ids: [], industry_ids: [] };
-
+  
   const [form, setForm] = useState(campaign || {
     name: '', subject: '', html_body: '',
     audience: initialAudience,
     attachments: []
   });
-
+  
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [sending, setSending] = useState(false);
@@ -27,16 +27,20 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const [themeColor, setThemeColor] = useState('#2563EB');
   const [audienceOpen, setAudienceOpen] = useState(true);
   const [audienceSearch, setAudienceSearch] = useState('');
-
+  
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
+  
+  // ▼▼▼ CRITICAL: Live DOM content, decoupled from React state ▼▼▼
+  const editorHtmlRef = useRef(campaign?.html_body || '');
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const templates = isTenantView ? TENANT_TEMPLATES : GLOBAL_TEMPLATES;
 
+  // Initialize editor ONCE on mount
   useEffect(() => {
-    if (editorRef.current && form.html_body) {
-      editorRef.current.innerHTML = form.html_body;
+    if (editorRef.current) {
+      editorRef.current.innerHTML = editorHtmlRef.current;
     }
   }, []);
 
@@ -55,26 +59,23 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const applyTemplate = (templateFn) => {
     const { subject, html } = templateFn({ companyName: 'NOC Platform', primaryColor: themeColor });
+    
+    // Update BOTH ref AND DOM directly
+    editorHtmlRef.current = html;
     if (editorRef.current) editorRef.current.innerHTML = html;
+    
     setForm(prev => ({ ...prev, subject, html_body: html, name: prev.name || 'New Campaign' }));
     setShowTemplateModal(false);
     showMsg('success', 'Template loaded.');
   };
 
-  const syncEditorToState = () => {
-    if (editorRef.current) {
-      setForm(prev => ({ ...prev, html_body: editorRef.current.innerHTML }));
-    }
-  };
-
-  // PreventDefault retains focus in contentEditable ▼▼▼
+  // ▼▼▼ Update the REF, not React state. This keeps formatting visible. ▼▼▼
   const execCmd = (command, value = null) => {
     if (!editorRef.current) return;
-
-    // Ensure editor has focus and a valid selection
+    
     editorRef.current.focus();
-
-    // If there's no selection at all, place cursor at end
+    
+    // Ensure there's a valid selection
     const sel = window.getSelection();
     if (!sel.rangeCount || sel.isCollapsed) {
       const range = document.createRange();
@@ -83,16 +84,25 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       sel.removeAllRanges();
       sel.addRange(range);
     }
+    
+    document.execCommand(command, false, value);
+    
+    // Update ref (NOT state — state stays stale until blur/save)
+    editorHtmlRef.current = editorRef.current.innerHTML;
+  };
 
-    // Execute the command
-    try {
-      document.execCommand(command, false, value);
-    } catch (err) {
-      console.warn('execCommand failed:', err);
+  const handleEditorBlur = () => {
+    if (editorRef.current) {
+      editorHtmlRef.current = editorRef.current.innerHTML;
+      // Sync to state so preview pane updates
+      setForm(prev => ({ ...prev, html_body: editorRef.current.innerHTML }));
     }
+  };
 
-    // Sync to React state
-    syncEditorToState();
+  const handleEditorInput = () => {
+    if (editorRef.current) {
+      editorHtmlRef.current = editorRef.current.innerHTML;
+    }
   };
 
   const handleFileUpload = (e) => {
@@ -110,19 +120,23 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const handleSave = async () => {
     if (!isValidToken()) return;
-    if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and Body are required.');
-
-    syncEditorToState();
-
+    
+    // Read from ref (source of truth), not stale state
+    const currentHtml = editorHtmlRef.current || form.html_body;
+    if (!form.name || !form.subject || !currentHtml) {
+      return showMsg('error', 'Name, Subject, and Body are required.');
+    }
+    
     setSaving(true);
     try {
-      const payload = { ...form, scope: isTenantView ? 'tenant' : 'global' };
+      const payload = { ...form, html_body: currentHtml, scope: isTenantView ? 'tenant' : 'global' };
 
       if (form.id) {
         await axios.put(`${API_URL}/email-services/campaigns/${form.id}`, payload, { headers: { Authorization: `Bearer ${token}` } });
         const refreshed = await axios.get(`${API_URL}/email-services/campaigns/${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
         setForm(refreshed.data);
-        if (editorRef.current) editorRef.current.innerHTML = refreshed.data.html_body;
+        editorHtmlRef.current = refreshed.data.html_body || '';
+        if (editorRef.current) editorRef.current.innerHTML = refreshed.data.html_body || '';
       } else {
         const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, { headers: { Authorization: `Bearer ${token}` } });
         setForm(prev => ({ ...prev, id: res.data.id }));
@@ -138,17 +152,17 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     if (!testEmail) return showMsg('error', 'Enter a test email address.');
     if (!isValidToken()) return;
 
-    syncEditorToState();
     setTesting(true);
     try {
       await axios.post(`${API_URL}/email-services/test-send`, {
         recipient_email: testEmail,
         subject: form.subject,
-        html_body: editorRef.current?.innerHTML || form.html_body,
+        // ▼▼▼ Read from ref — has the latest formatting ▼▼▼
+        html_body: editorHtmlRef.current || form.html_body,
         text_body: '',
         attachments: form.attachments || [],
       }, { headers: { Authorization: `Bearer ${token}` } });
-
+      
       showMsg('success', `Test email sent to ${testEmail}!`);
       setShowTestModal(false);
     } catch (err) {
@@ -174,15 +188,18 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const handleSaveAndSend = async () => {
     if (!isValidToken()) return;
-    if (!form.name || !form.subject || !form.html_body) return showMsg('error', 'Name, Subject, and Body are required.');
-
-    syncEditorToState();
+    
+    const currentHtml = editorHtmlRef.current || form.html_body;
+    if (!form.name || !form.subject || !currentHtml) {
+      return showMsg('error', 'Name, Subject, and Body are required.');
+    }
+    
     setSaving(true);
     let campaignId = form.id;
-
+    
     try {
-      const payload = { ...form, scope: isTenantView ? 'tenant' : 'global' };
-
+      const payload = { ...form, html_body: currentHtml, scope: isTenantView ? 'tenant' : 'global' };
+      
       if (campaignId) {
         await axios.put(`${API_URL}/email-services/campaigns/${campaignId}`, payload, { headers: { Authorization: `Bearer ${token}` } });
       } else {
@@ -190,12 +207,12 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         campaignId = res.data.id;
         setForm(prev => ({ ...prev, id: campaignId }));
       }
-
+      
       if (!window.confirm(`Send to ${isTenantView ? 'selected recipients' : 'ALL TENANTS'}? This cannot be undone.`)) {
         setSaving(false);
         return;
       }
-
+      
       setSending(true);
       const sendRes = await axios.post(`${API_URL}/email-services/campaigns/${campaignId}/send`, {}, { headers: { Authorization: `Bearer ${token}` } });
       showMsg('success', `Sent to ${sendRes.data.sent} recipients!`);
@@ -213,7 +230,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     const key = type === 'tenants' ? 'tenant_ids' : 'industry_ids';
     const currentIds = form.audience[key] || [];
     const newIds = currentIds.includes(id) ? currentIds.filter(x => x !== id) : [...currentIds, id];
-
+    
     setForm(prev => ({
       ...prev,
       audience: { ...prev.audience, [key]: newIds }
@@ -227,7 +244,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     showMsg('success', 'Audience reset.');
   };
 
-  const isReadyToSend = !!(form.name && form.subject && form.html_body);
+  const isReadyToSend = !!(form.name && form.subject && (editorHtmlRef.current || form.html_body));
 
   const selectedTenantLabels = (form.audience?.tenant_ids || []).map(id => tenants.find(t => t.id === id)?.company_name).filter(Boolean);
   const selectedIndustryLabels = (form.audience?.industry_ids || []).map(id => industries.find(i => i.id === id)?.name).filter(Boolean);
@@ -246,7 +263,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   return (
     <div className={`flex flex-col h-[calc(100vh-140px)] rounded-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-
+      
       {/* HEADER */}
       <div className={`p-4 border-b flex justify-between items-center shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
         <div className="flex items-center gap-3">
@@ -260,7 +277,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
             </p>
           </div>
         </div>
-
+        
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 mr-4">
             <Palette size={16} className="text-slate-400" />
@@ -269,7 +286,8 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               if (editorRef.current) {
                 const newHtml = editorRef.current.innerHTML.replace(/#[0-9A-Fa-f]{6}/g, e.target.value);
                 editorRef.current.innerHTML = newHtml;
-                syncEditorToState();
+                editorHtmlRef.current = newHtml;
+                setForm(prev => ({ ...prev, html_body: newHtml }));
               }
             }} className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Theme Color" />
           </div>
@@ -282,14 +300,14 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
           <button onClick={handleSave} disabled={saving} className="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-2 disabled:opacity-50">
             <Save size={16} /> {saving ? 'Saving...' : 'Save Draft'}
           </button>
-
+          
           {isReadyToSend && (
-            <button
+            <button 
               onClick={form.id ? handleSendReal : handleSaveAndSend}
               disabled={saving || sending}
               className="px-4 py-2 text-sm font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-2 disabled:opacity-50"
             >
-              <Send size={16} />
+              <Send size={16} /> 
               {sending ? 'Sending...' : saving ? 'Saving...' : 'Send Now'}
             </button>
           )}
@@ -305,7 +323,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       <div className="flex flex-1 overflow-hidden">
         {/* LEFT: EDITOR */}
         <div className={`w-1/2 p-6 overflow-y-auto border-r space-y-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-
+          
           {isTenantView && (
             <div className={`rounded-lg border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
               <button onClick={() => setAudienceOpen(!audienceOpen)} className={`w-full p-4 flex justify-between items-center font-bold text-sm ${isDark ? 'hover:bg-slate-900' : 'hover:bg-slate-50'} rounded-t-lg`}>
@@ -313,17 +331,17 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
                 {audienceOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               </button>
 
-              {/* Selected chips - always visible */}
+              {/* Selected chips */}
               {(selectedTenantLabels.length > 0 || selectedIndustryLabels.length > 0) && (
                 <div className="px-4 pb-3 flex flex-wrap gap-1.5">
                   {selectedTenantLabels.map((label, i) => (
                     <span key={`t-${i}`} className="px-2 py-1 text-xs rounded-md bg-indigo-500/10 text-indigo-500 font-bold border border-indigo-500/30">
-                      🏢 {label}
+                      {label}
                     </span>
                   ))}
                   {selectedIndustryLabels.map((label, i) => (
                     <span key={`i-${i}`} className="px-2 py-1 text-xs rounded-md bg-purple-500/10 text-purple-500 font-bold border border-purple-500/30">
-                      🏭 {label}
+                      {label}
                     </span>
                   ))}
                 </div>
@@ -331,16 +349,16 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
               {audienceOpen && (
                 <div className={`p-4 pt-3 space-y-3 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-
+                  
                   {/* Mode tabs */}
                   <div className={`flex p-1 rounded-lg ${isDark ? 'bg-slate-900' : 'bg-slate-100'}`}>
-                    <button
+                    <button 
                       onClick={() => setForm({ ...form, audience: { ...form.audience, type: 'tenants' } })}
                       className={`flex-1 py-2 text-sm font-bold rounded-md transition ${form.audience?.type === 'tenants' ? 'bg-indigo-600 text-white shadow' : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600'}`}
                     >
                       Tenants
                     </button>
-                    <button
+                    <button 
                       onClick={() => setForm({ ...form, audience: { ...form.audience, type: 'industries' } })}
                       className={`flex-1 py-2 text-sm font-bold rounded-md transition ${form.audience?.type === 'industries' ? 'bg-indigo-600 text-white shadow' : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600'}`}
                     >
@@ -364,38 +382,38 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
                   <div className={`max-h-60 overflow-y-auto space-y-1 p-2 border rounded-lg ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
                     {form.audience?.type === 'tenants' && (
                       filteredTenants.length === 0 ? <p className="text-xs text-slate-500 p-2">No tenants match your search.</p> :
-                        filteredTenants.map(t => (
-                          <label key={t.id} className={`flex items-center gap-3 p-2 rounded cursor-pointer text-sm transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-white'}`}>
-                            <input
-                              type="checkbox"
-                              checked={form.audience.tenant_ids?.includes(t.id) || false}
-                              onChange={() => handleToggleAudience('tenants', t.id)}
-                              className="w-4 h-4 rounded"
-                            />
-                            <span>{t.company_name}</span>
-                          </label>
-                        ))
+                      filteredTenants.map(t => (
+                        <label key={t.id} className={`flex items-center gap-3 p-2 rounded cursor-pointer text-sm transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-white'}`}>
+                          <input 
+                            type="checkbox" 
+                            checked={form.audience.tenant_ids?.includes(t.id) || false} 
+                            onChange={() => handleToggleAudience('tenants', t.id)} 
+                            className="w-4 h-4 rounded"
+                          />
+                          <span>{t.company_name}</span>
+                        </label>
+                      ))
                     )}
                     {form.audience?.type === 'industries' && (
                       filteredIndustries.length === 0 ? <p className="text-xs text-slate-500 p-2">No industries match your search.</p> :
-                        filteredIndustries.map(i => (
-                          <label key={i.id} className={`flex items-center gap-3 p-2 rounded cursor-pointer text-sm transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-white'}`}>
-                            <input
-                              type="checkbox"
-                              checked={form.audience.industry_ids?.includes(i.id) || false}
-                              onChange={() => handleToggleAudience('industries', i.id)}
-                              className="w-4 h-4 rounded"
-                            />
-                            <span>{i.name}</span>
-                          </label>
-                        ))
+                      filteredIndustries.map(i => (
+                        <label key={i.id} className={`flex items-center gap-3 p-2 rounded cursor-pointer text-sm transition-colors ${isDark ? 'hover:bg-slate-800' : 'hover:bg-white'}`}>
+                          <input 
+                            type="checkbox" 
+                            checked={form.audience.industry_ids?.includes(i.id) || false} 
+                            onChange={() => handleToggleAudience('industries', i.id)} 
+                            className="w-4 h-4 rounded"
+                          />
+                          <span>{i.name}</span>
+                        </label>
+                      ))
                     )}
                   </div>
 
                   {/* Reset Button */}
                   {(selectedTenantLabels.length > 0 || selectedIndustryLabels.length > 0) && (
-                    <button
-                      onClick={handleResetAudience}
+                    <button 
+                      onClick={handleResetAudience} 
                       className="w-full py-2 text-sm font-bold text-red-500 hover:bg-red-500/10 rounded-lg flex items-center justify-center gap-2 transition"
                     >
                       <RotateCcw size={14} /> Reset Selections
@@ -416,20 +434,19 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
             <input type="text" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder="Important updates..." className={`w-full border rounded-lg p-2.5 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
           </div>
 
-          {/* WYSIWYG EDITOR */}
-          {/* WYSIWYG EDITOR */}
+          {/* WYSIWYG EDITOR — THE CRITICAL PART */}
           <div className={`border rounded-lg overflow-hidden ${isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'}`}>
-
-            {/* TOOLBAR */}
             <div className={`flex flex-wrap items-center gap-1 p-2 border-b ${isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
-
-              {/* Header Dropdown — use onMouseDown to preserve focus */}
-              <select
+              
+              {/* Header Dropdown */}
+              <select 
                 onMouseDown={(e) => e.stopPropagation()}
                 onChange={(e) => {
                   const val = e.target.value;
                   e.target.blur();
-                  setTimeout(() => execCmd('formatBlock', val), 10);
+                  setTimeout(() => {
+                    execCmd('formatBlock', val);
+                  }, 10);
                 }}
                 className={`text-xs p-1.5 rounded border mr-2 ${isDark ? 'bg-slate-800 border-slate-600 text-white' : 'bg-white border-slate-300'}`}
                 defaultValue=""
@@ -443,78 +460,28 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
                 <option value="h5">Header 5</option>
               </select>
 
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => execCmd('bold')}
-                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-                title="Bold"
-              >
-                <Bold size={16} />
-              </button>
-
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => execCmd('italic')}
-                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-                title="Italic"
-              >
-                <Italic size={16} />
-              </button>
-
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => execCmd('insertUnorderedList')}
-                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-                title="Bullet List"
-              >
-                <List size={16} />
-              </button>
-
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => execCmd('insertOrderedList')}
-                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-                title="Numbered List"
-              >
-                <ListOrdered size={16} />
-              </button>
-
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { const url = prompt('Enter URL:'); if (url) execCmd('createLink', url); }}
-                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-                title="Add Link"
-              >
-                <LinkIcon size={16} />
-              </button>
-
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('bold')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bold"><Bold size={16} /></button>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('italic')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Italic"><Italic size={16} /></button>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertUnorderedList')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bullet List"><List size={16} /></button>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertOrderedList')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><ListOrdered size={16} /></button>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { const url = prompt('Enter URL:'); if (url) execCmd('createLink', url); }} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Add Link"><LinkIcon size={16} /></button>
+              
               <div className="w-px h-6 bg-slate-300 dark:bg-slate-700 mx-1"></div>
-
+              
               <input type="file" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => fileInputRef.current?.click()}
-                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1"
-                title="Upload Attachment"
-              >
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => fileInputRef.current?.click()} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center gap-1" title="Upload Attachment">
                 <Upload size={16} />
                 {form.attachments?.length > 0 && <span className="text-xs bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 rounded-full px-1.5">{form.attachments.length}</span>}
               </button>
             </div>
-
-            {/* EDITABLE AREA */}
-            <div
+            
+            {/* EDITABLE AREA — decoupled from React re-renders */}
+            <div 
               ref={editorRef}
               contentEditable
               suppressContentEditableWarning
-              onInput={syncEditorToState}
-              onBlur={syncEditorToState}
+              onInput={handleEditorInput}
+              onBlur={handleEditorBlur}
               className={`p-4 min-h-[300px] outline-none text-sm overflow-y-auto ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
               style={{ fontFamily: 'sans-serif', whiteSpace: 'pre-wrap' }}
             />
@@ -543,7 +510,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
                 <div><span className="text-gray-500">To:</span> <span className="font-medium">{isTenantView ? `${selectedTenantLabels.length + selectedIndustryLabels.length} selected recipients` : 'All Tenant Admins'}</span></div>
                 <div><span className="text-gray-500">Subject:</span> <span className="font-bold">{form.subject || '(No subject)'}</span></div>
               </div>
-              <div dangerouslySetInnerHTML={{ __html: form.html_body || '<p style="padding:40px;text-align:center;color:#94a3b8;font-style:italic;">Preview appears here...</p>' }} />
+              <div dangerouslySetInnerHTML={{ __html: form.html_body || editorHtmlRef.current || '<p style="padding:40px;text-align:center;color:#94a3b8;font-style:italic;">Preview appears here...</p>' }} />
             </div>
           </div>
         </div>
