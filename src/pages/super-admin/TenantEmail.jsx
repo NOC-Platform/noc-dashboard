@@ -11,26 +11,28 @@ export default function TenantEmail() {
   const [tenants, setTenants] = useState([]);
   const [industries, setIndustries] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [editingCampaign, setEditingCampaign] = useState(null); 
+  const [editingCampaign, setEditingCampaign] = useState(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
+  const headers = { headers: { Authorization: `Bearer ${token}` } };
 
   const fetchData = async () => {
-    try {
-      const [campRes, tenRes, indRes] = await Promise.all([
-        axios.get(`${API_URL}/email-services/campaigns?scope=tenant`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${API_URL}/email-services/tenants`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${API_URL}/email-services/industries`, { headers: { Authorization: `Bearer ${token}` } })
-      ]);
-      setCampaigns(campRes.data);
-      setTenants(tenRes.data);
-      setIndustries(indRes.data);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+    // allSettled: one failing request must not blank out the others
+    const [campRes, tenRes, indRes] = await Promise.allSettled([
+      axios.get(`${API_URL}/email-services/campaigns?scope=tenant`, headers),
+      axios.get(`${API_URL}/email-services/tenants`, headers),
+      axios.get(`${API_URL}/email-services/industries`, headers),
+    ]);
+
+    if (campRes.status === 'fulfilled') setCampaigns(campRes.value.data);
+    else console.error('Failed to load campaigns:', campRes.reason);
+    if (tenRes.status === 'fulfilled') setTenants(tenRes.value.data);
+    else console.error('Failed to load tenants:', tenRes.reason);
+    if (indRes.status === 'fulfilled') setIndustries(indRes.value.data);
+    else console.error('Failed to load industries:', indRes.reason);
+
+    setLoading(false);
   };
 
   useEffect(() => { fetchData(); }, [token]);
@@ -38,33 +40,30 @@ export default function TenantEmail() {
   const handleDelete = async (id) => {
     if (!window.confirm('Delete this campaign?')) return;
     try {
-      await axios.delete(`${API_URL}/email-services/campaigns/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await axios.delete(`${API_URL}/email-services/campaigns/${id}`, headers);
       fetchData();
     } catch (err) { alert('Failed to delete.'); }
   };
 
+  // Shows both tenants and industries when a campaign targets a mix of the two
   const getAudienceLabel = (c) => {
-    if (!c.audience || !c.audience.type || c.audience.type === 'all') return 'All Tenants';
-    if (c.audience.type === 'tenants') {
-      const count = (c.audience.tenant_ids || []).length;
-      return count > 0 ? `${count} Tenant${count > 1 ? 's' : ''}` : 'No Tenants Selected';
-    }
-    if (c.audience.type === 'industries') {
-      const count = (c.audience.industry_ids || []).length;
-      return count > 0 ? `${count} Industr${count > 1 ? 'ies' : 'y'}` : 'No Industries Selected';
-    }
-    return 'Custom Target';
+    const a = c.audience;
+    if (!a || !a.type || a.type === 'all') return 'All Tenants';
+    const t = (a.tenant_ids || []).length;
+    const i = (a.industry_ids || []).length;
+    const parts = [];
+    if (t) parts.push(`${t} Tenant${t > 1 ? 's' : ''}`);
+    if (i) parts.push(`${i} Industr${i > 1 ? 'ies' : 'y'}`);
+    return parts.length ? parts.join(' + ') : 'No Recipients Selected';
   };
 
   if (editingCampaign) {
     return (
-      <EmailBuilder 
-        campaign={editingCampaign} 
+      <EmailBuilder
+        campaign={editingCampaign}
         tenants={tenants || []}
         industries={industries || []}
-        onBack={() => setEditingCampaign(null)} 
+        onBack={() => setEditingCampaign(null)}
         onSave={fetchData}
         isTenantView={true}
       />
@@ -107,8 +106,8 @@ export default function TenantEmail() {
                     {getAudienceLabel(c)}
                   </span>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                    c.status === 'sent' ? 'bg-emerald-500/10 text-emerald-500' : 
-                    c.status === 'tested' ? 'bg-orange-500/10 text-orange-500' : 
+                    c.status === 'sent' ? 'bg-emerald-500/10 text-emerald-500' :
+                    c.status === 'tested' ? 'bg-orange-500/10 text-orange-500' :
                     'bg-slate-500/10 text-slate-500'
                   }`}>{c.status}</span>
                 </div>

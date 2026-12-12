@@ -4,10 +4,10 @@ import {
   Save, Send, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft,
   LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette,
   ChevronDown, ChevronUp, Upload, Search, RotateCcw, Building2, Factory, Users,
-  Undo2, Redo2, Baseline
+  Undo2, Redo2, Baseline, ImagePlus, Image as ImageIcon
 } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
-import { GLOBAL_TEMPLATES, TENANT_TEMPLATES } from './EmailTemplates';
+import { GLOBAL_TEMPLATES, TENANT_TEMPLATES, PLACEHOLDER_IMAGE } from './EmailTemplates';
 
 /*
   WHY FORMATTING WASN'T SHOWING IN THE EDITOR
@@ -32,12 +32,122 @@ const CONTENT_CSS = `
 .eb-content a  { color: #2563eb; text-decoration: underline; }
 .eb-content blockquote { border-left: 3px solid #cbd5e1; padding-left: 1rem; margin: 0 0 0.75em; color: #64748b; }
 .eb-content:empty::before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
+.eb-content img { max-width: 100%; height: auto; }
+div[contenteditable] img { cursor: pointer; }
+div[contenteditable] img[data-eb-selected] { outline: 3px solid #6366f1; outline-offset: 2px; }
 `;
 
 const TEXT_COLORS = [
   '#000000', '#1e293b', '#64748b', '#94a3b8', '#ffffff', '#dc2626', '#ea580c', '#d97706',
   '#16a34a', '#059669', '#0891b2', '#2563eb', '#4f46e5', '#7c3aed', '#db2777', '#be123c',
 ];
+
+// Editor-only markers (selection outline etc.) must never reach the saved/sent email
+const stripMarks = (html) => html.replace(/\sdata-eb-(selected|new)="[^"]*"/g, '');
+
+const hexToRgb = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+};
+
+/* ------------------------------------------------------------------ */
+/*  Image / link editor panel (shown when you click an image or link)  */
+/* ------------------------------------------------------------------ */
+function ElementPanel({ isDark, selected, onApply, onRemove, onClose }) {
+  const el = selected.el;
+  const isImg = selected.type === 'img';
+  const currentSrc = isImg ? (el.getAttribute('src') || '') : '';
+  const embedded = currentSrc.startsWith('data:');
+
+  const [url, setUrl] = useState(isImg ? (embedded ? '' : currentSrc) : (el.getAttribute('href') || ''));
+  const [alt, setAlt] = useState(isImg ? (el.getAttribute('alt') || '') : '');
+  const [width, setWidth] = useState(isImg ? (el.style.width || '100%') : '');
+  const [error, setError] = useState('');
+  const fileRef = useRef(null);
+
+  const widths = ['100%', '75%', '50%', '33%', '25%'];
+  if (width && !widths.includes(width)) widths.unshift(width);
+
+  const inputCls = `w-full border rounded-md px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500/40 ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-white border-slate-300'}`;
+
+  const apply = () => {
+    if (isImg) {
+      if (!url.trim() && !embedded) return setError('Enter an image URL or upload a file.');
+      onApply({ src: url.trim() || undefined, alt, width });
+    } else {
+      onApply({ href: url.trim() });
+    }
+    setError('');
+  };
+
+  const handleFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return setError('Please choose an image file.');
+    if (file.size > 1024 * 1024) return setError('Image must be under 1MB.');
+    const reader = new FileReader();
+    reader.onloadend = () => { onApply({ src: reader.result, alt, width }); setUrl(''); setError(''); };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  return (
+    <div className={`flex flex-wrap items-end gap-3 p-3 border-b text-xs ${isDark ? 'border-slate-700 bg-indigo-500/5' : 'border-slate-200 bg-indigo-50/70'}`}>
+      <div className="flex items-center gap-2 font-bold text-indigo-500 w-full">
+        {isImg ? <ImageIcon size={14} /> : <LinkIcon size={14} />}
+        {isImg ? 'Edit image' : 'Edit link / button'}
+        <button type="button" onClick={onClose} className="ml-auto p-1 rounded hover:bg-black/10" aria-label="Close"><X size={14} /></button>
+      </div>
+
+      <label className="flex-1 min-w-[220px]">
+        <span className="block mb-1 font-medium">{isImg ? 'Image URL' : 'Link URL'}</span>
+        <input
+          type="text"
+          value={url}
+          onChange={e => setUrl(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }}
+          placeholder={isImg ? 'https://yourdomain.com/images/banner.png' : 'https://…'}
+          className={inputCls}
+        />
+      </label>
+
+      {isImg && (
+        <>
+          <label className="w-40">
+            <span className="block mb-1 font-medium">Alt text</span>
+            <input type="text" value={alt} onChange={e => setAlt(e.target.value)} placeholder="Describe the image" className={inputCls} />
+          </label>
+          <label className="w-24">
+            <span className="block mb-1 font-medium">Width</span>
+            <select value={width} onChange={e => setWidth(e.target.value)} className={inputCls}>
+              {widths.map(w => <option key={w} value={w}>{w}</option>)}
+            </select>
+          </label>
+          <input type="file" accept="image/*" ref={fileRef} onChange={handleFile} className="hidden" />
+          <button type="button" onClick={() => fileRef.current?.click()} className={`px-3 py-1.5 rounded-md border font-bold flex items-center gap-1.5 ${isDark ? 'border-slate-600 hover:bg-slate-800' : 'border-slate-300 bg-white hover:bg-slate-50'}`}>
+            <Upload size={13} /> Upload
+          </button>
+        </>
+      )}
+
+      <button type="button" onClick={apply} className="px-3 py-1.5 rounded-md font-bold bg-indigo-600 hover:bg-indigo-500 text-white">Apply</button>
+      {isImg && (
+        <button type="button" onClick={onRemove} className="px-3 py-1.5 rounded-md font-bold text-red-500 hover:bg-red-500/10 flex items-center gap-1.5">
+          <Trash2 size={13} /> Remove
+        </button>
+      )}
+
+      {isImg && (
+        <p className={`w-full ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          {embedded
+            ? 'This image is embedded in the email. Gmail and Outlook may not display embedded images — a hosted https:// URL is more reliable.'
+            : 'Tip: use a public https:// image URL (e.g. your logo on your website or CDN) so it displays in every email app.'}
+        </p>
+      )}
+      {error && <p className="w-full text-red-500 font-medium">{error}</p>}
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /*  Audience picker                                                    */
@@ -285,10 +395,12 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const [audienceSearch, setAudienceSearch] = useState('');
   const [showColorMenu, setShowColorMenu] = useState(false);
   const [textColor, setTextColor] = useState('#dc2626');
+  const [selected, setSelected] = useState(null); // { type: 'img' | 'a', el, key }
 
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
   const colorMenuRef = useRef(null);
+  const brandRef = useRef('#2563EB'); // the colour currently baked into the template
   const savedRangeRef = useRef(null); // last selection that was inside the editor
 
   // Live DOM content, decoupled from React state
@@ -346,7 +458,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   // Push editor DOM -> ref + state (the editor div has no React children, so this never resets the caret)
   const syncEditor = useCallback(() => {
     if (!editorRef.current) return;
-    const html = editorRef.current.innerHTML;
+    const html = stripMarks(editorRef.current.innerHTML);
     editorHtmlRef.current = html;
     setForm(prev => (prev.html_body === html ? prev : { ...prev, html_body: html }));
   }, []);
@@ -356,6 +468,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     editorHtmlRef.current = html;
     if (editorRef.current) editorRef.current.innerHTML = html;
     setForm(prev => ({ ...prev, subject, html_body: html, name: prev.name || 'New Campaign' }));
+    setSelected(null);
     setShowTemplateModal(false);
     showMsg('success', 'Template loaded.');
   };
@@ -393,6 +506,89 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     const val = e.target.value;
     if (!val) return;
     execCmd('formatBlock', `<${val}>`); // most browsers require the angle brackets
+  };
+
+  // Click an image or link/button in the editor to edit it in the panel
+  const handleEditorClick = (e) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.querySelectorAll('[data-eb-selected]').forEach(n => n.removeAttribute('data-eb-selected'));
+
+    const target = e.target;
+    const imgEl = target.closest ? target.closest('img') : null;
+    if (imgEl && editor.contains(imgEl)) {
+      imgEl.setAttribute('data-eb-selected', 'true');
+      setSelected({ type: 'img', el: imgEl, key: Date.now() });
+      return;
+    }
+    const aEl = target.closest ? target.closest('a') : null;
+    if (aEl && editor.contains(aEl)) {
+      setSelected({ type: 'a', el: aEl, key: Date.now() });
+      return;
+    }
+    setSelected(null);
+  };
+
+  const closePanel = () => {
+    editorRef.current?.querySelectorAll('[data-eb-selected]').forEach(n => n.removeAttribute('data-eb-selected'));
+    setSelected(null);
+  };
+
+  const applyToSelected = (changes) => {
+    const el = selected?.el;
+    if (!el || !editorRef.current?.contains(el)) return;
+    if (selected.type === 'img') {
+      if (changes.src) el.setAttribute('src', changes.src);
+      if (changes.alt !== undefined) el.setAttribute('alt', changes.alt);
+      if (changes.width) {
+        el.style.width = changes.width;
+        el.style.marginLeft = 'auto';
+        el.style.marginRight = 'auto';
+      }
+    } else if (changes.href !== undefined) {
+      el.setAttribute('href', changes.href);
+    }
+    syncEditor();
+  };
+
+  const removeSelected = () => {
+    const el = selected?.el;
+    if (el && editorRef.current?.contains(el)) el.remove();
+    setSelected(null);
+    syncEditor();
+  };
+
+  const insertImage = () => {
+    execCmd('insertHTML', `<img data-eb-new="1" src="${PLACEHOLDER_IMAGE}" alt="Image" width="520" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:8px;margin:16px 0;" />`);
+    const el = editorRef.current?.querySelector('img[data-eb-new]');
+    if (el) {
+      el.removeAttribute('data-eb-new');
+      el.setAttribute('data-eb-selected', 'true');
+      setSelected({ type: 'img', el, key: Date.now() });
+      syncEditor();
+    }
+  };
+
+  // Only swap the brand colour used by the template, not every colour in the email
+  const handleThemeColorChange = (next) => {
+    const prev = brandRef.current;
+    brandRef.current = next;
+    setThemeColor(next);
+    const editor = editorRef.current;
+    if (!editor) return;
+    const html = stripMarks(editor.innerHTML)
+      .replace(new RegExp(prev, 'gi'), next)
+      .replace(new RegExp(hexToRgb(prev).replace(/[()]/g, '\\$&'), 'gi'), next);
+    editor.innerHTML = html;
+    setSelected(null);
+    syncEditor();
+  };
+
+  // Warn before sending an email that still has template placeholders
+  const confirmPlaceholders = () => {
+    const html = editorHtmlRef.current || form.html_body || '';
+    const hasLeftovers = /\[[A-Za-z][^\]<>]{0,40}\]/.test(html) || html.includes('placehold.co');
+    return !hasLeftovers || window.confirm('This email still has template placeholders (text like [Date] or sample images). Send anyway?');
   };
 
   const applyTextColor = (color, closeMenu = true) => {
@@ -443,6 +639,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         const refreshed = await axios.get(`${API_URL}/email-services/campaigns/${form.id}`, authHeaders);
         setForm(refreshed.data);
         editorHtmlRef.current = refreshed.data.html_body || '';
+        setSelected(null);
         if (editorRef.current) editorRef.current.innerHTML = refreshed.data.html_body || '';
       } else {
         const res = await axios.post(`${API_URL}/email-services/campaigns`, payload, authHeaders);
@@ -479,6 +676,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const handleSendReal = async () => {
     if (!form.id) return showMsg('error', 'Save the campaign before sending.');
     if (!isValidToken()) return;
+    if (!confirmPlaceholders()) return;
     if (!window.confirm(`Send to ${isTenantView ? 'selected recipients' : 'ALL TENANTS'}? This cannot be undone.`)) return;
 
     setSending(true);
@@ -514,7 +712,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         setForm(prev => ({ ...prev, id: campaignId }));
       }
 
-      if (!window.confirm(`Send to ${isTenantView ? 'selected recipients' : 'ALL TENANTS'}? This cannot be undone.`)) {
+      if (!confirmPlaceholders() || !window.confirm(`Send to ${isTenantView ? 'selected recipients' : 'ALL TENANTS'}? This cannot be undone.`)) {
         setSaving(false);
         return;
       }
@@ -598,15 +796,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 mr-4">
             <Palette size={16} className="text-slate-400" />
-            <input type="color" value={themeColor} onChange={(e) => {
-              setThemeColor(e.target.value);
-              if (editorRef.current) {
-                const newHtml = editorRef.current.innerHTML.replace(/#[0-9A-Fa-f]{6}/g, e.target.value);
-                editorRef.current.innerHTML = newHtml;
-                editorHtmlRef.current = newHtml;
-                setForm(prev => ({ ...prev, html_body: newHtml }));
-              }
-            }} className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Theme Color" />
+            <input type="color" value={themeColor} onChange={(e) => handleThemeColorChange(e.target.value)} className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Brand colour (updates the template's buttons and accents)" />
           </div>
           <button onClick={() => setShowTemplateModal(true)} className={`px-3 py-2 text-sm font-bold rounded-lg border flex items-center gap-2 ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>
             <LayoutTemplate size={16} /> Templates
@@ -697,6 +887,8 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertOrderedList')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><ListOrdered size={16} /></button>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleAddLink} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Add Link"><LinkIcon size={16} /></button>
 
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={insertImage} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert image"><ImagePlus size={16} /></button>
+
               {/* Text colour palette */}
               <div className="relative" ref={colorMenuRef}>
                 <button
@@ -749,6 +941,17 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               </button>
             </div>
 
+            {selected && (
+              <ElementPanel
+                key={selected.key}
+                isDark={isDark}
+                selected={selected}
+                onApply={applyToSelected}
+                onRemove={removeSelected}
+                onClose={closePanel}
+              />
+            )}
+
             {/* EDITABLE AREA — no React children, so re-renders never touch its content */}
             <div
               ref={editorRef}
@@ -758,6 +961,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               onInput={syncEditor}
               onBlur={syncEditor}
               onPaste={handlePaste}
+              onClick={handleEditorClick}
               className={`eb-content p-4 min-h-[300px] outline-none text-sm overflow-y-auto ${isDark ? 'text-slate-200' : 'text-slate-800'}`}
               style={{ fontFamily: 'sans-serif' }}
             />
