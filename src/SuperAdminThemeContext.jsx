@@ -1,49 +1,50 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
+import { runThemeChange } from './themeTransition';
 
-const SuperAdminThemeContext = createContext();
+// Separate key from the tenant app's 'theme' so the two never overwrite each other
+const STORAGE_KEY = 'super_admin_theme';
+
+const SuperAdminThemeContext = createContext({
+  theme: 'light', isDark: false, toggleTheme: () => {}, setTheme: () => {},
+});
+
+const readInitial = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch { /* storage unavailable */ }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
 
 export function SuperAdminThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('super_admin_theme') || 'dark';
-  });
+  const [theme, setThemeState] = useState(readInitial);
+  const themeRef = useRef(theme);
 
-  useEffect(() => {
-    const root = window.document.documentElement;
-    localStorage.setItem('super_admin_theme', theme);
-    
-    if (theme === 'dark') {
-      root.classList.add('dark');
-      root.style.colorScheme = 'dark';
-    } else {
-      root.classList.remove('dark');
-      root.style.colorScheme = 'light';
-    }
-  }, [theme]);
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dark', themeRef.current === 'dark');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const toggleTheme = () => {
-    setTheme(prev => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      
-      // Instantly update the DOM to prevent flicker
-      const root = window.document.documentElement;
-      if (next === 'dark') {
-        root.classList.add('dark');
-        root.style.colorScheme = 'dark';
-      } else {
-        root.classList.remove('dark');
-        root.style.colorScheme = 'light';
-      }
-      return next;
+  const setTheme = useCallback((next) => {
+    if (next === themeRef.current) return;
+    themeRef.current = next;
+    try { localStorage.setItem(STORAGE_KEY, next); } catch { /* ignore */ }
+    runThemeChange(() => {
+      document.documentElement.classList.toggle('dark', next === 'dark');
+      setThemeState(next);
     });
-  };
+  }, []);
 
-  return (
-    <SuperAdminThemeContext.Provider value={{ theme, toggleTheme }}>
-      {children}
-    </SuperAdminThemeContext.Provider>
+  const toggleTheme = useCallback(() => {
+    setTheme(themeRef.current === 'dark' ? 'light' : 'dark');
+  }, [setTheme]);
+
+  const value = useMemo(
+    () => ({ theme, isDark: theme === 'dark', toggleTheme, setTheme }),
+    [theme, toggleTheme, setTheme]
   );
+
+  return <SuperAdminThemeContext.Provider value={value}>{children}</SuperAdminThemeContext.Provider>;
 }
 
-export function useSuperAdminTheme() {
-  return useContext(SuperAdminThemeContext);
-}
+export const useSuperAdminTheme = () => useContext(SuperAdminThemeContext);

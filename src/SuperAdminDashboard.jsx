@@ -1,68 +1,30 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Building2, Users, Ticket, Activity, TrendingUp } from 'lucide-react';
 import { useSuperAdminTheme } from './SuperAdminThemeContext';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
 
-export default function SuperAdminDashboard() {
-  const { theme } = useSuperAdminTheme();
-  const navigate = useNavigate();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [timeframe, setTimeframe] = useState('6months');
-  const isDark = theme === 'dark';
-  const isFirstLoad = useRef(true);
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const TIMEFRAMES = ['today', 'yesterday', 'week', 'last_week', 'last_month', '6months'];
+const COLORS = ['#6366f1', '#10b981', '#f59e0b'];
 
-  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-  const token = localStorage.getItem('super_admin_token');
-
-  const fetchStats = async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const res = await axios.get(`${API_URL}/super-admin/dashboard/stats?timeframe=${timeframe}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setData(res.data);
-    } catch (err) {
-      console.error("Failed to load stats:", err);
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  };
-
-  // Initial load + timeframe change
-  useEffect(() => {
-    fetchStats();
-  }, [token, timeframe]);
-
-  // Silent refresh every 10 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      fetchStats(true);
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [timeframe]);
-
-  const tooltipStyle = { 
-    backgroundColor: isDark ? '#1e293b' : '#fff', 
-    borderColor: isDark ? '#334155' : '#e2e8f0', 
-    color: isDark ? '#fff' : '#000',
-    borderRadius: '8px',
-    fontWeight: 'bold'
-  };
-
-  const axisStyle = { fontSize: 10, fontWeight: 'bold', fill: isDark ? '#cbd5e1' : '#475569' };
-
-  const FilterButtons = () => (
-    <div className="flex gap-1 bg-slate-200 dark:bg-slate-800 p-1 rounded-lg overflow-x-auto transition-colors duration-200">
-      {['today', 'yesterday', 'week', 'last_week', 'last_month', '6months'].map((t) => (
+/*
+  These two components used to be declared INSIDE SuperAdminDashboard. A component declared inside
+  another component is a brand-new component on every render, so React threw it away and rebuilt it
+  each time (every theme switch, every 10-second refresh) — that is a visible flicker.
+  Declared here, at module level, they keep their identity.
+*/
+function FilterButtons({ timeframe, setTimeframe }) {
+  return (
+    <div className="flex gap-1 bg-slate-200 dark:bg-slate-800 p-1 rounded-lg overflow-x-auto">
+      {TIMEFRAMES.map((t) => (
         <button
           key={t}
           onClick={() => setTimeframe(t)}
-          className={`px-2 py-1 text-[10px] font-bold uppercase rounded-md transition-colors duration-200 whitespace-nowrap ${
-            timeframe === t 
-              ? 'bg-indigo-600 text-white shadow-sm' 
+          className={`px-2 py-1 text-[10px] font-bold uppercase rounded-md whitespace-nowrap ${
+            timeframe === t
+              ? 'bg-indigo-600 text-white shadow-sm'
               : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
           }`}
         >
@@ -71,176 +33,209 @@ export default function SuperAdminDashboard() {
       ))}
     </div>
   );
+}
 
-  if (loading && !data) return <div className="p-8 text-center animate-pulse font-bold text-slate-500">Loading Analytics...</div>;
+function KpiCard({ isDark, label, value, icon: Icon, tint, valueClass = '' }) {
+  return (
+    <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+      <div className="flex justify-between items-start">
+        <div>
+          <p className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{label}</p>
+          <h3 className={`text-2xl font-black mt-1 ${valueClass}`}>{value}</h3>
+        </div>
+        <div className={`p-2 rounded-lg ${tint}`}><Icon size={18} /></div>
+      </div>
+    </div>
+  );
+}
+
+export default function SuperAdminDashboard() {
+  const { theme } = useSuperAdminTheme();
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [timeframe, setTimeframe] = useState('6months');
+  const isDark = theme === 'dark';
+
+  const token = localStorage.getItem('super_admin_token');
+
+  const fetchStats = async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await axios.get(`${API_URL}/super-admin/dashboard/stats?timeframe=${timeframe}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      // Silent refreshes only touch state when something actually changed, so the page
+      // (and every chart) doesn't re-render and redraw every 10 seconds for nothing.
+      setData(prev => (JSON.stringify(prev) === JSON.stringify(res.data) ? prev : res.data));
+    } catch (err) {
+      console.error('Failed to load stats:', err);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
+  // Initial load + timeframe change
+  useEffect(() => {
+    fetchStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, timeframe]);
+
+  // Silent refresh every 10 seconds (skipped while the tab is in the background)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchStats(true);
+    }, 10000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeframe, token]);
+
+  const tooltipStyle = useMemo(() => ({
+    backgroundColor: isDark ? '#1e293b' : '#fff',
+    borderColor: isDark ? '#334155' : '#e2e8f0',
+    color: isDark ? '#fff' : '#000',
+    borderRadius: '8px',
+    fontWeight: 'bold',
+  }), [isDark]);
+
+  const axisStyle = useMemo(
+    () => ({ fontSize: 10, fontWeight: 'bold', fill: isDark ? '#cbd5e1' : '#475569' }),
+    [isDark]
+  );
 
   const kpis = data?.kpis || { total_tenants: 0, active_users: 0, user_growth_pct: 0, tickets_processed: 0, platform_health: '0%', tiers: { starter: 0, growth: 0, enterprise: 0 } };
   const observability = data?.observability || [];
   const userActivity = data?.user_activity || [];
 
-  const tierData = [
+  const tierData = useMemo(() => ([
     { name: 'Starter', value: kpis.tiers?.starter || 0 },
     { name: 'Growth', value: kpis.tiers?.growth || 0 },
     { name: 'Enterprise', value: kpis.tiers?.enterprise || 0 },
-  ];
-  
-  const COLORS = ['#6366f1', '#10b981', '#f59e0b'];
+  ]), [kpis.tiers?.starter, kpis.tiers?.growth, kpis.tiers?.enterprise]);
+
+  if (loading && !data) return <div className="p-8 text-center animate-pulse font-bold text-slate-500">Loading Analytics...</div>;
+
   const growthText = kpis.user_growth_pct > 0 ? `+${kpis.user_growth_pct}%` : `${kpis.user_growth_pct}%`;
   const growthColor = kpis.user_growth_pct >= 0 ? 'text-emerald-500 bg-emerald-500/10' : 'text-red-500 bg-red-500/10';
 
+  const card = `p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`;
+  const muted = isDark ? 'text-slate-400' : 'text-slate-500';
+  const legendText = isDark ? 'text-slate-300' : 'text-slate-700';
+  const gridStroke = isDark ? '#334155' : '#e2e8f0';
+
+  // isAnimationActive={false} on every chart: without it recharts replays its draw-in animation
+  // each time it re-renders (theme switch, data refresh), which looks like flicker.
+  const sparkline = (dataKey, stroke) => (
+    <div className="w-1/2 h-10">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={observability}>
+          <Line type="monotone" dataKey={dataKey} stroke={stroke} strokeWidth={2} dot={false} isAnimationActive={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      
+
       {/* KPI CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <div className="flex justify-between items-start">
-            <div>
-              <p className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Total Tenants</p>
-              <h3 className="text-2xl font-black mt-1">{kpis.total_tenants}</h3>
-            </div>
-            <div className="p-2 bg-indigo-500/10 rounded-lg text-indigo-500"><Building2 size={18} /></div>
-          </div>
-        </div>
-        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <div className="flex justify-between items-start">
-            <div>
-              <p className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Active Users</p>
-              <h3 className="text-2xl font-black mt-1">{kpis.active_users}</h3>
-            </div>
-            <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500"><Users size={18} /></div>
-          </div>
-        </div>
-        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <div className="flex justify-between items-start">
-            <div>
-              <p className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Tickets Processed</p>
-              <h3 className="text-2xl font-black mt-1">{kpis.tickets_processed}</h3>
-            </div>
-            <div className="p-2 bg-amber-500/10 rounded-lg text-amber-500"><Ticket size={18} /></div>
-          </div>
-        </div>
-        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <div className="flex justify-between items-start">
-            <div>
-              <p className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Platform Health</p>
-              <h3 className="text-2xl font-black mt-1 text-emerald-500">{kpis.platform_health}</h3>
-            </div>
-            <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500"><Activity size={18} /></div>
-          </div>
-        </div>
+        <KpiCard isDark={isDark} label="Total Tenants" value={kpis.total_tenants} icon={Building2} tint="bg-indigo-500/10 text-indigo-500" />
+        <KpiCard isDark={isDark} label="Active Users" value={kpis.active_users} icon={Users} tint="bg-emerald-500/10 text-emerald-500" />
+        <KpiCard isDark={isDark} label="Tickets Processed" value={kpis.tickets_processed} icon={Ticket} tint="bg-amber-500/10 text-amber-500" />
+        <KpiCard isDark={isDark} label="Platform Health" value={kpis.platform_health} icon={Activity} tint="bg-emerald-500/10 text-emerald-500" valueClass="text-emerald-500" />
       </div>
 
       {/* FILTER BAR */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 pt-2">
         <div>
           <h2 className={`text-md font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>Platform Overview</h2>
-          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Aggregated traffic, users, and tier distribution across all tenants.</p>
+          <p className={`text-xs font-medium ${muted}`}>Aggregated traffic, users, and tier distribution across all tenants.</p>
         </div>
-        <FilterButtons />
+        <FilterButtons timeframe={timeframe} setTimeframe={setTimeframe} />
       </div>
 
       {/* 2x2 GRIDS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        
+
         {/* 1. Observability */}
-        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+        <div className={card}>
           <div className="flex justify-between items-center mb-4">
             <h3 className={`font-black text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>Observability</h3>
-            <span className={`text-[10px] font-black ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{timeframe.replace('_', ' ').toUpperCase()}</span>
+            <span className={`text-[10px] font-black ${muted}`}>{timeframe.replace('_', ' ').toUpperCase()}</span>
           </div>
           <div className="flex flex-col gap-3">
-             <div className="flex justify-between items-center">
-               <div>
-                 <p className={`text-[10px] uppercase tracking-wider font-black ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Tickets / Requests</p>
-                 <p className="text-lg font-black">{observability.reduce((acc, curr) => acc + curr.requests, 0)}</p>
-               </div>
-               <div className="w-1/2 h-10">
-                 <ResponsiveContainer width="100%" height="100%">
-                   <LineChart data={observability}>
-                     <Line type="monotone" dataKey="requests" stroke="#3b82f6" strokeWidth={2} dot={false} />
-                   </LineChart>
-                 </ResponsiveContainer>
-               </div>
-             </div>
-             
-             <div className="flex justify-between items-center border-t pt-3 border-slate-100 dark:border-slate-800">
-               <div>
-                 <p className={`text-[10px] uppercase tracking-wider font-black ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Function Invocations</p>
-                 <p className="text-lg font-black">0</p>
-               </div>
-               <div className="w-1/2 h-10">
-                 <ResponsiveContainer width="100%" height="100%">
-                   <LineChart data={observability}>
-                     <Line type="monotone" dataKey="invocations" stroke="#3b82f6" strokeWidth={2} dot={false} />
-                   </LineChart>
-                 </ResponsiveContainer>
-               </div>
-             </div>
+            <div className="flex justify-between items-center">
+              <div>
+                <p className={`text-[10px] uppercase tracking-wider font-black ${muted}`}>Tickets / Requests</p>
+                <p className="text-lg font-black">{observability.reduce((acc, curr) => acc + curr.requests, 0)}</p>
+              </div>
+              {sparkline('requests', '#3b82f6')}
+            </div>
 
-             <div className="flex justify-between items-center border-t pt-3 border-slate-100 dark:border-slate-800">
-               <div>
-                 <p className={`text-[10px] uppercase tracking-wider font-black ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Error Rate</p>
-                 <p className="text-lg font-black text-emerald-500">0%</p>
-               </div>
-               <div className="w-1/2 h-10">
-                 <ResponsiveContainer width="100%" height="100%">
-                   <LineChart data={observability}>
-                     <Line type="monotone" dataKey="errors" stroke="#10b981" strokeWidth={2} dot={false} />
-                   </LineChart>
-                 </ResponsiveContainer>
-               </div>
-             </div>
+            <div className="flex justify-between items-center border-t pt-3 border-slate-100 dark:border-slate-800">
+              <div>
+                <p className={`text-[10px] uppercase tracking-wider font-black ${muted}`}>Function Invocations</p>
+                <p className="text-lg font-black">0</p>
+              </div>
+              {sparkline('invocations', '#3b82f6')}
+            </div>
+
+            <div className="flex justify-between items-center border-t pt-3 border-slate-100 dark:border-slate-800">
+              <div>
+                <p className={`text-[10px] uppercase tracking-wider font-black ${muted}`}>Error Rate</p>
+                <p className="text-lg font-black text-emerald-500">0%</p>
+              </div>
+              {sparkline('errors', '#10b981')}
+            </div>
           </div>
         </div>
 
         {/* 2. Users */}
-        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+        <div className={card}>
           <div className="flex justify-between items-center mb-4">
             <div>
-              <p className={`text-[10px] uppercase font-black tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Users</p>
+              <p className={`text-[10px] uppercase font-black tracking-wider ${muted}`}>Users</p>
               <h3 className="text-xl font-black flex items-center gap-2">
-                {kpis.active_users.toLocaleString()} 
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${growthColor}`}>
-                  {growthText}
-                </span>
+                {kpis.active_users.toLocaleString()}
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${growthColor}`}>{growthText}</span>
               </h3>
             </div>
-            <button 
+            <button
               onClick={() => navigate('/super-admin/utilization')}
-              className="text-[10px] bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded font-black uppercase tracking-wide transition"
+              className="text-[10px] bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded font-black uppercase tracking-wide"
             >
               Details
             </button>
           </div>
-          
+
           <div className="h-40">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={userActivity}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#334155" : "#e2e8f0"} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
                 <XAxis dataKey="date" tickLine={false} axisLine={false} tick={axisStyle} />
                 <YAxis tickLine={false} axisLine={false} tick={axisStyle} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Line type="monotone" dataKey="unique_pages" stroke="#3b82f6" strokeWidth={2} name="Unique Pages" />
-                <Line type="monotone" dataKey="unique_queries" stroke="#06b6d4" strokeWidth={2} name="Unique Queries" />
+                <Line type="monotone" dataKey="unique_pages" stroke="#3b82f6" strokeWidth={2} name="Unique Pages" isAnimationActive={false} />
+                <Line type="monotone" dataKey="unique_queries" stroke="#06b6d4" strokeWidth={2} name="Unique Queries" isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
-          
+
           <div className="flex justify-center gap-4 mt-2 text-[10px] font-bold">
             <div className="flex items-center gap-1">
               <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-              <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>Unique pages</span>
+              <span className={legendText}>Unique pages</span>
             </div>
             <div className="flex items-center gap-1">
               <div className="w-2 h-2 rounded-full bg-cyan-500"></div>
-              <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>Unique queries</span>
+              <span className={legendText}>Unique queries</span>
             </div>
           </div>
         </div>
 
         {/* 3. Platform Utilization Trend */}
-        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+        <div className={card}>
           <div className="flex items-center gap-2 mb-4">
             <TrendingUp className="text-indigo-500" size={18} />
             <h2 className={`text-sm font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>Platform Utilization Trend</h2>
@@ -250,27 +245,27 @@ export default function SuperAdminDashboard() {
               <AreaChart data={userActivity}>
                 <defs>
                   <linearGradient id="colorTickets" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#334155" : "#e2e8f0"} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
                 <XAxis dataKey="date" tickLine={false} axisLine={false} tick={axisStyle} />
                 <YAxis tickLine={false} axisLine={false} tick={axisStyle} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Area type="monotone" dataKey="unique_pages" stroke="#6366f1" strokeWidth={2} fillOpacity={1} fill="url(#colorTickets)" />
+                <Area type="monotone" dataKey="unique_pages" stroke="#6366f1" strokeWidth={2} fillOpacity={1} fill="url(#colorTickets)" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* 4. Tenants by Tier */}
-        <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
+        <div className={card}>
           <h2 className={`text-sm font-black mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>Tenants by Tier</h2>
           <div className="h-40">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={tierData} cx="50%" cy="50%" innerRadius={40} outerRadius={60} paddingAngle={5} dataKey="value">
+                <Pie data={tierData} cx="50%" cy="50%" innerRadius={40} outerRadius={60} paddingAngle={5} dataKey="value" isAnimationActive={false}>
                   {tierData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
@@ -283,7 +278,7 @@ export default function SuperAdminDashboard() {
             {tierData.map((t, i) => (
               <div key={t.name} className="flex items-center gap-1">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS[i] }}></div>
-                <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>{t.name}</span>
+                <span className={legendText}>{t.name}</span>
               </div>
             ))}
           </div>
