@@ -59,20 +59,6 @@ export default function GlobalEmail() {
 
   return (
     <div className="max-w-6xl space-y-6">
-      <div className={`p-6 rounded-xl border flex justify-between items-center ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Mail className="text-indigo-500" /> Global Email Broadcasts
-          </h1>
-          <p className={`mt-1 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Send newsletters and platform-wide announcements to every tenant admin.
-          </p>
-        </div>
-        <button onClick={() => setEditingCampaign({})} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold flex items-center gap-2">
-          <Plus size={16} /> New Broadcast
-        </button>
-      </div>
-
       {loading ? (
         <div className="p-8 text-center text-slate-500 animate-pulse">Loading campaigns...</div>
       ) : campaigns.length === 0 ? (

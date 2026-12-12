@@ -259,8 +259,8 @@ export default function SuperAdminLayout({ children }) {
       toggle: () => setShowEmailMenu(!showEmailMenu),
       isActive: location.pathname.startsWith('/super-admin/email'),
       subItems: [
-        { name: 'Global Email', path: '/super-admin/email/global', title: 'Global Email Broadcasts', description: 'Send newsletters and platform-wide announcements.' },
-        { name: 'Tenants Email', path: '/super-admin/email/tenants', title: 'Tenant Email Campaigns', description: 'Create custom, targeted emails for specific tenants.' }
+        { name: 'Global Email', path: '/super-admin/email/global', title: 'Global Email Broadcasts', description: 'Send newsletters and platform-wide announcements to every tenant admin.' },
+        { name: 'Tenants Email', path: '/super-admin/email/tenants', title: 'Tenant Email Campaigns', description: 'Create custom, targeted emails for specific tenants or industries.' }
       ]
     },
     {
