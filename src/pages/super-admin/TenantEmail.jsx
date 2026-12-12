@@ -71,7 +71,7 @@ export default function TenantEmail() {
   }
 
   return (
-    <div className="max-w-6xl">
+    <div className="w-full">
       <CampaignGrid
         campaigns={campaigns}
         loading={loading}

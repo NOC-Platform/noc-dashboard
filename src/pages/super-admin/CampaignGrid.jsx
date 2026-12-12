@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Mail, Plus, Edit, Trash2, Search, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
-const PAGE_SIZE = 4; // 2 columns x 2 rows
+const PAGE_SIZE = 3; // 3 columns x 1 row (set to 6 for two rows)
 const FILTERS = ['all', 'draft', 'tested', 'sent'];
 
 const STATUS_STYLES = {
@@ -28,9 +28,10 @@ function Thumb({ html, isDark }) {
       sandbox=""
       loading="lazy"
       tabIndex={-1}
-      srcDoc={`<style>body{margin:0}</style>${html}`}
+      scrolling="no"
+      srcDoc={`<style>html,body{margin:0;overflow:hidden}</style>${html}`}
       className="border-0 pointer-events-none bg-white"
-      style={{ width: '200%', height: '200%', transform: 'scale(0.5)', transformOrigin: '0 0' }}
+      style={{ width: '150%', height: '150%', transform: 'scale(0.6667)', transformOrigin: '0 0' }}
     />
   );
 }
@@ -73,8 +74,8 @@ export default function CampaignGrid({
   /* ---------- loading skeleton ---------- */
   if (loading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {[0, 1, 2, 3].map(i => (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[0, 1, 2].map(i => (
           <div key={i} className={`h-72 rounded-xl border animate-pulse ${surface}`} />
         ))}
       </div>
@@ -135,14 +136,14 @@ export default function CampaignGrid({
         </button>
       </div>
 
-      {/* 2 x 2 grid */}
+      {/* 3-column grid */}
       {filtered.length === 0 ? (
         <div className={`p-10 text-center rounded-xl border ${surface}`}>
           <p className="font-bold mb-1">No emails match</p>
           <p className={`text-sm ${muted}`}>Try a different search or filter.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {visible.map(c => {
             const s = statusOf(c);
             const audience = getAudienceLabel ? getAudienceLabel(c) : null;
