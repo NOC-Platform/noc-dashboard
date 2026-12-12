@@ -8,26 +8,30 @@ export default function GlobalEmail() {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
   const [campaigns, setCampaigns] = useState([]);
+  const [tenants, setTenants] = useState([]);
+  const [industries, setIndustries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingCampaign, setEditingCampaign] = useState(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
+  const headers = { headers: { Authorization: `Bearer ${token}` } };
 
   const fetchData = async () => {
-    try {
-      const [campRes, tenRes, indRes] = await Promise.all([
-        axios.get(`${API_URL}/email-services/campaigns?scope=global`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${API_URL}/email-services/tenants`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${API_URL}/email-services/industries`, { headers: { Authorization: `Bearer ${token}` } })
-      ]);
-      setCampaigns(campRes.data);
-      // We don't strictly need tenants/industries for Global, but the Builder requires the props
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+    // allSettled: a failing tenants/industries call must not stop the campaign list from loading
+    const [campRes, tenRes, indRes] = await Promise.allSettled([
+      axios.get(`${API_URL}/email-services/campaigns?scope=global`, headers),
+      axios.get(`${API_URL}/email-services/tenants`, headers),
+      axios.get(`${API_URL}/email-services/industries`, headers),
+    ]);
+
+    if (campRes.status === 'fulfilled') setCampaigns(campRes.value.data);
+    else console.error('Failed to load campaigns:', campRes.reason);
+
+    if (tenRes.status === 'fulfilled') setTenants(tenRes.value.data);
+    if (indRes.status === 'fulfilled') setIndustries(indRes.value.data);
+
+    setLoading(false);
   };
 
   useEffect(() => { fetchData(); }, [token]);
@@ -35,20 +39,18 @@ export default function GlobalEmail() {
   const handleDelete = async (id) => {
     if (!window.confirm('Delete this campaign?')) return;
     try {
-      await axios.delete(`${API_URL}/email-services/campaigns/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await axios.delete(`${API_URL}/email-services/campaigns/${id}`, headers);
       fetchData();
     } catch (err) { alert('Failed to delete.'); }
   };
 
   if (editingCampaign) {
     return (
-      <EmailBuilder 
-        campaign={editingCampaign} 
-        tenants={[]} 
-        industries={[]}
-        onBack={() => setEditingCampaign(null)} 
+      <EmailBuilder
+        campaign={editingCampaign}
+        tenants={tenants}
+        industries={industries}
+        onBack={() => setEditingCampaign(null)}
         onSave={fetchData}
         isTenantView={false}
       />
@@ -88,8 +90,8 @@ export default function GlobalEmail() {
                 <div className="flex items-center gap-3 mb-1">
                   <h3 className="font-bold">{c.name}</h3>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                    c.status === 'sent' ? 'bg-emerald-500/10 text-emerald-500' : 
-                    c.status === 'tested' ? 'bg-orange-500/10 text-orange-500' : 
+                    c.status === 'sent' ? 'bg-emerald-500/10 text-emerald-500' :
+                    c.status === 'tested' ? 'bg-orange-500/10 text-orange-500' :
                     'bg-slate-500/10 text-slate-500'
                   }`}>{c.status}</span>
                 </div>

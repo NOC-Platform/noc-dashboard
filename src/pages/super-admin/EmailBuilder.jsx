@@ -3,7 +3,8 @@ import axios from 'axios';
 import {
   Save, Send, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft,
   LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette,
-  ChevronDown, ChevronUp, Upload, Search, RotateCcw, Building2, Factory, Users
+  ChevronDown, ChevronUp, Upload, Search, RotateCcw, Building2, Factory, Users,
+  Undo2, Redo2, Baseline
 } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { GLOBAL_TEMPLATES, TENANT_TEMPLATES } from './EmailTemplates';
@@ -32,6 +33,11 @@ const CONTENT_CSS = `
 .eb-content blockquote { border-left: 3px solid #cbd5e1; padding-left: 1rem; margin: 0 0 0.75em; color: #64748b; }
 .eb-content:empty::before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
 `;
+
+const TEXT_COLORS = [
+  '#000000', '#1e293b', '#64748b', '#94a3b8', '#ffffff', '#dc2626', '#ea580c', '#d97706',
+  '#16a34a', '#059669', '#0891b2', '#2563eb', '#4f46e5', '#7c3aed', '#db2777', '#be123c',
+];
 
 /* ------------------------------------------------------------------ */
 /*  Audience picker                                                    */
@@ -277,9 +283,12 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const [message, setMessage] = useState({ type: '', text: '' });
   const [themeColor, setThemeColor] = useState('#2563EB');
   const [audienceSearch, setAudienceSearch] = useState('');
+  const [showColorMenu, setShowColorMenu] = useState(false);
+  const [textColor, setTextColor] = useState('#dc2626');
 
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
+  const colorMenuRef = useRef(null);
   const savedRangeRef = useRef(null); // last selection that was inside the editor
 
   // Live DOM content, decoupled from React state
@@ -310,6 +319,16 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     document.addEventListener('selectionchange', onSelectionChange);
     return () => document.removeEventListener('selectionchange', onSelectionChange);
   }, []);
+
+  // Close the colour palette when clicking anywhere outside it
+  useEffect(() => {
+    if (!showColorMenu) return;
+    const onDown = (e) => {
+      if (colorMenuRef.current && !colorMenuRef.current.contains(e.target)) setShowColorMenu(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [showColorMenu]);
 
   const showMsg = (type, text) => {
     setMessage({ type, text });
@@ -363,7 +382,10 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       }
     }
 
+    // Use inline style="color:..." (cleaner than <font color>) for colour changes
+    if (command === 'foreColor') document.execCommand('styleWithCSS', false, true);
     document.execCommand(command, false, value);
+    if (command === 'foreColor') document.execCommand('styleWithCSS', false, false);
     syncEditor();
   };
 
@@ -371,6 +393,12 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     const val = e.target.value;
     if (!val) return;
     execCmd('formatBlock', `<${val}>`); // most browsers require the angle brackets
+  };
+
+  const applyTextColor = (color, closeMenu = true) => {
+    setTextColor(color);
+    execCmd('foreColor', color);
+    if (closeMenu) setShowColorMenu(false);
   };
 
   const handleAddLink = () => {
@@ -640,8 +668,13 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
           </div>
 
           {/* WYSIWYG EDITOR */}
-          <div className={`border rounded-lg overflow-hidden ${isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'}`}>
-            <div className={`flex flex-wrap items-center gap-1 p-2 border-b ${isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
+          <div className={`border rounded-lg ${isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'}`}>
+            <div className={`flex flex-wrap items-center gap-1 p-2 border-b rounded-t-lg ${isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
+
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('undo')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Undo"><Undo2 size={16} /></button>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('redo')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Redo"><Redo2 size={16} /></button>
+
+              <div className="w-px h-6 bg-slate-300 dark:bg-slate-700 mx-1"></div>
 
               {/* Heading dropdown — always reset to the placeholder so the same option can be picked again */}
               <select
@@ -663,6 +696,49 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertUnorderedList')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bullet List"><List size={16} /></button>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertOrderedList')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><ListOrdered size={16} /></button>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleAddLink} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Add Link"><LinkIcon size={16} /></button>
+
+              {/* Text colour palette */}
+              <div className="relative" ref={colorMenuRef}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setShowColorMenu(o => !o)}
+                  className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex flex-col items-center"
+                  title="Text color"
+                >
+                  <Baseline size={16} />
+                  <span className="block h-1 w-4 rounded -mt-0.5 border border-black/10" style={{ background: textColor }} />
+                </button>
+
+                {showColorMenu && (
+                  <div className={`absolute z-20 top-full left-0 mt-1 w-56 p-3 rounded-lg border shadow-xl ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
+                    <p className="text-xs font-bold mb-2">Text color</p>
+                    <div className="grid grid-cols-8 gap-1.5">
+                      {TEXT_COLORS.map(c => (
+                        <button
+                          key={c}
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => applyTextColor(c)}
+                          title={c}
+                          aria-label={`Color ${c}`}
+                          className={`w-5 h-5 rounded border border-black/20 hover:scale-110 transition ${textColor.toLowerCase() === c ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}`}
+                          style={{ background: c }}
+                        />
+                      ))}
+                    </div>
+                    <label className="mt-3 flex items-center justify-between text-xs font-medium cursor-pointer">
+                      Custom color
+                      <input
+                        type="color"
+                        value={textColor}
+                        onChange={(e) => applyTextColor(e.target.value, false)}
+                        className="w-7 h-7 rounded cursor-pointer border-0 p-0"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
 
               <div className="w-px h-6 bg-slate-300 dark:bg-slate-700 mx-1"></div>
 
