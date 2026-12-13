@@ -90,17 +90,23 @@ export default function AdminLayout({ children }) {
 
           const customCfg = data.custom_profile?.modules_config;
           const industryModules = data.industry_profile?.enabled_modules;
+          const finalEnabled = [];
 
+          // 1. Build the enabled list
           if (Array.isArray(customCfg) && customCfg.length > 0) {
             setModulesConfig(customCfg);
-            setEnabledModules(customCfg.filter(m => m.enabled).map(m => m.key));
+            customCfg.filter(m => m.enabled).forEach(m => finalEnabled.push(m.key));
           } else if (Array.isArray(industryModules) && industryModules.length > 0) {
             setModulesConfig([]);
-            setEnabledModules(industryModules);
-          } else {
-            setModulesConfig([]);
-            setEnabledModules([]);
+            industryModules.forEach(m => finalEnabled.push(m));
           }
+
+          // 2. SAFETY NET: If "teams" is checked in the Industry but missing from the nested Config, force it into the enabled list.
+          if (industryModules?.includes('teams') && !finalEnabled.includes('teams')) {
+            finalEnabled.push('teams');
+          }
+
+          setEnabledModules(finalEnabled);
         }
       } catch (err) { console.error('Failed tenant:', err); }
     })();
@@ -162,9 +168,8 @@ export default function AdminLayout({ children }) {
 
     const allMeta = { ...MODULE_META, ...customMeta };
 
-    // If the Super Admin has configured modules, use that dynamic config
+    // 1. If we have a modulesConfig, build it
     if (modulesConfig.length > 0) {
-      // 1. Map the configured modules
       let navItems = modulesConfig
         .filter(m => m.enabled)
         .map(m => {
@@ -172,8 +177,8 @@ export default function AdminLayout({ children }) {
           if (!meta) return null;
 
           const customName = m.custom_name || meta.name;
-
           let finalPath = meta.custom ? `/custom/${m.key}` : (getRoutesForModule(m.key)[0]?.path || '/dashboard');
+          
           if (m.key === 'teams' || m.custom_name?.toLowerCase() === 'teams') {
              finalPath = '/teams';
           }
@@ -204,30 +209,23 @@ export default function AdminLayout({ children }) {
         })
         .filter(Boolean);
 
-      // 2. Safety Net: If the backend forgot to inject "teams" but it IS in enabledModules, force it into the sidebar right after Dispatchers.
+      // 2. THE INJECTION: If "teams" is in the enabled list but failed to build above, manually inject it.
       if (enabledModules.includes('teams') && !navItems.find(i => i.module === 'teams')) {
-        const teamsItem = {
+        navItems.push({
           name: 'Teams',
           path: '/teams',
           icon: <Users2 size={20} />,
           module: 'teams',
           title: 'Teams',
           description: 'Manage Field Technician teams.'
-        };
-        // Insert after Dispatchers, or at the end if Dispatchers isn't found
-        const dispatcherIndex = navItems.findIndex(i => i.module === 'dispatchers');
-        if (dispatcherIndex !== -1) {
-          navItems.splice(dispatcherIndex + 1, 0, teamsItem);
-        } else {
-          navItems.push(teamsItem);
-        }
+        });
       }
 
       return navItems;
     }
 
-    // Otherwise, fallback to the default industry setup
-    return [
+    // 3. Fallback if there is no modulesConfig at all
+    const fallbackNav = [
       { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
       {
         name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
@@ -258,6 +256,8 @@ export default function AdminLayout({ children }) {
         ]
       },
     ];
+
+    return fallbackNav;
   };
 
   const allAdminNav = buildNav();
