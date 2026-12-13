@@ -20,6 +20,7 @@ const ALL_MODULES = [
   { key: 'engineers', label: 'Engineers' },
   { key: 'dispatchers', label: 'Dispatcher Management' },
   { key: 'analytics', label: 'Analytics' },
+  { key: 'teams', label: 'Teams' }, 
   { key: 'performance', label: 'Performance' },
   { key: 'sla', label: 'SLA Reports' },
   { key: 'customers', label: 'Customers' },

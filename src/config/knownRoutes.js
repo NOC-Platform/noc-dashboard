@@ -6,6 +6,7 @@ export const KNOWN_ROUTES = [
   { path: '/admin', label: 'Engineers', module: 'engineers' },
   { path: '/dispatchers', label: 'Dispatchers', module: 'dispatchers' },
   { path: '/dispatcher-activity', label: 'Dispatcher Activity', module: 'dispatchers' },
+  { path: '/teams', label: 'Teams', module: 'teams' }, 
   { path: '/analytics', label: 'Analytics', module: 'analytics' },
   { path: '/performance', label: 'Performance', module: 'performance' },
   { path: '/sla', label: 'SLA Reports', module: 'sla' },

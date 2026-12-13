@@ -162,6 +162,7 @@ export default function AdminLayout({ children }) {
 
     const allMeta = { ...MODULE_META, ...customMeta };
 
+    // If the Super Admin has configured modules, use that dynamic config
     if (modulesConfig.length > 0) {
       return modulesConfig
         .filter(m => m.enabled)
@@ -200,7 +201,7 @@ export default function AdminLayout({ children }) {
         .filter(Boolean);
     }
 
-    // Fallback nav — fully translated
+    // Otherwise, fallback to the default industry setup
     return [
       { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
       {
@@ -249,21 +250,6 @@ export default function AdminLayout({ children }) {
     const item = adminNav.find(x => x.module === key);
     return item?.subModules?.some(s => s.path === location.pathname) || false;
   };
-
-  const currentPageData = (() => {
-    for (const item of adminNav) {
-      if (item.path === location.pathname) {
-        return { title: item.title || item.name, description: item.description || '' };
-      }
-      if (item.subModules) {
-        const matchedSub = item.subModules.find(s => s.path === location.pathname);
-        if (matchedSub) {
-          return { title: matchedSub.name, description: matchedSub.description };
-        }
-      }
-    }
-    return { title: 'Admin', description: 'Network Operations Platform' };
-  })();
 
   return (
     <ThemeContext.Provider value={{ isDark }}>
