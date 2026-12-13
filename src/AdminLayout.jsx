@@ -164,7 +164,8 @@ export default function AdminLayout({ children }) {
 
     // If the Super Admin has configured modules, use that dynamic config
     if (modulesConfig.length > 0) {
-      return modulesConfig
+      // 1. Map the configured modules
+      let navItems = modulesConfig
         .filter(m => m.enabled)
         .map(m => {
           const meta = allMeta[m.key];
@@ -172,7 +173,6 @@ export default function AdminLayout({ children }) {
 
           const customName = m.custom_name || meta.name;
 
-          // CRITICAL FIX: Even if it comes from a custom config, if it is "Teams" or "Inventory", route it correctly.
           let finalPath = meta.custom ? `/custom/${m.key}` : (getRoutesForModule(m.key)[0]?.path || '/dashboard');
           if (m.key === 'teams' || m.custom_name?.toLowerCase() === 'teams') {
              finalPath = '/teams';
@@ -203,6 +203,27 @@ export default function AdminLayout({ children }) {
           };
         })
         .filter(Boolean);
+
+      // 2. Safety Net: If the backend forgot to inject "teams" but it IS in enabledModules, force it into the sidebar right after Dispatchers.
+      if (enabledModules.includes('teams') && !navItems.find(i => i.module === 'teams')) {
+        const teamsItem = {
+          name: 'Teams',
+          path: '/teams',
+          icon: <Users2 size={20} />,
+          module: 'teams',
+          title: 'Teams',
+          description: 'Manage Field Technician teams.'
+        };
+        // Insert after Dispatchers, or at the end if Dispatchers isn't found
+        const dispatcherIndex = navItems.findIndex(i => i.module === 'dispatchers');
+        if (dispatcherIndex !== -1) {
+          navItems.splice(dispatcherIndex + 1, 0, teamsItem);
+        } else {
+          navItems.push(teamsItem);
+        }
+      }
+
+      return navItems;
     }
 
     // Otherwise, fallback to the default industry setup
