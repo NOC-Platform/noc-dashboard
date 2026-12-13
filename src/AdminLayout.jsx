@@ -170,13 +170,13 @@ export default function AdminLayout({ children }) {
           const meta = allMeta[m.key];
           if (!meta) return null;
 
-          // CUSTOM MODULE OVERRIDE: If they named a custom module "Teams", point it to the real route
+          const customName = m.custom_name || meta.name;
+
+          // CRITICAL FIX: Even if it comes from a custom config, if it is "Teams" or "Inventory", route it correctly.
           let finalPath = meta.custom ? `/custom/${m.key}` : (getRoutesForModule(m.key)[0]?.path || '/dashboard');
-          if (meta.custom && m.custom_name?.toLowerCase() === 'teams') {
+          if (m.key === 'teams' || m.custom_name?.toLowerCase() === 'teams') {
              finalPath = '/teams';
           }
-
-          const customName = m.custom_name || meta.name;
 
           const submenu = (m.submenu || [])
             .filter(s => s.enabled !== false && isKnownPath(s.path))
