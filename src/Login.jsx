@@ -1,7 +1,50 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun, Key, AlertTriangle } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun, Mail, Lock, ArrowLeft, Calendar, AlertOctagon, Wifi, AlertTriangle, ShieldCheck } from 'lucide-react';
+
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const FALLBACK_TENANT = { company_name: 'NOC Platform', logo_url: null, login_hero_image_url: null };
+
+const DEFAULT_FEATURES = [
+  { title: 'Real-time Alert Monitoring', description: 'Instant visibility on all network incidents' },
+  { title: 'Intelligent Field Dispatch', description: 'Auto-assign the right engineer to each job' },
+  { title: 'SLA Compliance Tracking', description: 'Never breach a customer SLA again' },
+];
+const FEATURE_ICONS = [Activity, Zap, Shield];
+const MAINTENANCE_ICONS = { scheduled: Calendar, emergency: AlertOctagon, upgrade: Zap, security: Lock, network: Wifi };
+
+const NODES = [[40, 90], [150, 40], [190, 140], [310, 80], [360, 180], [90, 190], [260, 220]];
+const LINKS = [[0, 1], [1, 2], [2, 3], [1, 3], [3, 4], [0, 5], [5, 2], [2, 6], [6, 4]];
+
+function NetworkMap() {
+  return (
+    <svg viewBox="0 0 400 260" className="w-full max-w-lg" aria-hidden="true">
+      {LINKS.map(([a, b]) => (
+        <line key={`${a}-${b}`} x1={NODES[a][0]} y1={NODES[a][1]} x2={NODES[b][0]} y2={NODES[b][1]} stroke="#60a5fa" strokeOpacity="0.3" />
+      ))}
+      {NODES.map(([x, y], i) => {
+        const alert = i === 3;
+        return (
+          <g key={i}>
+            {alert && <circle cx={x} cy={y} r="14" fill="none" stroke="#fbbf24" className="motion-safe:animate-pulse" />}
+            <circle cx={x} cy={y} r="9" fill="#0b1736" stroke={alert ? '#fbbf24' : '#60a5fa'} strokeWidth="1.5" />
+            <circle cx={x} cy={y} r="3" fill={alert ? '#fbbf24' : '#34d399'} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function Logo({ tenant }) {
+  return tenant?.logo_url ? (
+    <img src={tenant.logo_url} alt={tenant.company_name} className="w-11 h-11 rounded-xl object-contain bg-white p-1" />
+  ) : (
+    <div className="w-11 h-11 rounded-xl bg-blue-600 flex items-center justify-center">
+      <Shield className="w-6 h-6 text-white" />
+    </div>
+  );
+}
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -15,20 +58,16 @@ export default function Login() {
   const [maintenance, setMaintenance] = useState(null);
   const [checkingMaintenance, setCheckingMaintenance] = useState(true);
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
-  const navigate = useNavigate();
 
-  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-
-  const params = new URLSearchParams(window.location.search);
-  const TENANT_ID = params.get('tenant');
+  const TENANT_ID = new URLSearchParams(window.location.search).get('tenant');
 
   useEffect(() => {
     if (TENANT_ID) localStorage.setItem('last_tenant_id', TENANT_ID);
   }, [TENANT_ID]);
 
   useEffect(() => {
-    if (isDark) { document.documentElement.classList.add('dark'); localStorage.setItem('theme', 'dark'); }
-    else { document.documentElement.classList.remove('dark'); localStorage.setItem('theme', 'light'); }
+    document.documentElement.classList.toggle('dark', isDark);
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
   }, [isDark]);
 
   useEffect(() => {
@@ -38,17 +77,12 @@ export default function Login() {
   }, [error]);
 
   useEffect(() => {
-    if (!TENANT_ID) {
-      setTenant({ company_name: 'NOC Platform', logo_url: null, login_hero_image_url: null });
-      return;
-    }
+    if (!TENANT_ID) { setTenant(FALLBACK_TENANT); return; }
     (async () => {
       try {
         const res = await axios.get(`${API_URL}/tenants/public/${TENANT_ID}`);
         setTenant(res.data);
-      } catch (err) {
-        setTenant({ company_name: 'NOC Platform', logo_url: null, login_hero_image_url: null });
-      }
+      } catch { setTenant(FALLBACK_TENANT); }
     })();
   }, [TENANT_ID]);
 
@@ -57,7 +91,7 @@ export default function Login() {
       try {
         const res = await axios.get(`${API_URL}/super-admin/public/settings`);
         if (res.data.maintenance_mode) setMaintenance(res.data);
-      } catch (err) { /* ignore */ }
+      } catch { /* ignore */ }
       finally { setCheckingMaintenance(false); }
     })();
   }, []);
@@ -79,7 +113,7 @@ export default function Login() {
           const tenantRes = await axios.get(`${API_URL}/tenants/public/${meRes.data.tenant_id}`);
           localStorage.setItem('tenant_branding', JSON.stringify({
             company_name: tenantRes.data.company_name || 'NOC Platform',
-            logo_url: tenantRes.data.logo_url || null
+            logo_url: tenantRes.data.logo_url || null,
           }));
         } catch (e) { console.error(e); }
       }
@@ -87,295 +121,160 @@ export default function Login() {
       else if (meRes.data.role === 'dispatcher') window.location.href = '/dispatcher';
       else window.location.href = '/dashboard';
     } catch (err) {
-      if (err.response?.status === 503) {
-        const detail = err.response.data.detail;
-        if (detail && typeof detail === 'object' && detail.code === 'MAINTENANCE') { setMaintenance(detail); return; }
-      }
-      if (err.response?.status === 403) setError(err.response.data.detail || 'Your account has been suspended.');
-      else if (err.response?.status === 401) setError(err.response?.data?.detail || 'Incorrect email or password.');
+      const status = err.response?.status;
+      const detail = err.response?.data?.detail;
+      if (status === 503 && detail?.code === 'MAINTENANCE') { setMaintenance(detail); return; }
+      if (status === 403) setError(detail || 'Your account has been suspended.');
+      else if (status === 401) setError(detail || 'Incorrect email or password.');
       else setError('Login failed. Please try again.');
       setLoading(false);
     }
   };
 
+  const page = isDark ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-900';
+  const card = isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200';
+  const muted = isDark ? 'text-slate-400' : 'text-slate-500';
+  const input = `w-full border rounded-lg py-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-none ${isDark ? 'bg-slate-950 border-slate-700 text-white placeholder-slate-600' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'}`;
+
   if (checkingMaintenance) {
-    return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading...</div>;
+    return <div className={`min-h-screen flex items-center justify-center text-sm ${page}`}>Loading...</div>;
   }
 
   if (maintenance) {
+    const Icon = MAINTENANCE_ICONS[maintenance.maintenance_template] || AlertTriangle;
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center p-4">
-        <div className="max-w-lg w-full bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 text-center">
-          <div className="w-20 h-20 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-6">
-            <AlertTriangle className="w-10 h-10 text-amber-500" />
+      <div className={`min-h-screen flex items-center justify-center p-6 ${page}`}>
+        <div className={`max-w-lg w-full rounded-2xl border shadow-xl p-10 text-center ${card}`}>
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto mb-6">
+            <Icon size={30} />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">{maintenance.maintenance_title}</h1>
-          <p className="text-slate-500 dark:text-slate-400 mb-6">{maintenance.maintenance_message}</p>
-          <p className="text-xs text-slate-400">We apologise for the inconvenience. Please check back later.</p>
+          <h1 className="text-2xl font-bold mb-3">{maintenance.maintenance_title}</h1>
+          <p className={`leading-relaxed ${muted}`}>{maintenance.maintenance_message}</p>
+          <p className={`text-xs mt-8 ${muted}`}>We apologise for the inconvenience. Please check back later.</p>
         </div>
       </div>
     );
   }
 
-  // Compute content (with fallbacks to current defaults)
+  const name = tenant?.company_name || 'NOC Platform';
   const heading = tenant?.login_heading || 'Welcome back.';
   const subheading = tenant?.login_subheading || 'Sign in to manage alerts, dispatch engineers, and track SLAs across your network.';
-  const features = (tenant?.login_features && tenant.login_features.length > 0)
-    ? tenant.login_features
-    : [
-        { title: 'Real-time Alert Monitoring', description: 'Instant visibility on all network incidents' },
-        { title: 'Intelligent Field Dispatch', description: 'Auto-assign the right engineer to each job' },
-        { title: 'SLA Compliance Tracking', description: 'Never breach a customer SLA again' },
-      ];
-
-  const featureIcons = [<Activity className="w-4 h-4 text-white" />, <Zap className="w-4 h-4 text-white" />, <Shield className="w-4 h-4 text-white" />];
+  const features = tenant?.login_features?.length ? tenant.login_features : DEFAULT_FEATURES;
+  const hero = tenant?.login_hero_image_url;
+  const brand = /^#[0-9a-f]{6}$/i.test(tenant?.primary_color || '') ? tenant.primary_color : '#2563eb';
 
   return (
-    <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-      {/* LEFT PANEL — image covers panel; text sits in glass card */}
-      <div
-        className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${
-          tenant?.login_hero_image_url
-            ? 'bg-slate-900'
-            : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'
-        }`}
-        style={
-          tenant?.login_hero_image_url
-            ? {
-                backgroundImage: `url(${tenant.login_hero_image_url})`,
-                backgroundSize: 'cover',
-                backgroundRepeat: 'no-repeat',
-                backgroundPosition: 'center',
-              }
-            : {}
-        }
+    <div className={`min-h-screen flex ${page}`}>
+      <aside
+        className="hidden lg:flex lg:w-7/12 relative flex-col justify-between gap-10 p-12 text-white bg-cover bg-center"
+        style={{ backgroundColor: '#0b1736', backgroundImage: hero ? `linear-gradient(rgba(8,15,35,.65), rgba(8,15,35,.85)), url("${hero}")` : 'radial-gradient(rgba(147,197,253,.14) 1px, transparent 1px)', backgroundSize: hero ? 'cover' : '24px 24px' }}
       >
-        {/* Light tint for contrast, only when image exists */}
-        {tenant?.login_hero_image_url && (
-          <div className="absolute inset-0 bg-black/30" />
-        )}
-
-        {/* Decorative SVG in gradient mode only */}
-        {!tenant?.login_hero_image_url && (
-          <div className="absolute inset-0 opacity-20">
-            <svg width="100%" height="100%">
-              <circle cx="15%" cy="20%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3s' }} />
-              <circle cx="80%" cy="30%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '4s' }} />
-              <circle cx="25%" cy="70%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '5s' }} />
-              <circle cx="70%" cy="80%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3.5s' }} />
-              <line x1="15%" y1="20%" x2="80%" y2="30%" stroke="white" strokeWidth="0.5" opacity="0.4" />
-              <line x1="25%" y1="70%" x2="70%" y2="80%" stroke="white" strokeWidth="0.5" opacity="0.4" />
-            </svg>
-          </div>
-        )}
-
-        <div className="relative z-10 flex flex-col justify-between p-12 w-full">
-          {/* Logo row */}
-          <div className="flex items-center gap-3">
-            {tenant?.logo_url ? (
-              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" />
-            ) : (
-              <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-lg">
-                <Shield className="w-7 h-7 text-blue-600" />
-              </div>
-            )}
-            <div>
-              <p className="text-white font-bold text-lg leading-tight">{tenant?.company_name || 'NOC Platform'}</p>
-              <p className="text-blue-100 text-xs">Network Operations Center</p>
-            </div>
-          </div>
-
-          {/* Glass content card */}
-          <div className={`max-w-md ${tenant?.login_hero_image_url ? 'bg-black/40 backdrop-blur-md border border-white/10 rounded-2xl p-8' : ''}`}>
-            <h1 className="text-5xl font-black text-white mb-6 leading-tight">{heading}</h1>
-            <p className="text-blue-100 text-lg mb-8">{subheading}</p>
-            <div className="space-y-4">
-              {features.slice(0, 3).map((f, i) => (
-                <div key={i} className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
-                    {featureIcons[i] || featureIcons[0]}
-                  </div>
-                  <div>
-                    <p className="text-white font-semibold">{f.title}</p>
-                    <p className="text-blue-100 text-sm">{f.description}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="text-blue-100 text-xs">
-            © {new Date().getFullYear()} {tenant?.company_name || 'NOC Platform'} · All rights reserved
+        <div className="flex items-center gap-3">
+          <Logo tenant={tenant} />
+          <div>
+            <p className="font-semibold text-lg leading-tight">{name}</p>
+            <p className="text-blue-200 text-xs">Network Operations Center</p>
           </div>
         </div>
-      </div>
 
-      {/* RIGHT PANEL */}
-      <div className={`flex-1 flex items-center justify-center p-6 lg:p-12 relative ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-        <button
-          onClick={() => setIsDark(!isDark)}
-          className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${
-            isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'
-          }`}
-        >
-          {isDark ? <Sun size={20} /> : <Moon size={20} />}
+        <div className="max-w-xl">
+          {!hero && <div className="mb-8"><NetworkMap /></div>}
+          <h1 className="text-4xl xl:text-5xl font-bold leading-tight mb-4">{heading}</h1>
+          <p className="text-blue-100 text-lg leading-relaxed">{subheading}</p>
+        </div>
+
+        <div>
+          <div className="grid grid-cols-3 gap-6 border-t border-white/15 pt-6">
+            {features.slice(0, 3).map((f, i) => {
+              const Icon = FEATURE_ICONS[i];
+              return (
+                <div key={i}>
+                  <Icon size={20} className="text-blue-300 mb-3" />
+                  <p className="text-sm font-semibold mb-1">{f.title}</p>
+                  <p className="text-xs text-blue-200 leading-relaxed">{f.description}</p>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-blue-300 text-xs mt-10">© {new Date().getFullYear()} {name}. All rights reserved.</p>
+        </div>
+      </aside>
+
+      <main className="flex-1 flex flex-col items-center justify-center p-6 relative">
+        <button type="button" onClick={() => setIsDark(!isDark)} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'} className={`absolute top-5 right-5 p-2.5 rounded-lg border ${card} ${muted}`}>
+          {isDark ? <Sun size={18} /> : <Moon size={18} />}
         </button>
-        <div className="w-full max-w-md">
-          <div className="lg:hidden flex items-center justify-center gap-3 mb-8">
-            {tenant?.logo_url ? (
-              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" />
-            ) : (
-              <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center">
-                <Shield className="w-7 h-7 text-white" />
-              </div>
-            )}
-            <p className={`font-bold text-xl ${isDark ? 'text-white' : 'text-gray-900'}`}>
-              {tenant?.company_name || 'NOC Platform'}
-            </p>
-          </div>
-          <div className="mb-8">
-            <h2 className={`text-3xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>
-              {mfaRequired ? 'Two-Factor Authentication' : 'Welcome back'}
-            </h2>
-            <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-              {mfaRequired
-                ? 'Enter the 6-digit code from your Authenticator app.'
-                : `Sign in to your ${tenant?.company_name || 'NOC Platform'} account`}
-            </p>
-          </div>
+
+        <div className="lg:hidden flex items-center gap-3 mb-8">
+          <Logo tenant={tenant} />
+          <p className="font-semibold text-lg">{name}</p>
+        </div>
+
+        <div className={`w-full max-w-md rounded-2xl border shadow-xl p-8 sm:p-10 ${card}`}>
+          {mfaRequired && (
+            <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center mb-5">
+              <ShieldCheck size={24} />
+            </div>
+          )}
+          <h2 className="text-2xl font-bold">{mfaRequired ? 'Two-factor authentication' : 'Sign in'}</h2>
+          <p className={`text-sm mt-1.5 mb-8 ${muted}`}>
+            {mfaRequired ? 'Enter the 6-digit code from your authenticator app.' : `Use your ${name} account to continue.`}
+          </p>
+
           <form onSubmit={handleLogin} className="space-y-5" autoComplete="off">
-            {!mfaRequired && (
+            {!mfaRequired ? (
               <>
                 <div>
-                  <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Email</label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="new-email"
-                    className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                      isDark
-                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                    }`}
-                    placeholder="you@company.com"
-                  />
+                  <label htmlFor="email" className="block text-sm font-medium mb-2">Email</label>
+                  <div className="relative">
+                    <Mail size={17} className="absolute left-3.5 top-3.5 text-slate-400" />
+                    <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="new-email" placeholder="you@company.com" className={`${input} pl-11 pr-4`} />
+                  </div>
                 </div>
                 <div>
                   <div className="flex justify-between items-center mb-2">
-                    <label className={`block text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Password</label>
-                    <button
-                      type="button"
-                      className={`text-xs ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}
-                    >
-                      Forgot password?
-                    </button>
+                    <label htmlFor="password" className="text-sm font-medium">Password</label>
+                    <button type="button" className="text-xs font-medium text-blue-500 hover:underline">Forgot password?</button>
                   </div>
                   <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      autoComplete="new-password"
-                      className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                        isDark
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                          : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                      }`}
-                      placeholder="Enter your password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className={`absolute right-3 top-1/2 -translate-y-1/2 ${
-                        isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
-                      }`}
-                    >
+                    <Lock size={17} className="absolute left-3.5 top-3.5 text-slate-400" />
+                    <input id="password" type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="Enter your password" className={`${input} pl-11 pr-11`} />
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-3 p-0.5 text-slate-400 hover:text-blue-500">
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
                 </div>
               </>
+            ) : (
+              <input aria-label="Authentication code" type="text" inputMode="numeric" required maxLength={6} autoFocus value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))} autoComplete="one-time-code" placeholder="000000" className={`${input} text-center text-2xl font-mono tracking-widest`} />
             )}
-            {mfaRequired && (
-              <div className="animate-fade-in">
-                <div className="flex justify-center mb-6 text-blue-500">
-                  <Key size={48} />
-                </div>
-                <input
-                  type="text"
-                  required
-                  maxLength="6"
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value)}
-                  autoComplete="one-time-code"
-                  className={`w-full border rounded-lg px-4 py-3 text-center tracking-[0.5em] text-2xl font-mono transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                    isDark
-                      ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                  }`}
-                  placeholder="000000"
-                  autoFocus
-                />
-              </div>
-            )}
+
             {error && (
-              <div
-                className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${
-                  isDark
-                    ? 'bg-red-900/20 border-red-500/50 text-red-300'
-                    : 'bg-red-50 border-red-300 text-red-700'
-                }`}
-              >
+              <div role="alert" className="flex items-start gap-2 text-sm p-3 rounded-lg border border-red-500/40 bg-red-500/10 text-red-500">
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20"
-            >
-              {loading ? (
-                <>
-                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                  {mfaRequired ? 'Verifying...' : 'Signing in...'}
-                </>
-              ) : mfaRequired ? (
-                'Verify Code'
-              ) : (
-                'Sign In'
-              )}
+
+            <button type="submit" disabled={loading} style={{ backgroundColor: brand }} className="w-full flex items-center justify-center gap-2 py-3 rounded-lg text-sm font-semibold text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-60 disabled:cursor-not-allowed">
+              {loading && <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />}
+              {loading ? (mfaRequired ? 'Verifying...' : 'Signing in...') : mfaRequired ? 'Verify code' : 'Sign in'}
             </button>
+
             {mfaRequired && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMfaRequired(false);
-                  setMfaCode('');
-                  setError('');
-                }}
-                className={`w-full text-center text-sm mt-2 transition-colors ${
-                  isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
-                }`}
-              >
-                Back to Login
+              <button type="button" onClick={() => { setMfaRequired(false); setMfaCode(''); setError(''); }} className={`w-full flex items-center justify-center gap-2 text-sm hover:text-blue-500 ${muted}`}>
+                <ArrowLeft size={15} />Back to sign in
               </button>
             )}
           </form>
-          <p className={`text-center text-xs mt-8 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
-            Secure enterprise access · AES-256 encrypted
-          </p>
-          <p className={`text-center text-[10px] mt-2 ${isDark ? 'text-gray-600' : 'text-gray-400'}`}>
-            Powered by NOC Platform
+
+          <p className={`flex items-center justify-center gap-2 text-xs mt-8 pt-5 border-t ${muted} ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+            <Lock size={12} />Secure enterprise access, AES-256 encrypted
           </p>
         </div>
-      </div>
+
+        <p className={`text-xs mt-6 ${muted}`}>Powered by NOC Platform</p>
+      </main>
     </div>
   );
 }
