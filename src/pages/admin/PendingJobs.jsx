@@ -2,11 +2,13 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Clock, AlertCircle, ChevronRight } from 'lucide-react';
 import { useTerminology } from '../../TerminologyContext'; 
+
 export default function PendingJobs() {
-  const { t, tp } = useTerminology(); // USE HOOK
+  const { t, tp } = useTerminology(); 
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
+  const [releasing, setReleasing] = useState(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
@@ -33,6 +35,23 @@ export default function PendingJobs() {
   const formatTime = (iso) => {
     if (!iso) return 'N/A';
     return new Date(iso).toLocaleString();
+  };
+
+  const handleRelease = async (ticketId) => {
+    if (!window.confirm('Release this ticket back to the dispatch queue?')) return;
+    setReleasing(ticketId);
+    try {
+      await axios.post(
+        `${API_URL}/tickets/${ticketId}/transition`,
+        { status: 'assigned' },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      fetchData();
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Release failed');
+    } finally {
+      setReleasing(null);
+    }
   };
 
   if (loading) return <p className="text-gray-500">Loading pending jobs...</p>;
@@ -112,6 +131,14 @@ export default function PendingJobs() {
                           </p>
                         </div>
                       </div>
+
+                      <button 
+                        onClick={() => handleRelease(t.id)}
+                        disabled={releasing === t.id}
+                        className="w-full mt-2 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm transition-colors disabled:opacity-50"
+                      >
+                        {releasing === t.id ? 'Releasing...' : 'Release Job'}
+                      </button>
                     </div>
                   )}
                 </div>

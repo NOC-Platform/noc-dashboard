@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X, CheckCircle, BarChart2, Building, FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity, UserCog, ChevronDown, LifeBuoy, Boxes } from 'lucide-react';
+import { LayoutDashboard, Users, Users2, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X, CheckCircle, BarChart2, Building, FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity, UserCog, ChevronDown, LifeBuoy, Boxes } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
 import { getRoutesForModule, isKnownPath } from './config/knownRoutes';
@@ -11,6 +11,7 @@ const getModuleMeta = (t) => ({
   jobs: { name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, defaultDesc: `Manage ${t('tickets', 'tickets')}, alerts, and assignments.` },
   engineers: { name: t('engineers', 'Engineers'), icon: <Users size={20} />, defaultDesc: `Manage ${t('engineers', 'engineers')} and assignments.` },
   dispatchers: { name: t('dispatcher', 'Dispatcher'), icon: <UserCog size={20} />, defaultDesc: `Manage ${t('dispatcher', 'dispatcher')} activity.` },
+  teams: { name: 'Teams', icon: <Users2 size={20} />, defaultDesc: 'Group Field Technicians into teams for dispatch.' },
   analytics: { name: 'Analytics', icon: <BarChart2 size={20} />, defaultDesc: 'View platform analytics and metrics.' },
   performance: { name: 'Performance', icon: <TrendingUp size={20} />, defaultDesc: `Track ${t('engineers', 'engineer')} and platform performance.` },
   sla: { name: 'SLA Reports', icon: <AlertTriangle size={20} />, defaultDesc: 'View SLA breaches and reports.' },
@@ -27,6 +28,7 @@ const getRouteMeta = (t) => ({
   '/admin': { title: t('engineers', 'Engineers'), desc: `Manage field ${t('engineers', 'engineers')}.` },
   '/dispatchers': { title: t('dispatcher', 'Dispatchers'), desc: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
   '/dispatcher-activity': { title: `${t('dispatcher', 'Dispatcher')} Activity`, desc: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
+  '/teams': { title: 'Teams', desc: 'Manage Field Technician teams.' },
   '/analytics': { title: 'Analytics', desc: 'View platform analytics.' },
   '/performance': { title: 'Performance', desc: `Track ${t('engineers', 'engineer')} performance.` },
   '/sla': { title: 'SLA Reports', desc: 'View SLA breaches.' },
@@ -215,6 +217,7 @@ export default function AdminLayout({ children }) {
           { name: `${t('dispatcher', 'Dispatcher')} Activity`, path: '/dispatcher-activity', description: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
         ]
       },
+      { name: 'Teams', path: '/teams', icon: <Users2 size={20} />, module: 'teams', title: 'Teams', description: 'Manage Field Technician teams.' },
       { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics', title: 'Analytics', description: 'View platform analytics and metrics.' },
       { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance', title: 'Performance', description: `Track ${t('engineers', 'engineer')} and platform performance.` },
       { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla', title: 'SLA Reports', description: 'View SLA breaches and reports.' },

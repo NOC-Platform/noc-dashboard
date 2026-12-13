@@ -2,14 +2,15 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Clock, Filter } from 'lucide-react';
 import { useTheme } from './ThemeContext';
-import { useTerminology } from './TerminologyContext'; // INITIALIZE TRANSLATION
+import { useTerminology } from './TerminologyContext';
 import TicketDetailModal from './components/TicketDetailModal';
 
 export default function ActiveJobs() {
   const { isDark } = useTheme();
-  const { t, tp } = useTerminology(); // USE HOOK
+  const { t, tp } = useTerminology();
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
+  const [teams, setTeams] = useState([]);
   const [regionFilter, setRegionFilter] = useState('all');
   const [selectedTicketId, setSelectedTicketId] = useState(null);
 
@@ -17,10 +18,14 @@ export default function ActiveJobs() {
   const token = localStorage.getItem('token');
 
   const fetchData = async () => {
-    const ticketsRes = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${token}` } });
-    const techRes = await axios.get(`${API_URL}/technicians/`, { headers: { Authorization: `Bearer ${token}` } });
+    const [ticketsRes, techRes, teamsRes] = await Promise.all([
+      axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${token}` } }),
+      axios.get(`${API_URL}/technicians/`, { headers: { Authorization: `Bearer ${token}` } }),
+      axios.get(`${API_URL}/teams/`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: [] })),
+    ]);
     setTickets(ticketsRes.data.filter(t => t.status !== 'resolved' && t.status !== 'closed'));
     setTechnicians(techRes.data);
+    setTeams(teamsRes.data || []);
   };
 
   useEffect(() => {
@@ -29,10 +34,19 @@ export default function ActiveJobs() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleAssign = async (ticketId, techId) => {
-    if (!techId) return;
-    await axios.post(`${API_URL}/tickets/${ticketId}/assign`, { technician_id: techId }, { headers: { Authorization: `Bearer ${token}` } });
-    fetchData();
+  const handleAssign = async (ticketId, value) => {
+    if (!value) return;
+    const [type, id] = value.split(':');
+    try {
+      if (type === 'tech') {
+        await axios.post(`${API_URL}/tickets/${ticketId}/assign`, { technician_id: id }, { headers: { Authorization: `Bearer ${token}` } });
+      } else if (type === 'team') {
+        await axios.post(`${API_URL}/tickets/${ticketId}/assign`, { team_id: id }, { headers: { Authorization: `Bearer ${token}` } });
+      }
+      fetchData();
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Assignment failed');
+    }
   };
 
   const handleUnassign = async (ticketId) => {
@@ -133,19 +147,30 @@ export default function ActiveJobs() {
                   </td>
                   <td className="px-6 py-4 text-gray-500">{ticket.region}</td>
                   <td className="px-6 py-4">
-                    {ticket.assigned_technician_id ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-green-500 font-medium text-xs">Assigned</span>
-                        <button onClick={() => handleUnassign(ticket.id)} className="bg-red-900/50 hover:bg-red-800 border border-red-500 text-red-200 px-2 py-1 rounded text-xs">Unassign</button>
+                    {ticket.assigned_technician_id || ticket.assigned_team_id ? (
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-green-500 font-medium text-xs">
+                            {ticket.assigned_team_id ? 'Team Assigned' : 'Assigned'}
+                          </span>
+                          <button onClick={() => handleUnassign(ticket.id)} className="bg-red-900/50 hover:bg-red-800 border border-red-500 text-red-200 px-2 py-1 rounded text-xs">Unassign</button>
+                        </div>
                       </div>
                     ) : (
                       <select
                         onChange={(e) => handleAssign(ticket.id, e.target.value)}
                         defaultValue=""
-                        className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-xs w-32 outline-none"
+                        className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-xs w-44 outline-none"
                       >
-                        <option value="" disabled>Assign Tech...</option>
-                        {technicians.map(tech => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
+                        <option value="" disabled>Assign...</option>
+                        {teams.length > 0 && (
+                          <optgroup label="Teams">
+                            {teams.map(team => <option key={team.id} value={`team:${team.id}`}>{team.name}</option>)}
+                          </optgroup>
+                        )}
+                        <optgroup label="Field Technicians">
+                          {technicians.map(tech => <option key={tech.id} value={`tech:${tech.id}`}>{tech.name}</option>)}
+                        </optgroup>
                       </select>
                     )}
                   </td>

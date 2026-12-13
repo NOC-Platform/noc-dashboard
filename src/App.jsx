@@ -33,6 +33,7 @@ import CustomModulePlaceholder from './pages/CustomModulePlaceholder';
 import { TerminologyProvider } from './TerminologyContext';
 import GlobalEmail from './pages/super-admin/GlobalEmail';
 import TenantEmail from './pages/super-admin/TenantEmail';
+import TeamManagement from './pages/admin/TeamManagement';
 
 // ─── INDUSTRY PROFILES (SUPER ADMIN) ───
 import IndustryProfiles from './pages/super-admin/IndustryProfiles';
@@ -158,6 +159,8 @@ function App() {
             <Route path="/super-admin/email/tenants" element={<SuperAdminProtectedRoute><SuperAdminLayout><TenantEmail /></SuperAdminLayout></SuperAdminProtectedRoute>} />
 
             <Route path="/custom/:moduleKey" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><CustomModulePlaceholder /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+
+            <Route path="/teams" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><TeamManagement /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
