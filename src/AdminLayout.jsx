@@ -170,6 +170,12 @@ export default function AdminLayout({ children }) {
           const meta = allMeta[m.key];
           if (!meta) return null;
 
+          // CUSTOM MODULE OVERRIDE: If they named a custom module "Teams", point it to the real route
+          let finalPath = meta.custom ? `/custom/${m.key}` : (getRoutesForModule(m.key)[0]?.path || '/dashboard');
+          if (meta.custom && m.custom_name?.toLowerCase() === 'teams') {
+             finalPath = '/teams';
+          }
+
           const customName = m.custom_name || meta.name;
 
           const submenu = (m.submenu || [])
@@ -187,11 +193,9 @@ export default function AdminLayout({ children }) {
             return { name: customName, icon: meta.icon, module: m.key, subModules: submenu };
           }
 
-          const path = meta.custom ? `/custom/${m.key}` : (getRoutesForModule(m.key)[0]?.path || '/dashboard');
-
           return {
             name: customName,
-            path: path,
+            path: finalPath,
             icon: meta.icon,
             module: m.key,
             title: customName,
