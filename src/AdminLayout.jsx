@@ -167,10 +167,11 @@ export default function AdminLayout({ children }) {
     });
 
     const allMeta = { ...MODULE_META, ...customMeta };
+    let navItems = [];
 
     // 1. If we have a modulesConfig, build it
     if (modulesConfig.length > 0) {
-      let navItems = modulesConfig
+      navItems = modulesConfig
         .filter(m => m.enabled)
         .map(m => {
           const meta = allMeta[m.key];
@@ -208,56 +209,71 @@ export default function AdminLayout({ children }) {
           };
         })
         .filter(Boolean);
+    } else {
+      // 2. Fallback if there is no modulesConfig at all
+      navItems = [
+        { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
+        {
+          name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
+            { name: `Active ${t('jobs', 'Jobs')}`, path: '/jobs', description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
+            { name: `Pending ${t('jobs', 'Jobs')}`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
+            { name: `Closed ${t('jobs', 'Jobs')}`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
+          ]
+        },
+        { name: t('engineers', 'Engineers'), path: '/admin', icon: <Users size={20} />, module: 'engineers', title: t('engineers', 'Engineers'), description: `Manage field ${t('engineers', 'engineers')} and assignments.` },
+        {
+          name: `${t('dispatcher', 'Dispatcher')} Mgmt`, icon: <UserCog size={20} />, module: 'dispatchers', subModules: [
+            { name: t('dispatcher', 'Dispatchers'), path: '/dispatchers', description: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
+            { name: `${t('dispatcher', 'Dispatcher')} Activity`, path: '/dispatcher-activity', description: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
+          ]
+        },
+        { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics', title: 'Analytics', description: 'View platform analytics and metrics.' },
+        { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance', title: 'Performance', description: `Track ${t('engineers', 'engineer')} and platform performance.` },
+        { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla', title: 'SLA Reports', description: 'View SLA breaches and reports.' },
+        { name: t('customers', 'Customers'), path: '/customers', icon: <Building size={20} />, module: 'customers', title: t('customers', 'Customers'), description: `Manage ${t('customers', 'customer')} accounts and billing.` },
+        { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs', title: 'System Logs', description: 'View system audit logs and events.' },
+        { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support', title: 'Support', description: 'Manage support tickets and requests.' },
+        {
+          name: 'Settings', icon: <Settings size={20} />, module: 'settings', subModules: [
+            { name: 'Profile & Branding', path: '/settings/profile', description: 'Manage your personal details.' },
+            { name: 'Subscription', path: '/settings/subscription', description: 'Manage subscription plans.' },
+            { name: 'Security & MFA', path: '/settings/security', description: 'Manage security settings.' },
+          ]
+        },
+      ];
+    }
 
-      // 2. THE INJECTION: If "teams" is in the enabled list but failed to build above, manually inject it.
-      if (enabledModules.includes('teams') && !navItems.find(i => i.module === 'teams')) {
-        navItems.push({
+    // 3. THE NESTING LOGIC: If "teams" is enabled, move it under "engineers"
+    if (enabledModules.includes('teams')) {
+      // Remove any standalone "teams" module (which would have been added by the backend)
+      navItems = navItems.filter(item => item.module !== 'teams');
+      
+      // Find the Engineers module
+      const engIndex = navItems.findIndex(item => item.module === 'engineers');
+      
+      if (engIndex !== -1) {
+        const engItem = navItems[engIndex];
+        // If Engineers is NOT a dropdown yet, turn it into one
+        if (!engItem.subModules) {
+          const basePath = engItem.path;
+          const baseDesc = engItem.description;
+          engItem.subModules = [
+            { name: engItem.name, path: basePath, description: baseDesc }
+          ];
+          delete engItem.path; 
+          delete engItem.description;
+        }
+        
+        // Push "Teams" into the Engineers submenu
+        engItem.subModules.push({
           name: 'Teams',
           path: '/teams',
-          icon: <Users2 size={20} />,
-          module: 'teams',
-          title: 'Teams',
           description: 'Manage Field Technician teams.'
         });
       }
-
-      return navItems;
     }
 
-    // 3. Fallback if there is no modulesConfig at all
-    const fallbackNav = [
-      { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
-      {
-        name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
-          { name: `Active ${t('jobs', 'Jobs')}`, path: '/jobs', description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
-          { name: `Pending ${t('jobs', 'Jobs')}`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
-          { name: `Closed ${t('jobs', 'Jobs')}`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
-        ]
-      },
-      { name: t('engineers', 'Engineers'), path: '/admin', icon: <Users size={20} />, module: 'engineers', title: t('engineers', 'Engineers'), description: `Manage field ${t('engineers', 'engineers')} and assignments.` },
-      {
-        name: `${t('dispatcher', 'Dispatcher')} Mgmt`, icon: <UserCog size={20} />, module: 'dispatchers', subModules: [
-          { name: t('dispatcher', 'Dispatchers'), path: '/dispatchers', description: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
-          { name: `${t('dispatcher', 'Dispatcher')} Activity`, path: '/dispatcher-activity', description: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
-        ]
-      },
-      { name: 'Teams', path: '/teams', icon: <Users2 size={20} />, module: 'teams', title: 'Teams', description: 'Manage Field Technician teams.' },
-      { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics', title: 'Analytics', description: 'View platform analytics and metrics.' },
-      { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance', title: 'Performance', description: `Track ${t('engineers', 'engineer')} and platform performance.` },
-      { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla', title: 'SLA Reports', description: 'View SLA breaches and reports.' },
-      { name: t('customers', 'Customers'), path: '/customers', icon: <Building size={20} />, module: 'customers', title: t('customers', 'Customers'), description: `Manage ${t('customers', 'customer')} accounts and billing.` },
-      { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs', title: 'System Logs', description: 'View system audit logs and events.' },
-      { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support', title: 'Support', description: 'Manage support tickets and requests.' },
-      {
-        name: 'Settings', icon: <Settings size={20} />, module: 'settings', subModules: [
-          { name: 'Profile & Branding', path: '/settings/profile', description: 'Manage your personal details.' },
-          { name: 'Subscription', path: '/settings/subscription', description: 'Manage subscription plans.' },
-          { name: 'Security & MFA', path: '/settings/security', description: 'Manage security settings.' },
-        ]
-      },
-    ];
-
-    return fallbackNav;
+    return navItems;
   };
 
   const allAdminNav = buildNav();
