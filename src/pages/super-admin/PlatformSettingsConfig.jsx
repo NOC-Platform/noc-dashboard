@@ -226,10 +226,10 @@ export default function PlatformSettingsConfig() {
   return (
     <div className="w-full space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+{/*         <div>
           <h1 className="text-2xl font-bold">Platform settings</h1>
           <p className="text-sm text-slate-500 mt-1">{tab.about}</p>
-        </div>
+        </div> */}
         <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium ${liveMode ? 'border-amber-500/40 bg-amber-500/10 text-amber-600' : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600'}`}>
           <span className={`w-2 h-2 rounded-full ${liveMode ? 'bg-amber-500' : 'bg-emerald-500'}`} />
           {liveMode ? 'Maintenance mode is on' : 'Platform is online'}

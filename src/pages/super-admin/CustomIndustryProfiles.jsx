@@ -141,36 +141,6 @@ export default function CustomIndustryProfiles() {
     <div className="max-w-full space-y-6">
       {/* Header */}
       <header className="space-y-3">
-{/*         <nav aria-label="Breadcrumb" className={`flex flex-wrap items-center gap-1.5 text-xs ${t.faint}`}>
-          <span>Super Admin</span>
-          <ChevronRight size={12} />
-          <span className={selectedIndustry ? '' : t.muted}>Custom Industry Profile</span>
-          {selectedIndustry && (
-            <>
-              <ChevronRight size={12} />
-              <span className={t.muted}>{selectedIndustry.name}</span>
-            </>
-          )}
-        </nav> */}
- {/*        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className={`text-2xl font-bold tracking-tight ${t.heading}`}>Custom Industry Profile</h1>
-            <p className={`mt-1 max-w-xl text-sm ${t.muted}`}>
-              Pick an industry, then choose a tenant to customize its sidebar menus and submenus.
-            </p>
-          </div>
-          <dl className="flex items-center gap-6">
-            {[
-              ['Industries', industries.length],
-              ['Tenants', tenants.length],
-            ].map(([label, value]) => (
-              <div key={label} className="text-right">
-                <dd className={`text-xl font-semibold tabular-nums ${t.heading}`}>{value}</dd>
-                <dt className={`text-xs ${t.faint}`}>{label}</dt>
-              </div>
-            ))}
-          </dl>
-        </div> */}
       </header>
 
       <div className="grid items-start gap-6 lg:grid-cols-[300px_1fr]">
