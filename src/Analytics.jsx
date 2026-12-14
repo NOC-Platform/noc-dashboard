@@ -6,8 +6,9 @@ import {
   TrendingUp, ShieldCheck, Clock, AlertTriangle, WifiOff, Inbox,
 } from 'lucide-react';
 import {
-  ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
-  ResponsiveContainer, RadialBarChart, RadialBar, PolarAngleAxis, Treemap,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend, Tooltip as RechartsTooltip,
+  ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
+  FunnelChart, Funnel, LabelList,
 } from 'recharts';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -15,10 +16,10 @@ const POLL_MS = 10000; // silent background refresh
 const REQUEST_TIMEOUT_MS = 8000;
 
 // Fit-to-screen settings
-const BOTTOM_GAP = 24;
-const MIN_HEIGHT = 480;
+const DOC_BOTTOM_GAP = 24;   // used when the page itself scrolls
+const PANE_BOTTOM_GAP = 4;   // used when a layout container scrolls (its padding is measured separately)
+const MIN_HEIGHT = 480;      // only on extremely short screens does the page scroll
 
-// Same severity colors as the main dashboard so they mean the same thing everywhere.
 const SEVERITY_COLORS = {
   disaster: '#ef4444',
   high: '#f97316',
@@ -26,6 +27,7 @@ const SEVERITY_COLORS = {
   warning: '#3b82f6',
 };
 const FALLBACK_COLOR = '#8b5cf6';
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const isResolved = (s) => s === 'resolved' || s === 'closed';
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s);
@@ -48,6 +50,15 @@ function useIsDesktop() {
     return () => mq.removeEventListener('change', onChange);
   }, []);
   return matches;
+}
+
+function getScrollParent(el) {
+  let node = el?.parentElement;
+  while (node && node !== document.body && node !== document.documentElement) {
+    if (/(auto|scroll|overlay)/.test(getComputedStyle(node).overflowY)) return node;
+    node = node.parentElement;
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -138,36 +149,43 @@ function LiveIndicator({ status, lastUpdated }) {
   );
 }
 
-// One block of the regional treemap: darker blue means more alarms.
-function TreemapCell({ x, y, width, height, name, value, depth, max, gap }) {
-  if (depth < 1 || width <= 0 || height <= 0) return null;
-  const intensity = 0.3 + 0.7 * (value / (max || 1));
-  const showName = width > 56 && height > 30;
-  const showValue = width > 56 && height > 50;
+// Weekday x hour grid. Darker cells mean more alarms in that hour.
+function Heatmap({ grid, max }) {
   return (
-    <g>
-      <rect
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        rx={6}
-        fill="#2563eb"
-        fillOpacity={intensity}
-        stroke={gap}
-        strokeWidth={3}
-      />
-      {showName && (
-        <text x={x + 10} y={y + 20} fill="#ffffff" fontSize={12} fontWeight={600}>
-          {String(name).length > Math.floor(width / 7.5) ? `${String(name).slice(0, Math.max(3, Math.floor(width / 7.5) - 1))}…` : name}
-        </text>
-      )}
-      {showValue && (
-        <text x={x + 10} y={y + 40} fill="#ffffff" fillOpacity={0.85} fontSize={18} fontWeight={700}>
-          {value}
-        </text>
-      )}
-    </g>
+    <div
+      className="grid h-full w-full"
+      style={{
+        gridTemplateColumns: '2rem repeat(24, minmax(0, 1fr))',
+        gridTemplateRows: 'auto repeat(7, minmax(0, 1fr))',
+        gap: 3,
+      }}
+    >
+      <span />
+      {Array.from({ length: 24 }, (_, h) => (
+        <span key={`h${h}`} className="text-center text-[10px] leading-4 tabular-nums text-gray-400 dark:text-gray-500">
+          {h % 3 === 0 ? h : ''}
+        </span>
+      ))}
+      {WEEKDAYS.map((day, d) => (
+        <HeatmapRow key={day} day={day} cells={grid[d]} max={max} />
+      ))}
+    </div>
+  );
+}
+
+function HeatmapRow({ day, cells, max }) {
+  return (
+    <>
+      <span className="flex items-center text-[11px] text-gray-500 dark:text-gray-400">{day}</span>
+      {cells.map((value, h) => (
+        <span
+          key={h}
+          title={`${day} ${String(h).padStart(2, '0')}:00 · ${value} ${value === 1 ? 'alarm' : 'alarms'}`}
+          className={`rounded-[3px] ${value === 0 ? 'bg-gray-100 dark:bg-gray-700/40' : ''}`}
+          style={value > 0 ? { backgroundColor: `rgba(37, 99, 235, ${0.15 + 0.85 * (value / max)})` } : undefined}
+        />
+      ))}
+    </>
   );
 }
 
@@ -185,7 +203,7 @@ export default function Analytics() {
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState('live');
   const [lastUpdated, setLastUpdated] = useState(null);
-  const [mobileTab, setMobileTab] = useState('volume');
+  const [mobileTab, setMobileTab] = useState('timing');
   const [height, setHeight] = useState(null);
 
   const token = localStorage.getItem('token');
@@ -196,19 +214,43 @@ export default function Analytics() {
   /* ---------- fit the page to the visible screen ---------- */
   useLayoutEffect(() => {
     const measure = () => {
-      if (!rootRef.current) return;
-      const top = Math.max(0, rootRef.current.getBoundingClientRect().top);
+      const el = rootRef.current;
+      if (!el) return;
+      const parent = getScrollParent(el);
       const viewport = window.visualViewport?.height ?? window.innerHeight;
-      setHeight(Math.max(MIN_HEIGHT, Math.floor(viewport - top - BOTTOM_GAP)));
+
+      // Where the page starts, ignoring how far the user has scrolled.
+      const scrolled = parent ? parent.scrollTop : window.scrollY;
+      const naturalTop = Math.max(0, el.getBoundingClientRect().top + scrolled);
+
+      let bottom = viewport;
+      let gap = DOC_BOTTOM_GAP;
+      if (parent) {
+        // Stop above the scrolling container's own bottom padding.
+        bottom = Math.min(viewport, parent.getBoundingClientRect().bottom);
+        gap = PANE_BOTTOM_GAP + (parseFloat(getComputedStyle(parent).paddingBottom) || 0);
+      }
+      setHeight(Math.max(MIN_HEIGHT, Math.floor(bottom - naturalTop - gap)));
     };
+
     measure();
+    const raf = requestAnimationFrame(measure); // once more after first paint
     window.addEventListener('resize', measure);
     window.addEventListener('orientationchange', measure);
     window.visualViewport?.addEventListener('resize', measure);
+
+    let observer;
+    const parent = getScrollParent(rootRef.current);
+    if (parent && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      observer.observe(parent);
+    }
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener('resize', measure);
       window.removeEventListener('orientationchange', measure);
       window.visualViewport?.removeEventListener('resize', measure);
+      observer?.disconnect();
     };
   }, []);
 
@@ -263,17 +305,21 @@ export default function Analytics() {
     let slaMet = 0;
     let slaBreaches = 0;
     let resolvedCount = 0;
+    let resolvedInSla = 0;
     let totalResolutionMs = 0;
     let validResolutions = 0;
     const regions = new Map();
     const severities = new Map();
-    const days = new Map();
+    const heat = Array.from({ length: 7 }, () => Array(24).fill(0));
 
     tickets.forEach((tk) => {
       if (tk.sla_breached) slaBreaches += 1; else slaMet += 1;
 
       const resolved = isResolved(tk.status);
-      if (resolved) resolvedCount += 1;
+      if (resolved) {
+        resolvedCount += 1;
+        if (!tk.sla_breached) resolvedInSla += 1;
+      }
       if (resolved && tk.created_at && tk.resolved_at) {
         const created = new Date(tk.created_at).getTime();
         const done = new Date(tk.resolved_at).getTime();
@@ -287,61 +333,56 @@ export default function Analytics() {
       regions.set(region, (regions.get(region) || 0) + 1);
 
       const sevKey = String(tk.severity || 'warning').toLowerCase();
-      severities.set(sevKey, (severities.get(sevKey) || 0) + 1);
+      const entry = severities.get(sevKey) || { open: 0, resolved: 0 };
+      if (resolved) entry.resolved += 1; else entry.open += 1;
+      severities.set(sevKey, entry);
 
       const d = new Date(tk.created_at);
-      if (!Number.isNaN(d.getTime())) {
-        const key = d.toISOString().slice(0, 10);
-        days.set(key, (days.get(key) || 0) + 1);
-      }
+      if (!Number.isNaN(d.getTime())) heat[(d.getDay() + 6) % 7][d.getHours()] += 1;
     });
 
     const total = tickets.length;
-    const slaPercentage = Math.round((slaMet / total) * 100);
-    const avgResolutionHrs = validResolutions > 0 ? totalResolutionMs / validResolutions / 3600000 : null;
-
     const regionData = [...regions.entries()]
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value);
 
     const severityData = [...severities.entries()]
-      .map(([key, value]) => ({
+      .map(([key, v]) => ({
+        key,
         name: capitalize(key),
-        value,
-        fill: SEVERITY_COLORS[key] || FALLBACK_COLOR,
+        open: v.open,
+        resolved: v.resolved,
+        color: SEVERITY_COLORS[key] || FALLBACK_COLOR,
       }))
-      .sort((a, b) => b.value - a.value);
+      .sort((a, b) => (b.open + b.resolved) - (a.open + a.resolved));
 
-    const sortedDays = [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-14);
-    const volumeData = sortedDays.map(([key, alarms], i) => {
-      const window3 = sortedDays.slice(Math.max(0, i - 2), i + 1).map(([, v]) => v);
-      const avg = window3.reduce((s, v) => s + v, 0) / window3.length;
-      return {
-        date: new Date(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-        alarms,
-        average: Math.round(avg * 10) / 10,
-      };
-    });
+    let heatMax = 0;
+    let peak = null;
+    heat.forEach((row, d) => row.forEach((v, h) => {
+      if (v > heatMax) { heatMax = v; peak = { day: WEEKDAYS[d], hour: h, value: v }; }
+    }));
 
     return {
       total,
       resolvedCount,
       openCount: total - resolvedCount,
+      resolvedInSla,
       slaMet,
       slaBreaches,
-      slaPercentage,
-      avgResolutionHrs,
+      slaPercentage: Math.round((slaMet / total) * 100),
+      avgResolutionHrs: validResolutions > 0 ? totalResolutionMs / validResolutions / 3600000 : null,
       validResolutions,
       regionData,
       severityData,
-      volumeData,
+      heat,
+      heatMax,
+      peak,
     };
   }, [tickets]);
 
   /* ---------- chart styling ---------- */
   const axis = isDark ? '#9ca3af' : '#6b7280';
   const grid = isDark ? '#374151' : '#e5e7eb';
-  const surface = isDark ? '#1f2937' : '#ffffff';
   const tooltipStyle = {
     backgroundColor: isDark ? '#111827' : '#ffffff',
     border: `1px solid ${grid}`,
@@ -354,152 +395,156 @@ export default function Analytics() {
   /* ---------- panels ---------- */
   let panels = null;
   if (analytics) {
-    const gaugeColor = analytics.slaPercentage >= 95 ? '#10b981' : analytics.slaPercentage >= 85 ? '#f59e0b' : '#ef4444';
-    const severityTotal = analytics.severityData.reduce((s, x) => s + x.value, 0);
+    const topRegions = analytics.regionData.slice(0, 7);
     const topRegion = analytics.regionData[0];
-    const treemapData = analytics.regionData.slice(0, 12).map((r) => ({ name: r.name, size: r.value }));
 
-    const volume = (
-      <Panel title="Daily alarm volume" subtitle="Columns show alarms per day, the line is the 3-day average">
-        {analytics.volumeData.length === 0 ? <EmptyChart /> : (
-          <ChartBox>
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={analytics.volumeData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={grid} />
-                <XAxis dataKey="date" stroke={axis} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                <YAxis stroke={axis} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-                <RechartsTooltip contentStyle={tooltipStyle} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)' }} />
-                <Bar dataKey="alarms" name="Alarms" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false} />
-                <Line
-                  type="monotone"
-                  dataKey="average"
-                  name="3-day average"
-                  stroke="#f59e0b"
-                  strokeWidth={2.5}
-                  dot={false}
-                  activeDot={{ r: 5 }}
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </ChartBox>
-        )}
+    const timing = (
+      <Panel
+        title="When alarms hit"
+        subtitle={analytics.peak
+          ? `Busiest: ${analytics.peak.day} at ${String(analytics.peak.hour).padStart(2, '0')}:00 (${analytics.peak.value} ${analytics.peak.value === 1 ? 'alarm' : 'alarms'}). Darker means more.`
+          : 'Alarms by weekday and hour of day'}
+      >
+        {analytics.heatMax === 0 ? <EmptyChart /> : <Heatmap grid={analytics.heat} max={analytics.heatMax} />}
       </Panel>
     );
 
     const severity = (
-      <Panel title="Alarms by severity" subtitle="Each ring is a severity, filled by its share">
-        <div className="flex h-full items-center gap-3">
-          <div className="relative h-full min-w-0 flex-1">
-            <ChartBox>
-              <ResponsiveContainer width="100%" height="100%">
-                <RadialBarChart
-                  data={analytics.severityData}
-                  innerRadius="25%"
-                  outerRadius="100%"
-                  startAngle={90}
-                  endAngle={-270}
-                  barGap={3}
-                >
-                  <PolarAngleAxis type="number" domain={[0, severityTotal]} tick={false} angleAxisId={0} />
-                  <RadialBar
-                    dataKey="value"
-                    angleAxisId={0}
-                    background={{ fill: grid }}
-                    cornerRadius={8}
-                    isAnimationActive={false}
-                  />
-                  <RechartsTooltip contentStyle={tooltipStyle} />
-                </RadialBarChart>
-              </ResponsiveContainer>
-            </ChartBox>
-          </div>
-          <ul className="w-28 shrink-0 space-y-2 sm:w-32">
-            {analytics.severityData.map((s) => (
-              <li key={s.name} className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-2 text-gray-600 dark:text-gray-300">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.fill }} />
-                  {s.name}
-                </span>
-                <span className="font-semibold tabular-nums text-gray-900 dark:text-white">
-                  {s.value}
-                  <span className="ml-1 font-normal text-gray-400">{Math.round((s.value / severityTotal) * 100)}%</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <Panel title="Severity and status" subtitle="Open versus resolved alarms for each severity">
+        <ChartBox>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={analytics.severityData} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={grid} horizontal={false} />
+              <XAxis type="number" stroke={axis} allowDecimals={false} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+              <YAxis
+                dataKey="name"
+                type="category"
+                width={84}
+                tickLine={false}
+                axisLine={false}
+                interval={0}
+                tick={({ x, y, payload }) => {
+                  const row = analytics.severityData.find((s) => s.name === payload.value);
+                  return (
+                    <g transform={`translate(${x},${y})`}>
+                      <circle cx={-76} cy={0} r={4} fill={row?.color || FALLBACK_COLOR} />
+                      <text x={-66} y={0} dy={4} fill={axis} fontSize={11}>{payload.value}</text>
+                    </g>
+                  );
+                }}
+              />
+              <RechartsTooltip contentStyle={tooltipStyle} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)' }} />
+              <Legend verticalAlign="bottom" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="open" name="Open" stackId="status" fill="#2563eb" maxBarSize={22} isAnimationActive={false} />
+              <Bar dataKey="resolved" name="Resolved" stackId="status" fill="#10b981" maxBarSize={22} radius={[0, 4, 4, 0]} isAnimationActive={false} />
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartBox>
       </Panel>
     );
 
     const regions = (
-      <Panel title="Regional alarm density" subtitle="Larger, darker blocks mean more alarms">
-        {treemapData.length === 0 ? <EmptyChart /> : (
+      <Panel title="Regional footprint" subtitle={topRegions.length >= 3 ? 'Top regions by alarm count' : 'Alarms by region'}>
+        {topRegions.length < 3 ? (
+          <ul className="flex h-full flex-col justify-center gap-3">
+            {topRegions.map((r) => (
+              <li key={r.name}>
+                <div className="mb-1 flex justify-between text-xs">
+                  <span className="text-gray-600 dark:text-gray-300">{r.name}</span>
+                  <span className="font-semibold tabular-nums text-gray-900 dark:text-white">{r.value}</span>
+                </div>
+                <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-700">
+                  <div className="h-2 rounded-full bg-blue-600" style={{ width: `${(r.value / topRegion.value) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
           <ChartBox>
             <ResponsiveContainer width="100%" height="100%">
-              <Treemap
-                data={treemapData}
-                dataKey="size"
-                nameKey="name"
-                isAnimationActive={false}
-                content={<TreemapCell max={topRegion?.value} gap={surface} />}
-              >
+              <RadarChart data={topRegions} outerRadius="72%" margin={{ top: 4, right: 24, bottom: 4, left: 24 }}>
+                <PolarGrid stroke={grid} />
+                <PolarAngleAxis dataKey="name" tick={{ fill: axis, fontSize: 11 }} />
+                <PolarRadiusAxis angle={90} tick={false} axisLine={false} />
                 <RechartsTooltip contentStyle={tooltipStyle} />
-              </Treemap>
+                <Radar
+                  dataKey="value"
+                  name="Alarms"
+                  stroke="#2563eb"
+                  strokeWidth={2}
+                  fill="#2563eb"
+                  fillOpacity={0.3}
+                  dot={{ r: 3, fill: '#2563eb' }}
+                  isAnimationActive={false}
+                />
+              </RadarChart>
             </ResponsiveContainer>
           </ChartBox>
         )}
       </Panel>
     );
 
-    const sla = (
-      <Panel title="SLA & performance" subtitle="Compliance across all alarms">
-        <div className="flex h-full items-center gap-3">
-          <div className="relative h-full min-w-0 flex-1">
+    const funnelData = [
+      { name: 'Raised', value: analytics.total, fill: '#1d4ed8' },
+      { name: 'Resolved', value: analytics.resolvedCount, fill: '#3b82f6' },
+      { name: 'Resolved within SLA', value: analytics.resolvedInSla, fill: '#10b981' },
+    ];
+
+    const lifecycle = (
+      <Panel title="Alarm lifecycle and SLA" subtitle="From raised to resolved within SLA">
+        <div className="flex h-full items-center gap-4">
+          <div className="h-full min-w-0 flex-1">
             <ChartBox>
               <ResponsiveContainer width="100%" height="100%">
-                <RadialBarChart
-                  data={[{ name: 'SLA', value: analytics.slaPercentage, fill: gaugeColor }]}
-                  innerRadius="72%"
-                  outerRadius="100%"
-                  startAngle={225}
-                  endAngle={-45}
-                >
-                  <PolarAngleAxis type="number" domain={[0, 100]} tick={false} angleAxisId={0} />
-                  <RadialBar dataKey="value" angleAxisId={0} background={{ fill: grid }} cornerRadius={10} isAnimationActive={false} />
-                </RadialBarChart>
+                <FunnelChart margin={{ top: 0, right: 8, bottom: 0, left: 8 }}>
+                  <RechartsTooltip contentStyle={tooltipStyle} />
+                  <Funnel dataKey="value" nameKey="name" data={funnelData} isAnimationActive={false} stroke="none">
+                    <LabelList position="center" fill="#ffffff" stroke="none" fontSize={13} fontWeight={700} dataKey="value" />
+                  </Funnel>
+                </FunnelChart>
               </ResponsiveContainer>
             </ChartBox>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{analytics.slaPercentage}%</span>
-              <span className="text-[11px] text-gray-500 dark:text-gray-400">compliant</span>
-            </div>
           </div>
-          <dl className="w-36 shrink-0 space-y-2 text-xs sm:w-44">
-            {[
-              ['SLA met', analytics.slaMet, 'text-emerald-600 dark:text-emerald-400'],
-              ['SLA breached', analytics.slaBreaches, 'text-red-600 dark:text-red-400'],
-              ['Avg time to resolve', formatDuration(analytics.avgResolutionHrs), 'text-blue-600 dark:text-blue-400'],
-              ['Top region', topRegion ? `${topRegion.name} (${topRegion.value})` : 'N/A', 'text-gray-900 dark:text-white'],
-            ].map(([label, value, color]) => (
-              <div key={label} className="flex items-baseline justify-between gap-2">
-                <dt className="text-gray-500 dark:text-gray-400">{label}</dt>
-                <dd className={`truncate text-right font-semibold tabular-nums ${color}`}>{value}</dd>
+          <dl className="w-44 shrink-0 space-y-2 text-xs sm:w-52">
+            {funnelData.map((f) => (
+              <div key={f.name} className="flex items-center justify-between gap-2">
+                <dt className="flex items-center gap-2 text-gray-600 dark:text-gray-300">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: f.fill }} />
+                  {f.name}
+                </dt>
+                <dd className="font-semibold tabular-nums text-gray-900 dark:text-white">
+                  {Math.round((f.value / analytics.total) * 100)}%
+                </dd>
               </div>
             ))}
+            <div className="my-1 border-t border-gray-100 dark:border-gray-700" />
+            <div className="flex items-baseline justify-between gap-2">
+              <dt className="text-gray-500 dark:text-gray-400">SLA breached</dt>
+              <dd className="font-semibold tabular-nums text-red-600 dark:text-red-400">{analytics.slaBreaches}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <dt className="text-gray-500 dark:text-gray-400">Avg time to resolve</dt>
+              <dd className="font-semibold tabular-nums text-blue-600 dark:text-blue-400">{formatDuration(analytics.avgResolutionHrs)}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <dt className="text-gray-500 dark:text-gray-400">Top region</dt>
+              <dd className="truncate text-right font-semibold text-gray-900 dark:text-white">
+                {topRegion ? `${topRegion.name} (${topRegion.value})` : 'N/A'}
+              </dd>
+            </div>
           </dl>
         </div>
       </Panel>
     );
 
-    panels = { volume, severity, regions, sla };
+    panels = { timing, severity, regions, lifecycle };
   }
 
   const MOBILE_TABS = [
-    { id: 'volume', label: 'Volume' },
+    { id: 'timing', label: 'Timing' },
     { id: 'severity', label: 'Severity' },
     { id: 'regions', label: 'Regions' },
-    { id: 'sla', label: 'SLA' },
+    { id: 'lifecycle', label: 'SLA' },
   ];
 
   /* ---------------------------------------------------------------- */
@@ -507,7 +552,7 @@ export default function Analytics() {
     <div
       ref={rootRef}
       style={height ? { height } : undefined}
-      className="flex min-h-0 flex-col gap-3 lg:gap-4"
+      className="flex min-h-0 flex-col gap-3 overflow-hidden lg:gap-4"
     >
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between gap-3">
@@ -516,7 +561,7 @@ export default function Analytics() {
             Analytics & KPI Insights
           </h1>
           <p className="hidden text-sm text-gray-500 dark:text-gray-400 sm:block">
-            Network breakdown, SLA tracking and regional density.
+            Alarm timing, severity, regions and SLA performance.
           </p>
         </div>
         <LiveIndicator status={status} lastUpdated={lastUpdated} />
@@ -576,10 +621,10 @@ export default function Analytics() {
 
           {isDesktop ? (
             <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
-              <div className="col-span-2 min-h-0">{panels.volume}</div>
+              <div className="col-span-2 min-h-0">{panels.timing}</div>
               <div className="min-h-0">{panels.severity}</div>
-              <div className="col-span-2 min-h-0">{panels.regions}</div>
-              <div className="min-h-0">{panels.sla}</div>
+              <div className="min-h-0">{panels.regions}</div>
+              <div className="col-span-2 min-h-0">{panels.lifecycle}</div>
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col gap-3">
