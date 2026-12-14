@@ -25,6 +25,7 @@ const ROUTE_META = {
   '/pending-jobs': { title: 'Pending Jobs', desc: 'View jobs waiting to be dispatched.' },
   '/closed-jobs': { title: 'Closed Jobs', desc: 'View resolved and archived jobs.' },
   '/admin': { title: 'Engineers', desc: 'Manage field engineers.' },
+  '/teams': { title: 'Teams', desc: 'Manage field engineering teams.' }, // <--- ADDED TEAMS META
   '/dispatchers': { title: 'Dispatchers', desc: 'Manage dispatcher accounts.' },
   '/dispatcher-activity': { title: 'Dispatcher Activity', desc: 'Monitor dispatcher actions.' },
   '/analytics': { title: 'Analytics', desc: 'View platform analytics.' },
@@ -216,10 +217,42 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     if (!window.confirm('This will overwrite the tenant\'s custom sidebar with the industry template. Continue?')) return;
     setBusy(true);
     try {
+      // 1. Call the backend to sync
       await axios.post(`${API_URL}/super-admin/tenants/${tenant.id}/custom-profile/sync-from-industry`, {}, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      flash('success', 'Re-synced from industry profile.');
+      
+      // 2. Fetch the newly synced config
+      const res = await axios.get(`${API_URL}/super-admin/tenants/${tenant.id}/custom-profile`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      
+      let newConfig = res.data.modules_config || [];
+      
+      // 3. Automatically inject Teams under Engineers if it's missing
+      const engIndex = newConfig.findIndex(m => m.key === 'engineers');
+      if (engIndex !== -1) {
+        const engModule = newConfig[engIndex];
+        const hasTeams = (engModule.submenu || []).some(s => s.path === '/teams');
+        
+        if (!hasTeams) {
+           if (!engModule.submenu) engModule.submenu = [];
+           engModule.submenu.push({
+              name: 'Teams',
+              path: '/teams',
+              title: 'Teams',
+              description: 'Manage field engineering teams.',
+              enabled: true
+           });
+        }
+      }
+      
+      // 4. Save the updated config back to the database
+      await axios.put(`${API_URL}/super-admin/tenants/${tenant.id}/custom-profile`, {
+        modules_config: newConfig,
+      }, { headers: { Authorization: `Bearer ${token}` } });
+      
+      flash('success', 'Re-synced from industry profile with Teams included.');
       await loadProfile();
     } catch (err) {
       flash('error', err.response?.data?.detail || 'Re-sync failed.');
