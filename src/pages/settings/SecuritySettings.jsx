@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Key, Shield, Clock, Eye, EyeOff, ShieldCheck, CheckCircle } from 'lucide-react';
+import { Shield, Clock, Eye, EyeOff, CheckCircle, Building, Upload, ShieldAlert, ShieldCheck, Copy } from 'lucide-react';
 import { useTheme } from '../../ThemeContext';
 
 export default function SecuritySettings() {
@@ -8,14 +8,7 @@ export default function SecuritySettings() {
   const token = localStorage.getItem('token');
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
-  // State
   const [message, setMessage] = useState({ type: '', text: '' });
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-
   const [autoLogoutTimeout, setAutoLogoutTimeout] = useState(() => localStorage.getItem('autoLogoutTimeout') || '60');
   const [savedTimeout, setSavedTimeout] = useState(() => localStorage.getItem('autoLogoutTimeout') || '60');
 
@@ -24,30 +17,43 @@ export default function SecuritySettings() {
   const [mfaCode, setMfaCode] = useState('');
   const [loading, setLoading] = useState(true);
 
+  const [companyName, setCompanyName] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [originalCompanyName, setOriginalCompanyName] = useState('');
+  const [originalLogoUrl, setOriginalLogoUrl] = useState('');
+  const [zabbixKey, setZabbixKey] = useState('');
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [savingBranding, setSavingBranding] = useState(false);
+
+  const stateRef = useRef({ companyName });
+  stateRef.current = { companyName };
+
   useEffect(() => {
-    const fetchMe = async () => {
+    const fetchAll = async () => {
       try {
-        const res = await axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
-        setMfaEnabled(res.data.mfa_enabled || false);
-      } catch (err) { console.error(err); }
-      finally { setLoading(false); }
+        const [meRes, tenantRes] = await Promise.all([
+          axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } }),
+          axios.get(`${API_URL}/tenants/me`, { headers: { Authorization: `Bearer ${token}` } }),
+        ]);
+        setMfaEnabled(meRes.data.mfa_enabled || false);
+        setCompanyName(tenantRes.data.company_name || '');
+        setOriginalCompanyName(tenantRes.data.company_name || '');
+        setLogoUrl(tenantRes.data.logo_url || '');
+        setOriginalLogoUrl(tenantRes.data.logo_url || '');
+        setZabbixKey(tenantRes.data.zabbix_api_key || '');
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
     };
-    fetchMe();
+    fetchAll();
   }, [token]);
 
   const flash = (type, text) => {
     setMessage({ type, text });
     setTimeout(() => setMessage({ type: '', text: '' }), 4000);
-  };
-
-  const handlePasswordChange = async () => {
-    setSavingPassword(true);
-    try {
-      await axios.put(`${API_URL}/auth/me/password`, { current_password: currentPassword, new_password: newPassword }, { headers: { Authorization: `Bearer ${token}` } });
-      setCurrentPassword(''); setNewPassword('');
-      flash('success', 'Password updated!');
-    } catch (err) { flash('error', err.response?.data?.detail || 'Failed to update password.'); }
-    finally { setSavingPassword(false); }
   };
 
   const handleTimeoutSave = () => {
@@ -60,34 +66,69 @@ export default function SecuritySettings() {
     try {
       const res = await axios.get(`${API_URL}/mfa/setup`, { headers: { Authorization: `Bearer ${token}` } });
       setMfaSetupData(res.data);
-    } catch (err) { flash('error', 'Failed to initiate MFA setup.'); }
+    } catch (err) {
+      flash('error', 'Failed to initiate MFA setup.');
+    }
   };
 
   const verifyMfaSetup = async () => {
     try {
       await axios.post(`${API_URL}/mfa/enable`, { code: mfaCode }, { headers: { Authorization: `Bearer ${token}` } });
-      setMfaEnabled(true); setMfaSetupData(null); setMfaCode('');
+      setMfaEnabled(true);
+      setMfaSetupData(null);
+      setMfaCode('');
       flash('success', 'MFA enabled!');
-    } catch (err) { flash('error', 'Invalid code.'); }
+    } catch (err) {
+      flash('error', 'Invalid code.');
+    }
   };
 
   const disableMfa = async () => {
-    if (!window.confirm("Disable MFA? This makes your account less secure.")) return;
+    if (!window.confirm('Disable MFA? This makes your account less secure.')) return;
     try {
       await axios.post(`${API_URL}/mfa/disable`, {}, { headers: { Authorization: `Bearer ${token}` } });
       setMfaEnabled(false);
       flash('success', 'MFA disabled.');
-    } catch (err) { flash('error', 'Failed to disable MFA.'); }
+    } catch (err) {
+      flash('error', 'Failed to disable MFA.');
+    }
+  };
+
+  const handleLogoUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 500 * 1024) return flash('error', 'Logo must be smaller than 500KB.');
+    const reader = new FileReader();
+    reader.onloadend = () => setLogoUrl(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleBrandingSave = async () => {
+    setSavingBranding(true);
+    try {
+      const meRes = await axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+      await axios.put(`${API_URL}/tenants/${meRes.data.tenant_id}`, { company_name: companyName, logo_url: logoUrl }, { headers: { Authorization: `Bearer ${token}` } });
+      localStorage.setItem('tenant_branding', JSON.stringify({ company_name: companyName, logo_url: logoUrl }));
+      setOriginalCompanyName(companyName);
+      setOriginalLogoUrl(logoUrl);
+      flash('success', 'Branding saved!');
+    } catch (err) {
+      flash('error', 'Failed to save branding.');
+    } finally {
+      setSavingBranding(false);
+    }
   };
 
   if (loading) return <div className="p-8">Loading...</div>;
-  const canChangePassword = currentPassword.length > 0 && newPassword.length >= 8;
+
+  const isApiKeyActive = !!zabbixKey;
+  const hasBrandingChanges = companyName !== originalCompanyName || logoUrl !== originalLogoUrl;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Security & MFA</h1>
-        <p className="text-gray-500 dark:text-gray-400">Manage your password, session settings, and multi-factor authentication.</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Security & Settings</h1>
+        <p className="text-gray-500 dark:text-gray-400">Manage MFA, session timeout, and company branding.</p>
       </div>
 
       {message.text && (
@@ -97,53 +138,15 @@ export default function SecuritySettings() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* SESSION */}
-        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white"><Clock size={20} /> Session</h2>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">Auto Logout Timeout</label>
-              <select value={autoLogoutTimeout} onChange={(e) => setAutoLogoutTimeout(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900">
-                <option value="5">5 minutes</option>
-                <option value="10">10 minutes</option>
-                <option value="20">20 minutes</option>
-                <option value="30">30 minutes</option>
-                <option value="60">1 hour</option>
-              </select>
-            </div>
-            <button onClick={handleTimeoutSave} disabled={autoLogoutTimeout === savedTimeout} className={`w-full py-2 rounded-lg font-bold ${autoLogoutTimeout === savedTimeout ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>{autoLogoutTimeout === savedTimeout ? 'No Changes' : 'Save Session Settings'}</button>
-          </div>
-        </div>
-
-        {/* CHANGE PASSWORD */}
-        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white"><Key size={20} /> Change Password</h2>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">Current Password</label>
-              <div className="relative">
-                <input type={showCurrentPassword ? "text" : "password"} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="w-full p-2 pr-10 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900" />
-                <button type="button" onClick={() => setShowCurrentPassword(!showCurrentPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400">{showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">New Password</label>
-              <div className="relative">
-                <input type={showNewPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full p-2 pr-10 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900" />
-                <button type="button" onClick={() => setShowNewPassword(!showNewPassword)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400">{showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-              </div>
-            </div>
-            <button onClick={handlePasswordChange} disabled={savingPassword || !canChangePassword} className={`w-full py-2 rounded-lg font-bold ${savingPassword || !canChangePassword ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>{savingPassword ? 'Updating...' : 'Update Password'}</button>
-          </div>
-        </div>
-
-        {/* MFA - RESTORED INSTRUCTIONS HERE */}
+        {/* MFA */}
         <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-2">
           <div className="flex justify-between items-start mb-4">
             <h2 className="text-xl font-bold flex items-center gap-2 text-gray-900 dark:text-white"><Shield size={20} /> Multi-Factor Authentication</h2>
-            {!mfaEnabled ? <span className="px-3 py-1 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-xs font-bold rounded-full">DISABLED</span> : <span className="px-3 py-1 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs font-bold rounded-full">ENABLED</span>}
+            {!mfaEnabled
+              ? <span className="px-3 py-1 bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-xs font-bold rounded-full">DISABLED</span>
+              : <span className="px-3 py-1 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs font-bold rounded-full">ENABLED</span>}
           </div>
-          
+
           {!mfaEnabled ? (
             <div>
               {!mfaSetupData ? (
@@ -154,20 +157,19 @@ export default function SecuritySettings() {
                     <img src={mfaSetupData.qr_code_base64} alt="MFA QR Code" className="w-40 h-40" />
                   </div>
                   <div className="flex-1">
-                    {/* RESTORED INSTRUCTIONS */}
                     <p className="text-sm text-gray-700 dark:text-gray-300 mb-4">
-                      1. Open your Authenticator app.<br/>
-                      2. Scan the QR code.<br/>
+                      1. Open your Authenticator app.<br />
+                      2. Scan the QR code.<br />
                       3. Enter the 6-digit code below to verify.
                     </p>
                     <div className="flex gap-2">
-                      <input 
-                        type="text" 
-                        placeholder="000000" 
+                      <input
+                        type="text"
+                        placeholder="000000"
                         maxLength="6"
                         value={mfaCode}
                         onChange={(e) => setMfaCode(e.target.value)}
-                        className="w-32 p-2 text-center tracking-widest text-lg font-mono rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" 
+                        className="w-32 p-2 text-center tracking-widest text-lg font-mono rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
                       />
                       <button onClick={verifyMfaSetup} disabled={mfaCode.length !== 6} className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg font-bold transition disabled:opacity-50">
                         Verify & Enable
@@ -187,6 +189,87 @@ export default function SecuritySettings() {
               </button>
             </div>
           )}
+        </div>
+
+        {/* SESSION & APPEARANCE */}
+        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white"><Clock size={20} /> Session & Appearance</h2>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Auto Logout Timeout</label>
+              <select value={autoLogoutTimeout} onChange={(e) => setAutoLogoutTimeout(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900">
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+                <option value="20">20 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="60">1 hour</option>
+              </select>
+              <p className="text-xs text-gray-500 mt-1">You will be warned 15 seconds before automatic logout.</p>
+            </div>
+            <button onClick={handleTimeoutSave} disabled={autoLogoutTimeout === savedTimeout} className={`w-full py-2 rounded-lg font-bold ${autoLogoutTimeout === savedTimeout ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>
+              {autoLogoutTimeout === savedTimeout ? 'No Changes' : 'Save Session Settings'}
+            </button>
+          </div>
+        </div>
+
+        {/* COMPANY BRANDING */}
+        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white"><Building size={20} /> Company Branding</h2>
+          <div className="space-y-4">
+            <div className="flex items-center gap-4">
+              {logoUrl
+                ? <img src={logoUrl} className="w-16 h-16 rounded-xl object-contain border-2 border-gray-200" />
+                : <div className="w-16 h-16 rounded-xl bg-gray-100 dark:bg-gray-700 flex items-center justify-center"><Building size={24} className="text-gray-400" /></div>}
+              <label className="cursor-pointer bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition">
+                <Upload size={14} /> Upload Logo
+                <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
+              </label>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Company Name</label>
+              <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900" />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Zabbix API Key</label>
+                {isApiKeyActive ? (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 uppercase tracking-wider">
+                    <ShieldCheck size={12} /> Active
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 uppercase tracking-wider">
+                    <ShieldAlert size={12} /> Revoked
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className={`relative flex-1 flex items-center px-3 py-2 rounded-lg border ${isDark ? 'bg-gray-900 border-gray-600 text-white' : 'bg-gray-50 border-gray-300 text-gray-900'}`}>
+                  <input type={showApiKey ? 'text' : 'password'} value={isApiKeyActive ? zabbixKey : '—'} readOnly className="w-full bg-transparent outline-none font-mono text-sm pr-8" />
+                  {isApiKeyActive && (
+                    <button type="button" onClick={() => setShowApiKey(!showApiKey)} className="absolute right-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
+                      {showApiKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  )}
+                </div>
+
+                {isApiKeyActive && (
+                  <button onClick={() => { navigator.clipboard.writeText(zabbixKey); setCopied(true); setTimeout(() => setCopied(false), 2000); }} className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors ${isDark ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-200 hover:bg-gray-300 text-gray-700'}`}>
+                    {copied ? <CheckCircle size={16} className="text-green-500" /> : <Copy size={16} />}
+                    {copied ? 'Copied!' : 'Copy'}
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                {isApiKeyActive ? 'Used by Zabbix to send alerts. Keep this key secret.' : 'This key has been revoked by the platform admin. Contact support to restore access.'}
+              </p>
+            </div>
+
+            <button onClick={handleBrandingSave} disabled={!hasBrandingChanges || savingBranding} className={`w-full py-2 rounded-lg font-bold ${!hasBrandingChanges ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>
+              {savingBranding ? 'Saving...' : 'Save Branding'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
