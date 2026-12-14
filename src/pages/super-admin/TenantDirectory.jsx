@@ -9,7 +9,7 @@ import * as XLSX from 'xlsx';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-const API_URL = 'https://noc-api-es41.render.com/api/v1';
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
 const TIER_STYLES = {
   starter: 'bg-indigo-500/10 text-indigo-500 ring-indigo-500/20',
