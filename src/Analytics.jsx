@@ -1,264 +1,610 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import axios from 'axios';
 import { useTheme } from './ThemeContext';
-import { useTerminology } from './TerminologyContext'; // ADDED
-import { CheckCircle, Clock, AlertTriangle, ShieldCheck, TrendingUp } from 'lucide-react';
-import { 
-  LineChart, Line, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, 
-  BarChart, Bar, CartesianGrid, PieChart, Pie, Cell, Legend 
+import { useTerminology } from './TerminologyContext';
+import {
+  TrendingUp, ShieldCheck, Clock, AlertTriangle, WifiOff, Inbox,
+} from 'lucide-react';
+import {
+  ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
+  ResponsiveContainer, RadialBarChart, RadialBar, PolarAngleAxis, Treemap,
 } from 'recharts';
 
-const COLORS = ['#ef4444', '#f97316', '#eab308', '#3b82f6', '#8b5cf6'];
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const POLL_MS = 10000; // silent background refresh
+const REQUEST_TIMEOUT_MS = 8000;
+
+// Fit-to-screen settings
+const BOTTOM_GAP = 24;
+const MIN_HEIGHT = 480;
+
+// Same severity colors as the main dashboard so they mean the same thing everywhere.
+const SEVERITY_COLORS = {
+  disaster: '#ef4444',
+  high: '#f97316',
+  average: '#eab308',
+  warning: '#3b82f6',
+};
+const FALLBACK_COLOR = '#8b5cf6';
+
+const isResolved = (s) => s === 'resolved' || s === 'closed';
+const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s);
+
+function formatDuration(hours) {
+  if (hours == null) return '—';
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}m`;
+  return `${hours.toFixed(1)}h`;
+}
+
+function useIsDesktop() {
+  const query = '(min-width: 1024px)';
+  const [matches, setMatches] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(query).matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = (e) => setMatches(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return matches;
+}
+
+/* ------------------------------------------------------------------ */
+/* Building blocks                                                     */
+/* ------------------------------------------------------------------ */
+
+function Panel({ title, subtitle, children }) {
+  return (
+    <section className="flex h-full min-h-0 flex-col rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+      <div className="shrink-0 px-4 pt-3">
+        <h2 className="truncate text-sm font-semibold text-gray-900 dark:text-white">{title}</h2>
+        {subtitle && <p className="truncate text-xs text-gray-500 dark:text-gray-400">{subtitle}</p>}
+      </div>
+      <div className="min-h-0 flex-1 p-4 pt-2">{children}</div>
+    </section>
+  );
+}
+
+function ChartBox({ children }) {
+  return (
+    <div className="relative h-full w-full">
+      <div className="absolute inset-0">{children}</div>
+    </div>
+  );
+}
+
+function EmptyChart({ label = 'No data yet' }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 text-gray-400 dark:text-gray-500">
+      <Inbox size={24} />
+      <span className="text-sm">{label}</span>
+    </div>
+  );
+}
+
+function StatCard({ icon: Icon, label, value, hint, tone, alert }) {
+  const tones = {
+    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400',
+    green: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
+    amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
+    red: 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400',
+  };
+  return (
+    <div
+      className={`flex min-w-0 items-center gap-3 rounded-xl border bg-white p-3 shadow-sm dark:bg-gray-800 ${
+        alert ? 'border-red-300 dark:border-red-500/50' : 'border-gray-200 dark:border-gray-700'
+      }`}
+    >
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}>
+        <Icon size={20} />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 sm:text-sm">{label}</p>
+        <p className="text-2xl font-bold leading-tight tabular-nums tracking-tight text-gray-900 dark:text-white">{value}</p>
+        <p className="hidden truncate text-[11px] text-gray-500 dark:text-gray-400 sm:block">{hint}</p>
+      </div>
+    </div>
+  );
+}
+
+function LiveIndicator({ status, lastUpdated }) {
+  const live = status === 'live';
+  return (
+    <div
+      className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${
+        live
+          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400'
+          : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-400'
+      }`}
+      role="status"
+    >
+      {live ? (
+        <span className="relative flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+        </span>
+      ) : (
+        <WifiOff size={13} />
+      )}
+      {live ? 'Live' : 'Connection lost, retrying'}
+      {lastUpdated && (
+        <span className="hidden tabular-nums opacity-70 sm:inline">
+          {live ? '· ' : '· last update '}
+          {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// One block of the regional treemap: darker blue means more alarms.
+function TreemapCell({ x, y, width, height, name, value, depth, max, gap }) {
+  if (depth < 1 || width <= 0 || height <= 0) return null;
+  const intensity = 0.3 + 0.7 * (value / (max || 1));
+  const showName = width > 56 && height > 30;
+  const showValue = width > 56 && height > 50;
+  return (
+    <g>
+      <rect
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        rx={6}
+        fill="#2563eb"
+        fillOpacity={intensity}
+        stroke={gap}
+        strokeWidth={3}
+      />
+      {showName && (
+        <text x={x + 10} y={y + 20} fill="#ffffff" fontSize={12} fontWeight={600}>
+          {String(name).length > Math.floor(width / 7.5) ? `${String(name).slice(0, Math.max(3, Math.floor(width / 7.5) - 1))}…` : name}
+        </text>
+      )}
+      {showValue && (
+        <text x={x + 10} y={y + 40} fill="#ffffff" fillOpacity={0.85} fontSize={18} fontWeight={700}>
+          {value}
+        </text>
+      )}
+    </g>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
 
 export default function Analytics() {
-  const { isDark } = useTheme();
-  const { t, tp } = useTerminology(); // USE HOOK
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  const theme = useTheme();
+  const isDark = theme?.isDark ?? true;
+  const { tp } = useTerminology();
+  const isDesktop = useIsDesktop();
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const res = await axios.get(`${API_URL}/tickets/`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-        setTickets(res.data || []);
-      } catch (err) {
-        console.error("Failed to fetch tickets", err);
-      } finally {
-        setLoading(false);
-      }
+  const [tickets, setTickets] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState('live');
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [mobileTab, setMobileTab] = useState('volume');
+  const [height, setHeight] = useState(null);
+
+  const token = localStorage.getItem('token');
+  const rootRef = useRef(null);
+  const snapshot = useRef('');
+  const failures = useRef(0);
+
+  /* ---------- fit the page to the visible screen ---------- */
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (!rootRef.current) return;
+      const top = Math.max(0, rootRef.current.getBoundingClientRect().top);
+      const viewport = window.visualViewport?.height ?? window.innerHeight;
+      setHeight(Math.max(MIN_HEIGHT, Math.floor(viewport - top - BOTTOM_GAP)));
     };
-    fetchData();
-    const interval = setInterval(fetchData, 10000);
-    return () => clearInterval(interval);
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
   }, []);
 
+  /* ---------- silent refresh ---------- */
+  const refresh = useCallback(async (signal) => {
+    try {
+      const res = await axios.get(`${API_URL}/tickets/`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: REQUEST_TIMEOUT_MS,
+        signal,
+      });
+      const next = res.data || [];
+      const json = JSON.stringify(next);
+      if (json !== snapshot.current) { // redraw only when something changed
+        snapshot.current = json;
+        setTickets(next);
+      }
+      failures.current = 0;
+      setStatus('live');
+      setLastUpdated(new Date());
+      setLoaded(true);
+    } catch (err) {
+      if (axios.isCancel(err)) return;
+      failures.current += 1;
+      console.error('Failed to fetch tickets', err);
+      if (failures.current >= 2) setStatus('offline');
+      setLoaded(true);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer;
+    const controller = new AbortController();
+    const tick = async () => {
+      if (cancelled) return;
+      if (!document.hidden) await refresh(controller.signal);
+      if (!cancelled) timer = setTimeout(tick, POLL_MS);
+    };
+    tick();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [refresh]);
+
+  /* ---------- analytics ---------- */
   const analytics = useMemo(() => {
-    if (!tickets || tickets.length === 0) return null;
+    if (!tickets.length) return null;
 
-    let totalTickets = tickets.length;
     let slaMet = 0;
-    let totalResolutionTimeMs = 0;
-    let validResolutionTimes = 0;
+    let slaBreaches = 0;
+    let resolvedCount = 0;
+    let totalResolutionMs = 0;
+    let validResolutions = 0;
+    const regions = new Map();
+    const severities = new Map();
+    const days = new Map();
 
-    const regionData = [];
-    const severityData = [];
-    const trendDataObj = {};
+    tickets.forEach((tk) => {
+      if (tk.sla_breached) slaBreaches += 1; else slaMet += 1;
 
-    tickets.forEach(t => {
-      if (!t.sla_breached) slaMet++;
-
-      if ((t.status === 'resolved' || t.status === 'closed') && t.created_at && t.resolved_at) {
-        const created = new Date(t.created_at).getTime();
-        const resolved = new Date(t.resolved_at).getTime();
-        if (resolved > created) {
-          totalResolutionTimeMs += (resolved - created);
-          validResolutionTimes++;
+      const resolved = isResolved(tk.status);
+      if (resolved) resolvedCount += 1;
+      if (resolved && tk.created_at && tk.resolved_at) {
+        const created = new Date(tk.created_at).getTime();
+        const done = new Date(tk.resolved_at).getTime();
+        if (done > created) {
+          totalResolutionMs += done - created;
+          validResolutions += 1;
         }
       }
 
-      const rawRegion = t.region || t.customer_region || 'Unknown';
-      const cleanRegion = rawRegion.replace(' Region', '').trim();
-      const existingRegion = regionData.find(item => item.name === cleanRegion);
-      if (existingRegion) existingRegion.value += 1; 
-      else regionData.push({ name: cleanRegion, value: 1 });
+      const region = String(tk.region || tk.customer_region || 'Unknown').replace(' Region', '').trim() || 'Unknown';
+      regions.set(region, (regions.get(region) || 0) + 1);
 
-      const sev = t.severity || 'WARNING';
-      const existingSev = severityData.find(item => item.name === sev);
-      if (existingSev) existingSev.value += 1; 
-      else severityData.push({ name: sev, value: 1 });
+      const sevKey = String(tk.severity || 'warning').toLowerCase();
+      severities.set(sevKey, (severities.get(sevKey) || 0) + 1);
 
-      const date = new Date(t.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-      trendDataObj[date] = (trendDataObj[date] || 0) + 1;
+      const d = new Date(tk.created_at);
+      if (!Number.isNaN(d.getTime())) {
+        const key = d.toISOString().slice(0, 10);
+        days.set(key, (days.get(key) || 0) + 1);
+      }
     });
 
-    const slaPercentage = Math.round((slaMet / totalTickets) * 100);
-    const avgResolutionHrs = validResolutionTimes > 0 
-      ? (totalResolutionTimeMs / validResolutionTimes / (1000 * 60 * 60)).toFixed(1) 
-      : 0;
+    const total = tickets.length;
+    const slaPercentage = Math.round((slaMet / total) * 100);
+    const avgResolutionHrs = validResolutions > 0 ? totalResolutionMs / validResolutions / 3600000 : null;
 
-    const formattedRegionData = regionData.sort((a, b) => b.value - a.value);
-    const formattedSeverityData = severityData.sort((a, b) => b.value - a.value);
-    const formattedTrendData = Object.keys(trendDataObj)
-      .map(date => ({ date, alerts: trendDataObj[date] }))
-      .reverse();
+    const regionData = [...regions.entries()]
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+
+    const severityData = [...severities.entries()]
+      .map(([key, value]) => ({
+        name: capitalize(key),
+        value,
+        fill: SEVERITY_COLORS[key] || FALLBACK_COLOR,
+      }))
+      .sort((a, b) => b.value - a.value);
+
+    const sortedDays = [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-14);
+    const volumeData = sortedDays.map(([key, alarms], i) => {
+      const window3 = sortedDays.slice(Math.max(0, i - 2), i + 1).map(([, v]) => v);
+      const avg = window3.reduce((s, v) => s + v, 0) / window3.length;
+      return {
+        date: new Date(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+        alarms,
+        average: Math.round(avg * 10) / 10,
+      };
+    });
 
     return {
-      totalTickets,
+      total,
+      resolvedCount,
+      openCount: total - resolvedCount,
+      slaMet,
+      slaBreaches,
       slaPercentage,
       avgResolutionHrs,
-      slaBreaches: totalTickets - Math.round(totalTickets * slaPercentage / 100),
-      regionData: formattedRegionData,
-      severityData: formattedSeverityData,
-      trendData: formattedTrendData
+      validResolutions,
+      regionData,
+      severityData,
+      volumeData,
     };
   }, [tickets]);
 
-  if (loading) {
-    return <div className="p-8 text-center text-gray-500 animate-pulse text-lg">Loading Analytics...</div>;
-  }
-
-  if (!analytics) {
-    return <div className="p-8 text-center text-gray-500">No {tp('tickets').toLowerCase()} available to generate analytics.</div>;
-  }
-
-  const tooltipStyle = { 
-    backgroundColor: isDark ? '#1f2937' : '#fff', 
-    borderColor: isDark ? '#374151' : '#e5e7eb', 
-    color: isDark ? '#fff' : '#000',
-    borderRadius: '8px'
+  /* ---------- chart styling ---------- */
+  const axis = isDark ? '#9ca3af' : '#6b7280';
+  const grid = isDark ? '#374151' : '#e5e7eb';
+  const surface = isDark ? '#1f2937' : '#ffffff';
+  const tooltipStyle = {
+    backgroundColor: isDark ? '#111827' : '#ffffff',
+    border: `1px solid ${grid}`,
+    borderRadius: 8,
+    color: isDark ? '#f9fafb' : '#111827',
+    fontSize: 12,
+    boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
   };
 
-  return (
-    <div className="flex flex-col h-[calc(100vh-130px)] overflow-y-auto pr-2 pb-8">
-      <div className="mb-6 shrink-0">
-        <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">Analytics & KPI Insights</h1>
-        <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Full network breakdown, SLA tracking, and regional heatmaps.</p>
-      </div>
+  /* ---------- panels ---------- */
+  let panels = null;
+  if (analytics) {
+    const gaugeColor = analytics.slaPercentage >= 95 ? '#10b981' : analytics.slaPercentage >= 85 ? '#f59e0b' : '#ef4444';
+    const severityTotal = analytics.severityData.reduce((s, x) => s + x.value, 0);
+    const topRegion = analytics.regionData[0];
+    const treemapData = analytics.regionData.slice(0, 12).map((r) => ({ name: r.name, size: r.value }));
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 shrink-0">
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Total Alarms</p>
-            <h3 className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{analytics.totalTickets}</h3>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
-            <TrendingUp size={24} />
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">SLA Compliance</p>
-            <h3 className="text-3xl font-bold text-green-600 dark:text-green-400 mt-1">{analytics.slaPercentage}%</h3>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400">
-            <ShieldCheck size={24} />
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Avg Resolution</p>
-            <h3 className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{analytics.avgResolutionHrs}<span className="text-lg text-gray-500">h</span></h3>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center text-orange-600 dark:text-orange-400">
-            <Clock size={24} />
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">SLA Breaches</p>
-            <h3 className="text-3xl font-bold text-red-600 dark:text-red-400 mt-1">{analytics.slaBreaches}</h3>
-          </div>
-          <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400">
-            <AlertTriangle size={24} />
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        
-        <div className="lg:col-span-2 p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-          <div className="flex items-center gap-2 mb-6">
-            <TrendingUp className="text-blue-500" size={20} />
-            <h2 className="text-base md:text-lg font-bold text-gray-900 dark:text-white">Alarm Trends</h2>
-          </div>
-          <div className="h-72">
+    const volume = (
+      <Panel title="Daily alarm volume" subtitle="Columns show alarms per day, the line is the 3-day average">
+        {analytics.volumeData.length === 0 ? <EmptyChart /> : (
+          <ChartBox>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={analytics.trendData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={isDark ? "#374151" : "#e5e7eb"} />
-                <XAxis dataKey="date" stroke={isDark ? "#9ca3af" : "#4b5563"} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
-                <YAxis stroke={isDark ? "#9ca3af" : "#4b5563"} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} allowDecimals={false} />
-                <RechartsTooltip contentStyle={tooltipStyle} itemStyle={{ color: '#3b82f6' }} />
-                <Line type="monotone" dataKey="alerts" name="Alarms" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6' }} activeDot={{ r: 8 }} />
-              </LineChart>
+              <ComposedChart data={analytics.volumeData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={grid} />
+                <XAxis dataKey="date" stroke={axis} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis stroke={axis} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <RechartsTooltip contentStyle={tooltipStyle} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)' }} />
+                <Bar dataKey="alarms" name="Alarms" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false} />
+                <Line
+                  type="monotone"
+                  dataKey="average"
+                  name="3-day average"
+                  stroke="#f59e0b"
+                  strokeWidth={2.5}
+                  dot={false}
+                  activeDot={{ r: 5 }}
+                  isAnimationActive={false}
+                />
+              </ComposedChart>
             </ResponsiveContainer>
-          </div>
-        </div>
+          </ChartBox>
+        )}
+      </Panel>
+    );
 
-        <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-          <h2 className="text-base md:text-lg font-bold mb-6 text-gray-900 dark:text-white">Alarms by Severity</h2>
-          <div className="h-72 flex flex-col items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
+    const severity = (
+      <Panel title="Alarms by severity" subtitle="Each ring is a severity, filled by its share">
+        <div className="flex h-full items-center gap-3">
+          <div className="relative h-full min-w-0 flex-1">
+            <ChartBox>
+              <ResponsiveContainer width="100%" height="100%">
+                <RadialBarChart
                   data={analytics.severityData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={90}
-                  paddingAngle={5}
-                  dataKey="value"
+                  innerRadius="25%"
+                  outerRadius="100%"
+                  startAngle={90}
+                  endAngle={-270}
+                  barGap={3}
                 >
-                  {analytics.severityData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <RechartsTooltip contentStyle={tooltipStyle} />
-                <Legend verticalAlign="bottom" height={36} iconType="circle" />
-              </PieChart>
-            </ResponsiveContainer>
+                  <PolarAngleAxis type="number" domain={[0, severityTotal]} tick={false} angleAxisId={0} />
+                  <RadialBar
+                    dataKey="value"
+                    angleAxisId={0}
+                    background={{ fill: grid }}
+                    cornerRadius={8}
+                    isAnimationActive={false}
+                  />
+                  <RechartsTooltip contentStyle={tooltipStyle} />
+                </RadialBarChart>
+              </ResponsiveContainer>
+            </ChartBox>
           </div>
+          <ul className="w-28 shrink-0 space-y-2 sm:w-32">
+            {analytics.severityData.map((s) => (
+              <li key={s.name} className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-2 text-gray-600 dark:text-gray-300">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.fill }} />
+                  {s.name}
+                </span>
+                <span className="font-semibold tabular-nums text-gray-900 dark:text-white">
+                  {s.value}
+                  <span className="ml-1 font-normal text-gray-400">{Math.round((s.value / severityTotal) * 100)}%</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
+      </Panel>
+    );
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-          <h2 className="text-base md:text-lg font-bold mb-6 text-gray-900 dark:text-white">Regional Alarm Density</h2>
-          <div className="h-72">
+    const regions = (
+      <Panel title="Regional alarm density" subtitle="Larger, darker blocks mean more alarms">
+        {treemapData.length === 0 ? <EmptyChart /> : (
+          <ChartBox>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={analytics.regionData} layout="vertical" margin={{ left: 20, right: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={isDark ? "#374151" : "#e5e7eb"} />
-                <XAxis type="number" stroke={isDark ? "#9ca3af" : "#4b5563"} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} allowDecimals={false} />
-                <YAxis dataKey="name" type="category" stroke={isDark ? "#9ca3af" : "#4b5563"} width={90} tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
-                <RechartsTooltip contentStyle={tooltipStyle} cursor={{ fill: isDark ? '#374151' : '#f3f4f6' }} />
-                <Bar dataKey="value" name="Alarms" fill="#8b5cf6" radius={[0, 4, 4, 0]} barSize={20} />
-              </BarChart>
+              <Treemap
+                data={treemapData}
+                dataKey="size"
+                nameKey="name"
+                isAnimationActive={false}
+                content={<TreemapCell max={topRegion?.value} gap={surface} />}
+              >
+                <RechartsTooltip contentStyle={tooltipStyle} />
+              </Treemap>
             </ResponsiveContainer>
-          </div>
-        </div>
+          </ChartBox>
+        )}
+      </Panel>
+    );
 
-        <div className="p-4 md:p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-          <h2 className="text-base md:text-lg font-bold mb-6 text-gray-900 dark:text-white">Performance Breakdown</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase text-gray-500 border-b border-gray-200 dark:border-gray-700">
-                <tr>
-                  <th className="pb-3 font-semibold">Metric</th>
-                  <th className="pb-3 text-right font-semibold">Value</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
-                <tr>
-                  <td className="py-4 text-gray-600 dark:text-gray-400">Total Alarms</td>
-                  <td className="py-4 text-right font-bold text-gray-900 dark:text-white">{analytics.totalTickets}</td>
-                </tr>
-                <tr>
-                  <td className="py-4 text-gray-600 dark:text-gray-400">SLA Met</td>
-                  <td className="py-4 text-right font-bold text-green-500">{Math.round(analytics.totalTickets * analytics.slaPercentage / 100)}</td>
-                </tr>
-                <tr>
-                  <td className="py-4 text-gray-600 dark:text-gray-400">SLA Breached</td>
-                  <td className="py-4 text-right font-bold text-red-500">{analytics.slaBreaches}</td>
-                </tr>
-                <tr>
-                  <td className="py-4 text-gray-600 dark:text-gray-400">Avg Time to Resolve</td>
-                  <td className="py-4 text-right font-bold text-blue-500">{analytics.avgResolutionHrs} hours</td>
-                </tr>
-                <tr>
-                  <td className="py-4 text-gray-600 dark:text-gray-400">Top Region</td>
-                  <td className="py-4 text-right font-bold text-gray-900 dark:text-white">
-                    {analytics.regionData[0]?.name || 'N/A'} ({analytics.regionData[0]?.value || 0})
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+    const sla = (
+      <Panel title="SLA & performance" subtitle="Compliance across all alarms">
+        <div className="flex h-full items-center gap-3">
+          <div className="relative h-full min-w-0 flex-1">
+            <ChartBox>
+              <ResponsiveContainer width="100%" height="100%">
+                <RadialBarChart
+                  data={[{ name: 'SLA', value: analytics.slaPercentage, fill: gaugeColor }]}
+                  innerRadius="72%"
+                  outerRadius="100%"
+                  startAngle={225}
+                  endAngle={-45}
+                >
+                  <PolarAngleAxis type="number" domain={[0, 100]} tick={false} angleAxisId={0} />
+                  <RadialBar dataKey="value" angleAxisId={0} background={{ fill: grid }} cornerRadius={10} isAnimationActive={false} />
+                </RadialBarChart>
+              </ResponsiveContainer>
+            </ChartBox>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{analytics.slaPercentage}%</span>
+              <span className="text-[11px] text-gray-500 dark:text-gray-400">compliant</span>
+            </div>
           </div>
+          <dl className="w-36 shrink-0 space-y-2 text-xs sm:w-44">
+            {[
+              ['SLA met', analytics.slaMet, 'text-emerald-600 dark:text-emerald-400'],
+              ['SLA breached', analytics.slaBreaches, 'text-red-600 dark:text-red-400'],
+              ['Avg time to resolve', formatDuration(analytics.avgResolutionHrs), 'text-blue-600 dark:text-blue-400'],
+              ['Top region', topRegion ? `${topRegion.name} (${topRegion.value})` : 'N/A', 'text-gray-900 dark:text-white'],
+            ].map(([label, value, color]) => (
+              <div key={label} className="flex items-baseline justify-between gap-2">
+                <dt className="text-gray-500 dark:text-gray-400">{label}</dt>
+                <dd className={`truncate text-right font-semibold tabular-nums ${color}`}>{value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
+      </Panel>
+    );
+
+    panels = { volume, severity, regions, sla };
+  }
+
+  const MOBILE_TABS = [
+    { id: 'volume', label: 'Volume' },
+    { id: 'severity', label: 'Severity' },
+    { id: 'regions', label: 'Regions' },
+    { id: 'sla', label: 'SLA' },
+  ];
+
+  /* ---------------------------------------------------------------- */
+  return (
+    <div
+      ref={rootRef}
+      style={height ? { height } : undefined}
+      className="flex min-h-0 flex-col gap-3 lg:gap-4"
+    >
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-bold tracking-tight text-gray-900 dark:text-white lg:text-2xl">
+            Analytics & KPI Insights
+          </h1>
+          <p className="hidden text-sm text-gray-500 dark:text-gray-400 sm:block">
+            Network breakdown, SLA tracking and regional density.
+          </p>
+        </div>
+        <LiveIndicator status={status} lastUpdated={lastUpdated} />
       </div>
+
+      {!loaded ? (
+        <div aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-3 lg:gap-4">
+          <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-[68px] animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800" />
+            ))}
+          </div>
+          <div className="min-h-0 flex-1 animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800" />
+        </div>
+      ) : !analytics ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 text-center dark:border-gray-700">
+          <Inbox size={32} className="text-gray-400" />
+          <p className="mt-3 font-semibold text-gray-900 dark:text-white">Nothing to analyze yet</p>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            No {tp('tickets').toLowerCase()} available to generate analytics.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* KPI cards */}
+          <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            <StatCard
+              icon={TrendingUp}
+              tone="blue"
+              label="Total Alarms"
+              value={analytics.total}
+              hint={`${analytics.openCount} open · ${analytics.resolvedCount} resolved`}
+            />
+            <StatCard
+              icon={ShieldCheck}
+              tone="green"
+              label="SLA Compliance"
+              value={`${analytics.slaPercentage}%`}
+              hint={`${analytics.slaMet} of ${analytics.total} within SLA`}
+            />
+            <StatCard
+              icon={Clock}
+              tone="amber"
+              label="Avg Resolution"
+              value={formatDuration(analytics.avgResolutionHrs)}
+              hint={analytics.validResolutions ? `Across ${analytics.validResolutions} resolved` : 'No resolved alarms yet'}
+            />
+            <StatCard
+              icon={AlertTriangle}
+              tone="red"
+              label="SLA Breaches"
+              value={analytics.slaBreaches}
+              hint={analytics.slaBreaches ? 'Needs attention' : 'All within SLA'}
+              alert={analytics.slaBreaches > 0}
+            />
+          </div>
+
+          {isDesktop ? (
+            <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
+              <div className="col-span-2 min-h-0">{panels.volume}</div>
+              <div className="min-h-0">{panels.severity}</div>
+              <div className="col-span-2 min-h-0">{panels.regions}</div>
+              <div className="min-h-0">{panels.sla}</div>
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col gap-3">
+              <div role="tablist" aria-label="Analytics sections" className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
+                {MOBILE_TABS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    aria-selected={mobileTab === tab.id}
+                    onClick={() => setMobileTab(tab.id)}
+                    className={`flex-1 rounded-md px-2 py-1.5 text-sm font-medium transition ${
+                      mobileTab === tab.id
+                        ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
+                        : 'text-gray-500 dark:text-gray-400'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <div className="min-h-0 flex-1">{panels[mobileTab]}</div>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
