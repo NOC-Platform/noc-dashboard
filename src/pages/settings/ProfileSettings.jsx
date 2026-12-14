@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { User, Upload, CheckCircle, Camera, Type, Sun, Moon } from 'lucide-react';
+import { User, CheckCircle, Camera, Type, Sun, Moon, Upload } from 'lucide-react';
 import { useTheme } from '../../ThemeContext';
 
 export default function ProfileSettings() {

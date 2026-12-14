@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { CheckCircle, AlertCircle, Wrench, Palette, Shield, Mail, Settings as SettingsIcon, Copy, ExternalLink, Calendar, AlertOctagon, Zap, Lock, Wifi, Search } from 'lucide-react';
+import { CheckCircle, AlertCircle, Wrench, Palette, Shield, Mail, Settings as SettingsIcon, Copy, ExternalLink, Calendar, AlertOctagon, Zap, Lock, Wifi, Search, CreditCard, Plus, Trash2, Save } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -18,7 +18,56 @@ const TABS = [
   { id: 'contact', label: 'Contact and social', Icon: Mail, about: 'How each tenant’s users can reach them.' },
   { id: 'branding', label: 'Branding', Icon: Palette, about: 'Colours for each tenant, with a readability check.' },
   { id: 'signin', label: 'Sign-in screens', Icon: Shield, about: 'Branded sign-in links for tenants.' },
+  { id: 'subscription', label: 'Subscription Plans', Icon: CreditCard, about: 'Pricing and features for each tier.' },
   { id: 'related', label: 'Maintenance', Icon: Wrench, about: 'Take the platform offline and tell people why.' },
+];
+
+const DEFAULT_PLANS = [
+  {
+    key: 'starter', name: 'Starter', price: 199,
+    features: [
+      'Up to 5 users',
+      '1 Monitoring Integration (Zabbix)',
+      'Basic Alert Ingestion',
+      'Standard Ticketing',
+      'Basic Analytics Dashboard',
+      'Email Notifications',
+      '7-day audit log retention',
+    ],
+    max_users: 5, max_integrations: 1, sla_hours: 24,
+  },
+  {
+    key: 'growth', name: 'Growth', price: 499,
+    features: [
+      'Up to 20 users',
+      '3 Monitoring Integrations',
+      'Advanced Alert Routing',
+      'SLA Breach Automation',
+      'Team Management',
+      'Performance Analytics',
+      'Email & SMS Notifications',
+      '30-day audit log retention',
+      'Priority Email Support',
+    ],
+    max_users: 20, max_integrations: 3, sla_hours: 8,
+  },
+  {
+    key: 'enterprise', name: 'Enterprise', price: 999,
+    features: [
+      'Unlimited users',
+      'Unlimited integrations',
+      'Custom Industry Profiles',
+      'Advanced SLA & Escalation Rules',
+      'Team Management + Lead Assignment',
+      'Custom Branding & Login Page',
+      'Full Analytics & KPI Reports',
+      'All Notifications (Email, SMS, Webhook)',
+      '365-day audit log retention',
+      'Dedicated Account Manager',
+      'Priority 24/7 Support',
+    ],
+    max_users: -1, max_integrations: -1, sla_hours: 2,
+  },
 ];
 
 const BRAND_COLOR_FIELDS = [
@@ -130,6 +179,8 @@ export default function PlatformSettingsConfig() {
   const [savingBrand, setSavingBrand] = useState(false);
   const [savingContact, setSavingContact] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [plans, setPlans] = useState(DEFAULT_PLANS);
+  const [savingPlans, setSavingPlans] = useState(false);
 
   const token = localStorage.getItem('super_admin_token');
   const auth = { headers: { Authorization: `Bearer ${token}` } };
@@ -152,6 +203,11 @@ export default function PlatformSettingsConfig() {
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
     })();
+    // Load plans from localStorage (for now)
+    try {
+      const saved = localStorage.getItem('platform_subscription_plans');
+      if (saved) setPlans(JSON.parse(saved));
+    } catch {}
   }, [token]);
 
   const flash = (type, text) => {
@@ -176,6 +232,39 @@ export default function PlatformSettingsConfig() {
       flash('success', 'Settings saved');
     } catch { flash('error', 'Failed to save settings.'); }
     finally { setSaving(false); }
+  };
+
+  const handleSavePlans = () => {
+    setSavingPlans(true);
+    try {
+      localStorage.setItem('platform_subscription_plans', JSON.stringify(plans));
+      flash('success', 'Subscription plans saved!');
+    } catch {
+      flash('error', 'Failed to save plans.');
+    } finally {
+      setSavingPlans(false);
+    }
+  };
+
+  const updatePlan = (key, field, value) => {
+    setPlans(plans.map(p => p.key === key ? { ...p, [field]: value } : p));
+  };
+
+  const updatePlanFeature = (key, index, value) => {
+    setPlans(plans.map(p => {
+      if (p.key !== key) return p;
+      const features = [...p.features];
+      features[index] = value;
+      return { ...p, features };
+    }));
+  };
+
+  const addPlanFeature = (key) => {
+    setPlans(plans.map(p => p.key === key ? { ...p, features: [...p.features, ''] } : p));
+  };
+
+  const removePlanFeature = (key, index) => {
+    setPlans(plans.map(p => p.key === key ? { ...p, features: p.features.filter((_, i) => i !== index) } : p));
   };
 
   const handleSelectTenant = (tenant) => {
@@ -359,6 +448,62 @@ export default function PlatformSettingsConfig() {
                 </div>
               </Panel>
             )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'subscription' && (
+        <div className="space-y-6">
+          <Panel ui={ui} title="Subscription Plans" about="Set pricing, features, and limits for each tier. Tenants see these plans on their Subscription page.">
+            <div className="space-y-6">
+              {plans.map((plan) => (
+                <div key={plan.key} className={`rounded-lg border p-5 ${ui.card}`}>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Plan Name</label>
+                      <input type="text" value={plan.name} onChange={(e) => updatePlan(plan.key, 'name', e.target.value)} className={ui.input} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Price (USD / month)</label>
+                      <input type="number" value={plan.price} onChange={(e) => updatePlan(plan.key, 'price', parseFloat(e.target.value) || 0)} className={ui.input} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Max Users (-1 = unlimited)</label>
+                      <input type="number" value={plan.max_users} onChange={(e) => updatePlan(plan.key, 'max_users', parseInt(e.target.value) || 0)} className={ui.input} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-500 mb-1">Max Integrations (-1 = unlimited)</label>
+                      <input type="number" value={plan.max_integrations} onChange={(e) => updatePlan(plan.key, 'max_integrations', parseInt(e.target.value) || 0)} className={ui.input} />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-sm font-medium">Features</label>
+                      <button onClick={() => addPlanFeature(plan.key)} className="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1">
+                        <Plus size={12} /> Add Feature
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      {plan.features.map((feature, index) => (
+                        <div key={index} className="flex gap-2 items-center">
+                          <input type="text" value={feature} onChange={(e) => updatePlanFeature(plan.key, index, e.target.value)} className={`${ui.input} flex-1`} placeholder="Feature description" />
+                          <button onClick={() => removePlanFeature(plan.key, index)} className="p-2 rounded text-red-500 hover:bg-red-500/10">
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Panel>
+          <div className="flex justify-end">
+            <Button busy={savingPlans} onClick={handleSavePlans}><Save size={16} /> Save Subscription Plans</Button>
+          </div>
+          <div className={`p-4 rounded-lg border text-sm ${ui.soft} ${ui.line}`}>
+            <strong>Note:</strong> Plans are currently saved to browser storage. To make them sync across all tenants, we'll need to add a backend endpoint to store them in the database. Let me know if you want that.
           </div>
         </div>
       )}
