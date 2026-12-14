@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { UserPlus, Search, Power, PowerOff, Trash2, Edit, X, CheckCircle, AlertCircle } from 'lucide-react';
-import { useTerminology } from '../../TerminologyContext'; // ADDED
+import { UserPlus, Search, Power, PowerOff, Trash2, Edit, X, CheckCircle, AlertCircle, Lock } from 'lucide-react';
+import { useTerminology } from '../../TerminologyContext';
 
 export default function DispatcherManagement() {
-  const { t, tp } = useTerminology(); // USE HOOK
+  const { t, tp } = useTerminology();
   const [dispatchers, setDispatchers] = useState([]);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -13,9 +13,13 @@ export default function DispatcherManagement() {
 
   const [form, setForm] = useState({ full_name: '', email: '', phone: '', password: '' });
 
+  // Plan limit state
+  const [maxUsers, setMaxUsers] = useState(null); // null = no limit known yet
+  const [planName, setPlanName] = useState('');
+
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
-  
+
   const messageTimer = useRef(null);
 
   const fetchDispatchers = async () => {
@@ -29,8 +33,24 @@ export default function DispatcherManagement() {
     }
   };
 
+  const fetchPlan = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/tenants/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const plan = res.data.subscription_plan;
+      if (plan) {
+        setMaxUsers(plan.max_users);
+        setPlanName(plan.name);
+      }
+    } catch (err) {
+      console.error('Failed to fetch plan:', err);
+    }
+  };
+
   useEffect(() => {
     fetchDispatchers();
+    fetchPlan();
     const interval = setInterval(fetchDispatchers, 5000);
     return () => clearInterval(interval);
   }, []);
@@ -49,7 +69,13 @@ export default function DispatcherManagement() {
     }, 5000);
   };
 
+  const atLimit = maxUsers !== null && maxUsers > 0 && dispatchers.length >= maxUsers;
+
   const openCreateModal = () => {
+    if (atLimit) {
+      showMessage('error', `Your ${planName || 'current'} plan allows up to ${maxUsers} ${t('dispatcher', 'dispatcher').toLowerCase()}s. Upgrade to add more.`);
+      return;
+    }
     setEditingId(null);
     setForm({ full_name: '', email: '', phone: '', password: '' });
     setShowModal(true);
@@ -68,7 +94,7 @@ export default function DispatcherManagement() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (messageTimer.current) clearTimeout(messageTimer.current);
     setMessage({ type: '', text: '' });
 
@@ -76,7 +102,6 @@ export default function DispatcherManagement() {
       if (editingId) {
         const payload = { ...form };
         if (!payload.password) delete payload.password;
-        
         await axios.put(`${API_URL}/dispatchers/${editingId}`, payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -92,13 +117,11 @@ export default function DispatcherManagement() {
     } catch (err) {
       let errorMsg = 'Operation failed';
       const detail = err.response?.data?.detail;
-      
       if (typeof detail === 'string') {
         errorMsg = detail;
       } else if (Array.isArray(detail) && detail.length > 0) {
         errorMsg = detail[0].msg || JSON.stringify(detail[0]);
       }
-      
       showMessage('error', errorMsg);
       console.error(err);
     }
@@ -138,9 +161,27 @@ export default function DispatcherManagement() {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">{t('dispatcher', 'Dispatcher')} Management</h1>
           <p className="text-gray-500 dark:text-gray-400">Create, edit, suspend, or delete {t('dispatcher', 'dispatcher').toLowerCase()} accounts.</p>
+          {maxUsers !== null && maxUsers > 0 && (
+            <p className={`text-xs mt-1 ${atLimit ? 'text-orange-500 font-bold' : 'text-gray-500'}`}>
+              {dispatchers.length} / {maxUsers} used on {planName || 'current'} plan
+              {atLimit && ' — upgrade to add more'}
+            </p>
+          )}
+          {maxUsers === -1 && (
+            <p className="text-xs mt-1 text-emerald-500 font-bold">Unlimited users on {planName}</p>
+          )}
         </div>
-        <button onClick={openCreateModal} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2">
-          <UserPlus size={16} /> Add {t('dispatcher', 'Dispatcher')}
+        <button
+          onClick={openCreateModal}
+          disabled={atLimit}
+          title={atLimit ? `Plan limit reached (${maxUsers} users)` : ''}
+          className={`px-4 py-2 rounded-lg font-medium flex items-center gap-2 ${
+            atLimit
+              ? 'bg-gray-300 dark:bg-gray-700 text-gray-500 cursor-not-allowed'
+              : 'bg-blue-600 hover:bg-blue-500 text-white'
+          }`}
+        >
+          {atLimit ? <Lock size={16} /> : <UserPlus size={16} />} Add {t('dispatcher', 'Dispatcher')}
         </button>
       </div>
 
@@ -212,7 +253,7 @@ export default function DispatcherManagement() {
                 <X size={20} />
               </button>
             </div>
-            
+
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Full Name</label>
@@ -232,7 +273,7 @@ export default function DispatcherManagement() {
                 </label>
                 <input type="password" required={!editingId} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
               </div>
-              
+
               <div className="pt-4 flex justify-end gap-3">
                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 font-medium">
                   Cancel

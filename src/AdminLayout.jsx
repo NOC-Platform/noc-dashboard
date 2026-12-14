@@ -59,6 +59,8 @@ export default function AdminLayout({ children }) {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
   const { t } = useTerminology();
+  const [planModules, setPlanModules] = useState(null);
+  const [planInfo, setPlanInfo] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -92,7 +94,6 @@ export default function AdminLayout({ children }) {
           const industryModules = data.industry_profile?.enabled_modules;
           const finalEnabled = [];
 
-          // 1. Build the enabled list
           if (Array.isArray(customCfg) && customCfg.length > 0) {
             setModulesConfig(customCfg);
             customCfg.filter(m => m.enabled).forEach(m => finalEnabled.push(m.key));
@@ -101,12 +102,18 @@ export default function AdminLayout({ children }) {
             industryModules.forEach(m => finalEnabled.push(m));
           }
 
-          // 2. SAFETY NET: If "teams" is checked in the Industry but missing from the nested Config, force it into the enabled list.
           if (industryModules?.includes('teams') && !finalEnabled.includes('teams')) {
             finalEnabled.push('teams');
           }
 
           setEnabledModules(finalEnabled);
+
+          // ─── NEW: Extract subscription plan ───
+          const plan = data.subscription_plan;
+          if (plan) {
+            setPlanInfo(plan);
+            setPlanModules(plan.allowed_modules || null);
+          }
         }
       } catch (err) { console.error('Failed tenant:', err); }
     })();
@@ -169,7 +176,6 @@ export default function AdminLayout({ children }) {
     const allMeta = { ...MODULE_META, ...customMeta };
     let navItems = [];
 
-    // 1. If we have a modulesConfig, build it
     if (modulesConfig.length > 0) {
       navItems = modulesConfig
         .filter(m => m.enabled)
@@ -179,9 +185,9 @@ export default function AdminLayout({ children }) {
 
           const customName = m.custom_name || meta.name;
           let finalPath = meta.custom ? `/custom/${m.key}` : (getRoutesForModule(m.key)[0]?.path || '/dashboard');
-          
+
           if (m.key === 'teams' || m.custom_name?.toLowerCase() === 'teams') {
-             finalPath = '/teams';
+            finalPath = '/teams';
           }
 
           const submenu = (m.submenu || [])
@@ -210,7 +216,6 @@ export default function AdminLayout({ children }) {
         })
         .filter(Boolean);
     } else {
-      // 2. Fallback if there is no modulesConfig at all
       navItems = [
         { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
         {
@@ -243,28 +248,21 @@ export default function AdminLayout({ children }) {
       ];
     }
 
-    // 3. THE NESTING LOGIC: If "teams" is enabled, move it under "engineers"
+    // Nest Teams under Engineers if enabled
     if (enabledModules.includes('teams')) {
-      // Remove any standalone "teams" module (which would have been added by the backend)
       navItems = navItems.filter(item => item.module !== 'teams');
-      
-      // Find the Engineers module
       const engIndex = navItems.findIndex(item => item.module === 'engineers');
-      
       if (engIndex !== -1) {
         const engItem = navItems[engIndex];
-        // If Engineers is NOT a dropdown yet, turn it into one
         if (!engItem.subModules) {
           const basePath = engItem.path;
           const baseDesc = engItem.description;
           engItem.subModules = [
             { name: engItem.name, path: basePath, description: baseDesc }
           ];
-          delete engItem.path; 
+          delete engItem.path;
           delete engItem.description;
         }
-        
-        // Push "Teams" into the Engineers submenu
         engItem.subModules.push({
           name: 'Teams',
           path: '/teams',
@@ -278,9 +276,10 @@ export default function AdminLayout({ children }) {
 
   const allAdminNav = buildNav();
 
-  const adminNav = enabledModules.length > 0
-    ? allAdminNav.filter(item => enabledModules.includes(item.module))
-    : allAdminNav;
+  // ─── Apply both: enabled_modules (industry) AND plan_modules (subscription tier) ───
+  const adminNav = allAdminNav
+    .filter(item => enabledModules.length === 0 || enabledModules.includes(item.module))
+    .filter(item => !planModules || planModules.includes(item.module));
 
   const toggleDropdown = (key) => {
     setOpenDropdowns(prev => ({ ...prev, [key]: !prev[key] }));
