@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { Users, Database, Server, BarChart3, Trophy, TrendingUp, LayoutGrid, AlertTriangle } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
@@ -17,8 +17,6 @@ const nfCompact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumF
 const num = (v) => Number(v) || 0;
 const fmt = (v) => nfFull.format(num(v));
 const compact = (v) => nfCompact.format(num(v));
-
-/* Module-level components keep their identity between renders (no flicker, no remount). */
 
 const surface = (isDark) => (isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200 shadow-sm');
 
@@ -190,26 +188,36 @@ export default function GlobalUtilization() {
 
   const token = localStorage.getItem('super_admin_token');
 
-  useEffect(() => {
-    const fetchGlobalUtilization = async () => {
-      setLoading(true);
-      setError(false);
-      try {
-        const res = await axios.get(`${API_URL}/super-admin/utilization/global`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setKpis({ ...DEFAULT_KPIS, ...(res.data.kpis || {}) });
-        setUtilizationData(res.data.trend_data || EMPTY);
-        setTenantUsage(res.data.tenant_usage || EMPTY);
-      } catch (err) {
-        console.error('Failed to load global utilization data', err);
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchGlobalUtilization();
+  const fetchGlobalUtilization = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    setError(false);
+    try {
+      const res = await axios.get(`${API_URL}/super-admin/utilization/global`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setKpis({ ...DEFAULT_KPIS, ...(res.data.kpis || {}) });
+      setUtilizationData(res.data.trend_data || EMPTY);
+      setTenantUsage(res.data.tenant_usage || EMPTY);
+    } catch (err) {
+      console.error('Failed to load global utilization data', err);
+      setError(true);
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, [token]);
+
+  // Initial load
+  useEffect(() => {
+    fetchGlobalUtilization();
+  }, [fetchGlobalUtilization]);
+
+  // Auto-refresh every 30 seconds (skipped when tab hidden)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchGlobalUtilization(true);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [fetchGlobalUtilization]);
 
   const axisStyle = useMemo(() => ({ fontSize: 10, fontWeight: 'bold', fill: isDark ? '#94a3b8' : '#64748b' }), [isDark]);
   const gridStroke = isDark ? '#1e293b' : '#e2e8f0';
@@ -239,7 +247,6 @@ export default function GlobalUtilization() {
 
   return (
     <div className="flex flex-col gap-3 h-full min-h-0 overflow-y-auto lg:overflow-hidden">
-      {/* HEADER */}
       <div className="flex items-end justify-between gap-2 shrink-0">
         <div>
           <h2 className={`text-lg font-bold leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Global Utilization</h2>
@@ -252,7 +259,6 @@ export default function GlobalUtilization() {
         )}
       </div>
 
-      {/* KPI STRIP */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 shrink-0">
         <KpiCard isDark={isDark} label="Total Tickets" value={fmt(kpis.total_tickets)} icon={BarChart3} accent="#6366f1"
           visual={<Spark data={utilizationData} dataKey="tickets" color="#6366f1" id="uSparkTickets" />}
@@ -266,9 +272,7 @@ export default function GlobalUtilization() {
           footer={<span className="font-bold" style={{ color: upColor }}>{uptimePct >= 99 ? 'Operational' : uptimePct >= 95 ? 'Degraded' : 'Critical'}</span>} />
       </div>
 
-      {/* MAIN GRID */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-2 gap-3">
-        {/* Trend */}
         <Card isDark={isDark} icon={TrendingUp} title="Platform Activity Trend" subtitle="Tickets over time, with period average" className="lg:col-span-8"
           right={
             <div className="hidden md:grid grid-cols-3 gap-2">
@@ -299,7 +303,6 @@ export default function GlobalUtilization() {
           )}
         </Card>
 
-        {/* Leaderboard */}
         <Card isDark={isDark} icon={Trophy} title="Top Tenants by Usage" subtitle={`${ranked.length} tenant${ranked.length === 1 ? '' : 's'} ranked by tickets`} className="lg:col-span-4 lg:row-span-2">
           {ranked.length === 0 ? <Empty isDark={isDark} text="No tenant usage data available." /> : (
             <ol className="absolute inset-0 overflow-y-auto pr-1 space-y-2.5">
@@ -325,7 +328,6 @@ export default function GlobalUtilization() {
           )}
         </Card>
 
-        {/* Treemap */}
         <Card isDark={isDark} icon={LayoutGrid} title="Usage Share" subtitle={topShare ? `Largest tenant holds ${topShare.toFixed(0)}% of all tickets` : 'Tenant share of ticket volume'} className="lg:col-span-8">
           {treeData.length === 0 ? <Empty isDark={isDark} text="No tenant usage data available." /> : (
             <Fill>

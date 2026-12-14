@@ -467,7 +467,7 @@ export default function SuperAdminDashboard() {
   useEffect(() => {
     const interval = setInterval(() => {
       if (!document.hidden) fetchStats(true);
-    }, 10000);
+    }, 30000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeframe, token]);
