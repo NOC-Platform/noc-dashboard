@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import {
-  X, Save, CheckCircle, Plus, Trash2, ChevronUp, ChevronDown, RefreshCw, ChevronRight, Boxes
+  X, Save, CheckCircle, Plus, Trash2, ChevronUp, ChevronDown, RefreshCw, ChevronRight, Boxes, Zap
 } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { getRoutesForModule } from '../../config/knownRoutes';
@@ -25,7 +25,7 @@ const ROUTE_META = {
   '/pending-jobs': { title: 'Pending Jobs', desc: 'View jobs waiting to be dispatched.' },
   '/closed-jobs': { title: 'Closed Jobs', desc: 'View resolved and archived jobs.' },
   '/admin': { title: 'Engineers', desc: 'Manage field engineers.' },
-  '/teams': { title: 'Teams', desc: 'Manage field engineering teams.' }, // <--- ADDED TEAMS META
+  '/teams': { title: 'Teams', desc: 'Manage field engineering teams.' },
   '/dispatchers': { title: 'Dispatchers', desc: 'Manage dispatcher accounts.' },
   '/dispatcher-activity': { title: 'Dispatcher Activity', desc: 'Monitor dispatcher actions.' },
   '/analytics': { title: 'Analytics', desc: 'View platform analytics.' },
@@ -107,7 +107,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     })),
   ];
 
-  // Filter to ONLY show modules that exist in the ALL_MODULES list, in the order they appear in modulesConfig
   const orderedModules = modulesConfig
     .map(cfg => {
       const meta = ALL_MODULES.find(m => m.key === cfg.key);
@@ -115,7 +114,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     })
     .filter(Boolean);
 
-  // Any modules not yet in modulesConfig (newly created custom ones) 
   const unconfiguredModules = ALL_MODULES.filter(
     m => !modulesConfig.some(cfg => cfg.key === m.key)
   );
@@ -131,13 +129,11 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     if (i >= 0) {
       next[i] = { ...next[i], enabled: !next[i].enabled };
     } else {
-      // If not in config yet, add it at the end
       next.push({ key: k, enabled: true, submenu: [], custom_name: '' });
     }
     setModulesConfig(next);
   };
 
-  // REORDER PARENT MODULES
   const moveModule = (k, direction) => {
     const idx = modulesConfig.findIndex(m => m.key === k);
     if (idx < 0) return;
@@ -168,6 +164,43 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     next[i] = { ...next[i], submenu: [...(next[i].submenu || []), { name: '', path: routes[0]?.path || '', enabled: true, title: '', description: '' }] };
     setModulesConfig(next);
     setExpandedModule(k);
+  };
+
+  // ─── THE NEW "INJECT TEAMS" LOGIC ───
+  const handleInjectTeams = (k) => {
+    const next = [...modulesConfig];
+    const i = next.findIndex(m => m.key === k);
+    if (i < 0) return;
+
+    const currentSubs = next[i].submenu || [];
+    const hasTeams = currentSubs.some(s => s.path === '/teams');
+
+    if (hasTeams) {
+      flash('error', 'Teams submenu already exists!');
+      return;
+    }
+
+    // If the main module doesn't have a submenu for itself yet, add it
+    const hasSelf = currentSubs.some(s => s.path === '/admin');
+    const newSubs = [...currentSubs];
+    
+    if (!hasSelf) {
+      newSubs.push({ name: 'Engineers', path: '/admin', enabled: true, title: 'Engineers', description: 'Manage field engineers.' });
+    }
+    
+    // Add Teams
+    newSubs.push({
+      name: 'Teams',
+      path: '/teams',
+      enabled: true,
+      title: 'Teams',
+      description: 'Manage field engineering teams.'
+    });
+
+    next[i] = { ...next[i], submenu: newSubs };
+    setModulesConfig(next);
+    setExpandedModule(k);
+    flash('success', 'Teams submenu injected! Click "Save Custom Sidebar" to apply.');
   };
 
   const updateSub = (k, si, patch) => {
@@ -217,49 +250,16 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     if (!window.confirm('This will overwrite the tenant\'s custom sidebar with the industry template. Continue?')) return;
     setBusy(true);
     try {
-      // 1. Call the backend to sync
       await axios.post(`${API_URL}/super-admin/tenants/${tenant.id}/custom-profile/sync-from-industry`, {}, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      
-      // 2. Fetch the newly synced config
-      const res = await axios.get(`${API_URL}/super-admin/tenants/${tenant.id}/custom-profile`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      
-      let newConfig = res.data.modules_config || [];
-      
-      // 3. Automatically inject Teams under Engineers if it's missing
-      const engIndex = newConfig.findIndex(m => m.key === 'engineers');
-      if (engIndex !== -1) {
-        const engModule = newConfig[engIndex];
-        const hasTeams = (engModule.submenu || []).some(s => s.path === '/teams');
-        
-        if (!hasTeams) {
-           if (!engModule.submenu) engModule.submenu = [];
-           engModule.submenu.push({
-              name: 'Teams',
-              path: '/teams',
-              title: 'Teams',
-              description: 'Manage field engineering teams.',
-              enabled: true
-           });
-        }
-      }
-      
-      // 4. Save the updated config back to the database
-      await axios.put(`${API_URL}/super-admin/tenants/${tenant.id}/custom-profile`, {
-        modules_config: newConfig,
-      }, { headers: { Authorization: `Bearer ${token}` } });
-      
-      flash('success', 'Re-synced from industry profile with Teams included.');
+      flash('success', 'Re-synced from industry profile.');
       await loadProfile();
     } catch (err) {
       flash('error', err.response?.data?.detail || 'Re-sync failed.');
     } finally { setBusy(false); }
   };
 
-  // Combine ordered + unconfigured for display
   const displayModules = [
     ...orderedModules,
     ...unconfiguredModules.map(m => ({ ...m, enabled: false, submenu: [] }))
@@ -334,13 +334,11 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                 <div key={mod.key} className={`rounded-lg border ${enabled ? 'border-indigo-500 bg-indigo-500/5' : isDark ? 'border-slate-700' : 'border-slate-200'}`}>
                   <div className="flex items-center gap-2 p-3">
                     
-                    {/* REORDER ARROWS */}
                     <div className="flex flex-col gap-0.5">
                       <button
                         onClick={() => moveModule(mod.key, -1)}
                         disabled={isFirst}
                         className={`p-0.5 rounded text-slate-400 hover:text-indigo-500 disabled:opacity-20`}
-                        title="Move up"
                       >
                         <ChevronUp size={14} />
                       </button>
@@ -348,7 +346,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                         onClick={() => moveModule(mod.key, 1)}
                         disabled={isLast}
                         className={`p-0.5 rounded text-slate-400 hover:text-indigo-500 disabled:opacity-20`}
-                        title="Move down"
                       >
                         <ChevronDown size={14} />
                       </button>
@@ -373,7 +370,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                   {enabled && isExpanded && (
                     <div className={`px-3 pb-3 space-y-4 border-t ${isDark ? 'border-slate-700' : 'border-slate-200'} pt-3`}>
                       
-                      {/* Custom Parent Name Input */}
                       <div className="space-y-1">
                         <label className={`block text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Parent Module Display Name</label>
                         <input
@@ -389,14 +385,27 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                         <div className="space-y-2">
                           <div className="flex justify-between items-center mb-1">
                              <label className={`block text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Submenu Items</label>
-                             <button
-                              type="button"
-                              onClick={() => addSubmenu(mod.key)}
-                              className="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
-                              disabled={routes.length === 0}
-                            >
-                              <Plus size={12} /> Add Submenu
-                            </button>
+                             
+                             {/* NEW BUTTONS HERE */}
+                             <div className="flex gap-2">
+                               {mod.key === 'engineers' && (
+                                 <button
+                                   type="button"
+                                   onClick={() => handleInjectTeams(mod.key)}
+                                   className="text-xs px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1"
+                                 >
+                                   <Zap size={12} /> Inject Teams
+                                 </button>
+                               )}
+                               <button
+                                type="button"
+                                onClick={() => addSubmenu(mod.key)}
+                                className="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
+                                disabled={routes.length === 0}
+                              >
+                                <Plus size={12} /> Add Submenu
+                              </button>
+                             </div>
                           </div>
 
                           {submenu.length === 0 && (
