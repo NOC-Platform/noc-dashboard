@@ -44,15 +44,15 @@ function surface(isDark) {
 function ChartTooltip({ active, payload, label, isDark }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className={`rounded-lg border px-3 py-2 shadow-xl text-[11px] ${isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}>
-      {label != null && label !== '' && <p className="font-black mb-1 opacity-70">{label}</p>}
+    <div className={`rounded-lg border px-3 py-2 shadow-xl text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}>
+      {label != null && label !== '' && <p className="font-bold mb-1 opacity-70">{label}</p>}
       {payload.map((p) => (
         <div key={p.dataKey} className="flex items-center justify-between gap-6">
           <span className="flex items-center gap-1.5 font-semibold">
             <i className="inline-block w-2 h-2 rounded-full" style={{ background: p.color || p.stroke || p.fill }} />
             {p.name}
           </span>
-          <span className="font-black tabular-nums">{fmt(p.value)}</span>
+          <span className="font-bold tabular-nums">{fmt(p.value)}</span>
         </div>
       ))}
     </div>
@@ -70,8 +70,8 @@ function Card({ isDark, title, subtitle, icon: Icon, right, className = '', chil
             </span>
           )}
           <div className="min-w-0">
-            <h3 className={`text-sm font-black leading-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{title}</h3>
-            {subtitle && <p className={`text-[11px] font-medium truncate ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>{subtitle}</p>}
+            <h3 className={`text-lg font-bold leading-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{title}</h3>
+            {subtitle && <p className={`text-xs truncate ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>{subtitle}</p>}
           </div>
         </div>
         {right}
@@ -93,7 +93,7 @@ function FilterButtons({ isDark, timeframe, setTimeframe }) {
         <button
           key={t}
           onClick={() => setTimeframe(t)}
-          className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide rounded-md whitespace-nowrap transition-colors ${
+          className={`px-2.5 py-1 text-xs font-bold uppercase rounded-md whitespace-nowrap transition-colors ${
             timeframe === t
               ? 'bg-indigo-600 text-white shadow-sm'
               : isDark
@@ -118,7 +118,7 @@ function LiveBadge({ isDark, updatedRef, hasError }) {
   const secs = updatedRef.current ? Math.max(0, Math.round((Date.now() - updatedRef.current) / 1000)) : null;
   const color = hasError ? 'text-red-500' : 'text-emerald-500';
   return (
-    <div className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+    <div className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-bold ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
       <span className="relative flex h-2 w-2">
         {!hasError && <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 animate-ping" />}
         <span className={`relative inline-flex h-2 w-2 rounded-full ${hasError ? 'bg-red-500' : 'bg-emerald-500'}`} />
@@ -153,10 +153,10 @@ function KpiCard({ isDark, label, value, icon: Icon, accent, footer, visual, val
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="p-1.5 rounded-md" style={{ background: `${accent}1f`, color: accent }}><Icon size={14} /></span>
-            <p className={`text-[10px] font-black uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{label}</p>
+            <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{label}</p>
           </div>
-          <h3 className={`mt-2 text-2xl font-black tabular-nums leading-none ${isDark ? 'text-white' : 'text-slate-900'}`} style={valueStyle}>{value}</h3>
-          <div className={`mt-2 text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{footer}</div>
+          <h3 className={`mt-2 text-3xl font-bold tabular-nums leading-none ${isDark ? 'text-white' : 'text-slate-900'}`} style={valueStyle}>{value}</h3>
+          <div className={`mt-2 text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{footer}</div>
         </div>
         {visual && <div className="w-24 h-14 shrink-0">{visual}</div>}
       </div>
@@ -175,7 +175,7 @@ function HealthRing({ pct, color, isDark }) {
           <RadialBar dataKey="v" angleAxisId={0} cornerRadius={8} background={{ fill: isDark ? '#1e293b' : '#e2e8f0' }} isAnimationActive={false} />
         </RadialBarChart>
       </ResponsiveContainer>
-      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-black" style={{ color }}>{Math.round(pct)}</span>
+      <span className="absolute inset-0 flex items-center justify-center text-xs font-bold" style={{ color }}>{Math.round(pct)}</span>
     </div>
   );
 }
@@ -185,8 +185,8 @@ function HealthRing({ pct, color, isDark }) {
 function Stat({ isDark, label, value, tone }) {
   return (
     <div className={`rounded-lg border px-2.5 py-1.5 ${isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-      <p className={`text-[9px] font-black uppercase tracking-wider ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>{label}</p>
-      <p className={`text-sm font-black tabular-nums ${tone || (isDark ? 'text-white' : 'text-slate-900')}`}>{value}</p>
+      <p className={`text-sm font-medium text-slate-500`}>{label}</p>
+      <p className={`text-sm font-bold tabular-nums ${tone || (isDark ? 'text-white' : 'text-slate-900')}`}>{value}</p>
     </div>
   );
 }
@@ -214,7 +214,7 @@ function TrafficCard({ isDark, data, xKey, totals, axisStyle, gridStroke, timefr
             <button
               key={s.key}
               onClick={() => toggle(s.key)}
-              className={`flex items-center gap-1.5 px-2 py-1 rounded-md border text-[10px] font-bold transition-opacity ${hidden[s.key] ? 'opacity-40' : ''} ${isDark ? 'border-slate-800 text-slate-300 hover:bg-slate-900' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs font-bold transition-opacity ${hidden[s.key] ? 'opacity-40' : ''} ${isDark ? 'border-slate-800 text-slate-300 hover:bg-slate-900' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
             >
               <i className="w-2 h-2 rounded-full" style={{ background: s.color }} />
               {s.label}
@@ -281,8 +281,8 @@ function TierCard({ isDark, kpis }) {
             </ResponsiveContainer>
           </Fill>
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className={`text-xl font-black tabular-nums leading-none ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmt(total)}</span>
-            <span className={`text-[9px] font-black uppercase tracking-wider mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>Tenants</span>
+            <span className={`text-2xl font-bold tabular-nums leading-none ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmt(total)}</span>
+            <span className={`text-xs font-medium mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>Tenants</span>
           </div>
         </div>
 
@@ -290,7 +290,7 @@ function TierCard({ isDark, kpis }) {
           {rings.map((r) => {
             const pct = total ? (r.value / total) * 100 : 0;
             return (
-              <li key={r.name} className="flex items-center gap-2 text-[11px] font-bold">
+              <li key={r.name} className="flex items-center gap-2 text-xs font-bold">
                 <i className="w-2 h-2 rounded-full shrink-0" style={{ background: r.fill }} />
                 <span className={`w-16 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{r.name}</span>
                 <span className={`flex-1 h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
@@ -319,12 +319,12 @@ function EngagementCard({ isDark, kpis, data, xKey, totals, axisStyle, gridStrok
       right={
         <div className="flex items-center gap-3">
           <div className="text-right leading-tight">
-            <p className={`text-lg font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmt(kpis.active_users)}</p>
-            <p className={`text-[10px] font-black ${growthUp ? 'text-emerald-500' : 'text-red-500'}`}>{growthText}</p>
+            <p className={`text-lg font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmt(kpis.active_users)}</p>
+            <p className={`text-xs font-bold ${growthUp ? 'text-emerald-500' : 'text-red-500'}`}>{growthText}</p>
           </div>
           <button
             onClick={onDetails}
-            className="flex items-center gap-1 text-[10px] bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1.5 rounded-md font-black uppercase tracking-wide"
+            className="flex items-center gap-1 text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1.5 rounded-md font-semibold"
           >
             Details <ArrowUpRight size={12} />
           </button>
@@ -356,7 +356,7 @@ function EngagementCard({ isDark, kpis, data, xKey, totals, axisStyle, gridStrok
             </ResponsiveContainer>
           </Fill>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[10px] font-bold shrink-0">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-bold shrink-0">
           <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full bg-blue-500" /><span className={isDark ? 'text-slate-300' : 'text-slate-700'}>Pages · {compact(totals.pages)}</span></span>
           <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full bg-cyan-500" /><span className={isDark ? 'text-slate-300' : 'text-slate-700'}>Queries · {compact(totals.queries)}</span></span>
           <span className={`ml-auto ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>{ratio.toFixed(2)} queries / page</span>
@@ -374,7 +374,7 @@ function IntensityCard({ isDark, data, xKey, totals, apiOk }) {
       <div className="flex flex-col h-full gap-3">
         <div className="flex-1 min-h-[44px] flex items-stretch gap-px">
           {data.length === 0 && (
-            <div className={`flex-1 rounded-md flex items-center justify-center text-[11px] font-bold ${isDark ? 'bg-slate-900 text-slate-500' : 'bg-slate-100 text-slate-400'}`}>No traffic recorded</div>
+            <div className={`flex-1 rounded-md flex items-center justify-center text-xs font-bold ${isDark ? 'bg-slate-900 text-slate-500' : 'bg-slate-100 text-slate-400'}`}>No traffic recorded</div>
           )}
           {data.map((d, i) => {
             const v = num(d.requests);
@@ -390,7 +390,7 @@ function IntensityCard({ isDark, data, xKey, totals, apiOk }) {
           })}
         </div>
 
-        <div className={`flex items-center gap-2 text-[9px] font-black uppercase tracking-wider shrink-0 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+        <div className={`flex items-center gap-2 text-xs font-medium shrink-0 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
           <span>Low</span>
           <span className="flex-1 h-1.5 rounded-full" style={{ background: 'linear-gradient(90deg, rgba(99,102,241,0.18), rgba(99,102,241,1))' }} />
           <span>High</span>
@@ -473,7 +473,7 @@ export default function SuperAdminDashboard() {
   }, [timeframe, token]);
 
   const axisStyle = useMemo(
-    () => ({ fontSize: 10, fontWeight: 'bold', fill: isDark ? '#94a3b8' : '#64748b' }),
+    () => ({ fontSize: 11, fontWeight: 600, fill: isDark ? '#94a3b8' : '#64748b' }),
     [isDark]
   );
   const gridStroke = isDark ? '#1e293b' : '#e2e8f0';
@@ -537,8 +537,8 @@ export default function SuperAdminDashboard() {
       {/* HEADER */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 shrink-0">
         <div>
-          <h2 className={`text-base font-black leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Platform Overview</h2>
-          <p className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          <h2 className={`text-lg font-bold leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Platform Overview</h2>
+          <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             Aggregated traffic, users and tier distribution across all tenants
           </p>
         </div>
@@ -575,7 +575,7 @@ export default function SuperAdminDashboard() {
           accent="#10b981"
           visual={<Spark data={userActivity} dataKey="unique_pages" color="#10b981" id="sparkUsers" />}
           footer={
-            <span className={`inline-flex items-center gap-1 font-black ${growthUp ? 'text-emerald-500' : 'text-red-500'}`}>
+            <span className={`inline-flex items-center gap-1 font-bold ${growthUp ? 'text-emerald-500' : 'text-red-500'}`}>
               <GrowthIcon size={12} /> {growthText}
               <span className={`font-semibold ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>vs prior period</span>
             </span>
@@ -599,7 +599,7 @@ export default function SuperAdminDashboard() {
           valueStyle={{ color: health.color }}
           visual={<HealthRing pct={healthPct} color={health.color} isDark={isDark} />}
           footer={
-            <span className="inline-flex items-center gap-1.5 font-black" style={{ color: health.color }}>
+            <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: health.color }}>
               {health.label === 'Critical' ? <AlertTriangle size={12} /> : <i className="w-1.5 h-1.5 rounded-full" style={{ background: health.color }} />}
               {health.label}
             </span>
