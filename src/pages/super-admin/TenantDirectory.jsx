@@ -46,7 +46,7 @@ function Avatar({ name = '?', size = 'w-10 h-10', text = 'text-sm' }) {
   const initials = label.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
   const hash = [...label].reduce((h, c) => h + c.charCodeAt(0), 0);
   return (
-    <div className={`${size} rounded-xl bg-gradient-to-br ${AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length]} flex items-center justify-center text-white font-black shrink-0 shadow-sm ${text}`}>
+    <div className={`${size} rounded-xl bg-gradient-to-br ${AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length]} flex items-center justify-center text-white font-bold shrink-0 shadow-sm ${text}`}>
       {initials}
     </div>
   );
@@ -54,13 +54,13 @@ function Avatar({ name = '?', size = 'w-10 h-10', text = 'text-sm' }) {
 
 function TierBadge({ tier }) {
   const style = TIER_STYLES[String(tier).toLowerCase()] || 'bg-slate-500/10 text-slate-500 ring-slate-500/20';
-  return <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold capitalize ring-1 ring-inset ${style}`}>{tier || 'N/A'}</span>;
+  return <span className={`px-2 py-0.5 rounded-md text-xs font-bold capitalize ring-1 ring-inset ${style}`}>{tier || 'N/A'}</span>;
 }
 
 function StatusPill({ status }) {
   const active = status === 'active';
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${active ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'}`}>
+    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold uppercase ${active ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'}`}>
       <i className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-red-500'}`} />
       {status}
     </span>
@@ -70,9 +70,9 @@ function StatusPill({ status }) {
 function Field({ isDark, label, hint, className = '', children }) {
   return (
     <div className={className}>
-      <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{label}</label>
+      <label className={`block text-sm font-medium mb-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{label}</label>
       {children}
-      {hint && <p className="text-[11px] mt-1 text-slate-500">{hint}</p>}
+      {hint && <p className="text-xs mt-1 text-slate-500">{hint}</p>}
     </div>
   );
 }
@@ -82,7 +82,7 @@ function InfoRow({ isDark, icon: Icon, label, children }) {
     <div className="flex items-start gap-3 py-2.5">
       <span className={`p-1.5 rounded-md mt-0.5 ${isDark ? 'bg-slate-900 text-slate-400' : 'bg-slate-100 text-slate-500'}`}><Icon size={14} /></span>
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">{label}</p>
+        <p className="text-sm font-medium text-slate-500">{label}</p>
         <div className={`text-sm font-semibold break-words ${heading(isDark)}`}>{children}</div>
       </div>
     </div>
@@ -94,7 +94,7 @@ function Panel({ isDark, title, icon: Icon, right, className = '', children }) {
     <div className={`rounded-xl border p-4 ${surface(isDark)} ${className}`}>
       {(title || right) && (
         <div className="flex items-center justify-between mb-3">
-          <h3 className={`text-sm font-black flex items-center gap-2 ${heading(isDark)}`}>
+          <h3 className={`font-bold flex items-center gap-2 ${heading(isDark)}`}>
             {Icon && <Icon size={15} className="text-indigo-500" />} {title}
           </h3>
           {right}
@@ -108,12 +108,12 @@ function Panel({ isDark, title, icon: Icon, right, className = '', children }) {
 function ChartTooltip({ active, payload, label, isDark }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className={`rounded-lg border px-3 py-2 shadow-xl text-[11px] ${isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}>
-      <p className="font-black mb-1 opacity-70">{label}</p>
+    <div className={`rounded-lg border px-3 py-2 shadow-xl text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}>
+      <p className="font-bold mb-1 opacity-70">{label}</p>
       {payload.map((p) => (
         <div key={p.dataKey} className="flex items-center justify-between gap-6">
           <span className="flex items-center gap-1.5 font-semibold"><i className="w-2 h-2 rounded-full inline-block" style={{ background: p.color || p.stroke }} />{p.name}</span>
-          <span className="font-black tabular-nums">{p.value}</span>
+          <span className="font-bold tabular-nums">{p.value}</span>
         </div>
       ))}
     </div>
@@ -123,8 +123,8 @@ function ChartTooltip({ active, payload, label, isDark }) {
 function SummaryChip({ isDark, label, value, tone }) {
   return (
     <div className={`rounded-xl border px-3.5 py-2 ${surface(isDark)}`}>
-      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">{label}</p>
-      <p className={`text-xl font-black tabular-nums leading-tight ${tone || heading(isDark)}`}>{value}</p>
+      <p className="text-sm font-medium text-slate-500">{label}</p>
+      <p className={`text-xl font-bold tabular-nums leading-tight ${tone || heading(isDark)}`}>{value}</p>
     </div>
   );
 }
@@ -434,8 +434,8 @@ export default function TenantDirectory() {
       {/* HEADER */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 shrink-0">
         <div>
-          <h2 className={`text-base font-black leading-tight ${heading(isDark)}`}>Tenant Directory</h2>
-          <p className={`text-xs font-medium ${muted(isDark)}`}>Browse, manage and configure every organisation on the platform</p>
+          <h2 className={`text-xl font-bold leading-tight ${heading(isDark)}`}>Tenant Directory</h2>
+          <p className={`text-sm ${muted(isDark)}`}>Browse, manage and configure every organisation on the platform</p>
         </div>
         <div className="grid grid-cols-3 gap-3">
           <SummaryChip isDark={isDark} label="Tenants" value={counts.total} />
@@ -462,7 +462,7 @@ export default function TenantDirectory() {
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
-                className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wide rounded-md transition-colors ${
+                className={`px-3 py-1 text-xs font-bold uppercase rounded-md transition-colors ${
                   statusFilter === s ? 'bg-indigo-600 text-white shadow-sm' : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
@@ -474,13 +474,13 @@ export default function TenantDirectory() {
 
         <div className="flex-1 min-h-0 overflow-auto">
           <table className="w-full text-left text-sm">
-            <thead className={`sticky top-0 z-10 uppercase text-[10px] tracking-wider border-b ${isDark ? 'bg-slate-900 text-slate-400 border-slate-800' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
+            <thead className={`sticky top-0 z-10 uppercase text-xs border-b ${isDark ? 'bg-slate-900 text-slate-400 border-slate-800' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
               <tr>
-                <th className="px-5 py-3 font-black">Company</th>
-                <th className="px-5 py-3 font-black">Industry</th>
-                <th className="px-5 py-3 font-black">Location</th>
-                <th className="px-5 py-3 font-black">Tier</th>
-                <th className="px-5 py-3 font-black">Status</th>
+                <th className="px-5 py-3 font-semibold">Company</th>
+                <th className="px-5 py-3 font-semibold">Industry</th>
+                <th className="px-5 py-3 font-semibold">Location</th>
+                <th className="px-5 py-3 font-semibold">Tier</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
                 <th className="px-3 py-3 w-8" />
               </tr>
             </thead>
@@ -530,7 +530,7 @@ export default function TenantDirectory() {
           )}
         </div>
 
-        <div className={`px-5 py-2 border-t text-[11px] font-semibold shrink-0 ${subtle(isDark)} ${muted(isDark)}`}>
+        <div className={`px-5 py-2 border-t text-xs font-semibold shrink-0 ${subtle(isDark)} ${muted(isDark)}`}>
           Showing {filtered.length} of {counts.total} tenant{counts.total === 1 ? '' : 's'}
         </div>
       </div>
@@ -548,11 +548,11 @@ export default function TenantDirectory() {
                 <div className="flex items-center gap-4 min-w-0">
                   <Avatar name={selectedTenant.company_name || selectedTenant.name} size="w-14 h-14" text="text-lg" />
                   <div className="min-w-0">
-                    <h2 className={`text-xl font-black truncate ${heading(isDark)}`}>{selectedTenant.company_name}</h2>
+                    <h2 className={`text-2xl font-bold truncate ${heading(isDark)}`}>{selectedTenant.company_name}</h2>
                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
                       <StatusPill status={selectedTenant.subscription_status} />
                       <TierBadge tier={selectedTenant.subscription_tier} />
-                      <span className="text-[11px] font-mono text-slate-500 truncate">ID: {selectedTenant.id}</span>
+                      <span className="text-xs font-mono text-slate-500 truncate">ID: {selectedTenant.id}</span>
                     </div>
                   </div>
                 </div>
@@ -564,7 +564,7 @@ export default function TenantDirectory() {
                   <button
                     key={id}
                     onClick={() => handleTabChange(id)}
-                    className={`flex items-center gap-2 px-3 py-3 text-xs font-bold border-b-2 transition-colors ${
+                    className={`flex items-center gap-2 px-3 py-3 text-sm font-medium border-b-2 transition-colors ${
                       activeTab === id ? 'border-indigo-500 text-indigo-500' : `border-transparent ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`
                     }`}
                   >
@@ -582,16 +582,16 @@ export default function TenantDirectory() {
 
                   <div className="grid grid-cols-3 gap-3">
                     <div className={`rounded-xl border p-3.5 ${surface(isDark)}`}>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Plan</p>
-                      <p className={`text-lg font-black capitalize mt-1 ${heading(isDark)}`}>{selectedTenant.subscription_tier}</p>
+                      <p className="text-sm font-medium text-slate-500">Plan</p>
+                      <p className={`text-lg font-bold capitalize mt-1 ${heading(isDark)}`}>{selectedTenant.subscription_tier}</p>
                     </div>
                     <div className={`rounded-xl border p-3.5 ${surface(isDark)}`}>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Max Users</p>
-                      <p className={`text-lg font-black mt-1 tabular-nums ${heading(isDark)}`}>{selectedTenant.max_users}</p>
+                      <p className="text-sm font-medium text-slate-500">Max Users</p>
+                      <p className={`text-lg font-bold mt-1 tabular-nums ${heading(isDark)}`}>{selectedTenant.max_users}</p>
                     </div>
                     <div className={`rounded-xl border p-3.5 ${surface(isDark)}`}>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Industry</p>
-                      <p className={`text-sm font-black mt-1.5 truncate ${selectedTenant.industry_profile_id ? 'text-indigo-500' : 'text-slate-400'}`}>{getIndustryName(selectedTenant.industry_profile_id)}</p>
+                      <p className="text-sm font-medium text-slate-500">Industry</p>
+                      <p className={`text-sm font-bold mt-1.5 truncate ${selectedTenant.industry_profile_id ? 'text-indigo-500' : 'text-slate-400'}`}>{getIndustryName(selectedTenant.industry_profile_id)}</p>
                     </div>
                   </div>
 
@@ -605,7 +605,7 @@ export default function TenantDirectory() {
                       <InfoRow isDark={isDark} icon={Phone} label="Contact Phone">{selectedTenant.contact_phone || 'N/A'}</InfoRow>
                     </div>
                     <div className={`mt-2 pt-3 border-t flex items-center justify-between ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Login Background</span>
+                      <span className="text-sm font-medium text-slate-500">Login Background</span>
                       {selectedTenant.login_hero_image_url ? (
                         <img src={selectedTenant.login_hero_image_url} alt="Login bg" className="w-24 h-14 rounded-lg object-cover border border-slate-300/30" />
                       ) : (
@@ -617,9 +617,9 @@ export default function TenantDirectory() {
                   <div className={`rounded-xl border p-4 ${isDark ? 'border-red-500/20 bg-red-500/5' : 'border-red-200 bg-red-50/60'}`}>
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
-                        <h3 className="text-sm font-black text-red-500 flex items-center gap-2"><AlertTriangle size={15} /> Account Controls</h3>
+                        <h3 className="text-sm font-bold text-red-500 flex items-center gap-2"><AlertTriangle size={15} /> Account Controls</h3>
                         <p className={`text-xs mt-1 ${muted(isDark)}`}>
-                          Currently <span className={`font-black uppercase ${selectedTenant.subscription_status === 'active' ? 'text-emerald-500' : 'text-red-500'}`}>{selectedTenant.subscription_status}</span>. Deleting a tenant is permanent.
+                          Currently <span className={`font-bold uppercase ${selectedTenant.subscription_status === 'active' ? 'text-emerald-500' : 'text-red-500'}`}>{selectedTenant.subscription_status}</span>. Deleting a tenant is permanent.
                         </p>
                       </div>
                       <div className="flex gap-2 shrink-0">
@@ -647,7 +647,7 @@ export default function TenantDirectory() {
                         >
                           <span className={`p-2.5 rounded-lg ${t.color}`}><t.icon size={18} /></span>
                           <span className="flex-1 min-w-0">
-                            <span className={`block text-sm font-black ${heading(isDark)}`}>{t.label}</span>
+                            <span className={`block text-sm font-bold ${heading(isDark)}`}>{t.label}</span>
                             <span className="block text-xs text-slate-500">{t.desc}</span>
                           </span>
                           <ChevronRight size={16} className="text-slate-400 group-hover:text-indigo-500" />
@@ -660,7 +660,7 @@ export default function TenantDirectory() {
                         <ArrowLeft size={14} /> Back to Settings
                       </button>
 
-                      <h3 className={`font-black flex items-center gap-2 mb-4 ${heading(isDark)}`}>
+                      <h3 className={`font-bold flex items-center gap-2 mb-4 ${heading(isDark)}`}>
                         {activeAction === 'logs' && <><Shield size={18} className="text-emerald-500" /> Security Logs</>}
                         {activeAction === 'users' && <><Users size={18} className="text-blue-500" /> Manage Users</>}
                         {activeAction === 'edit' && <><Edit size={18} className="text-orange-500" /> Edit Settings</>}
@@ -696,10 +696,10 @@ export default function TenantDirectory() {
 
                                   <div className="flex-1 min-w-0">
                                     <div className="flex justify-between items-start gap-3">
-                                      <p className={`text-xs font-black tracking-wide ${isSuccess ? 'text-emerald-500' : isFailed ? 'text-red-500' : heading(isDark)}`}>
+                                      <p className={`text-xs font-bold ${isSuccess ? 'text-emerald-500' : isFailed ? 'text-red-500' : heading(isDark)}`}>
                                         {log.action.replace(/_/g, ' ').toUpperCase()}
                                       </p>
-                                      <span className={`text-[11px] font-medium whitespace-nowrap ${muted(isDark)}`}>
+                                      <span className={`text-xs font-medium whitespace-nowrap ${muted(isDark)}`}>
                                         {new Date(log.timestamp).toLocaleString('en-US', {
                                           month: 'short', day: 'numeric', year: 'numeric',
                                           hour: '2-digit', minute: '2-digit',
@@ -719,15 +719,15 @@ export default function TenantDirectory() {
 
                       {!loadingAction && activeAction === 'users' && (
                         <table className="w-full text-left text-sm">
-                          <thead className={`text-[10px] uppercase tracking-wider border-b ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
-                            <tr><th className="pb-2 font-black">Admin</th><th className="pb-2 font-black">MFA</th><th className="pb-2 text-right font-black">Status</th></tr>
+                          <thead className={`text-xs uppercase border-b ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                            <tr><th className="pb-2 font-semibold">Admin</th><th className="pb-2 font-semibold">MFA</th><th className="pb-2 text-right font-semibold">Status</th></tr>
                           </thead>
                           <tbody>
                             {admins.map((u) => (
                               <tr key={u.id} className={`border-b last:border-0 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                                 <td className="py-3">
                                   <div className="flex items-center gap-3">
-                                    <Avatar name={u.full_name} size="w-8 h-8" text="text-[11px]" />
+                                    <Avatar name={u.full_name} size="w-8 h-8" text="text-xs" />
                                     <div>
                                       <p className={`font-bold ${heading(isDark)}`}>{u.full_name}</p>
                                       <p className={`text-xs ${muted(isDark)}`}>{u.email}</p>
@@ -777,7 +777,7 @@ export default function TenantDirectory() {
                                   <img src={editForm.login_hero_image_url} alt="Login background" className="w-20 h-20 rounded-lg object-cover border border-slate-300/40" />
                                 ) : (
                                   <div className={`w-20 h-20 rounded-lg flex flex-col items-center justify-center gap-1 border border-dashed ${isDark ? 'bg-slate-900 border-slate-700 text-slate-500' : 'bg-slate-50 border-slate-300 text-slate-400'}`}>
-                                    <ImageIcon size={18} /><span className="text-[10px] font-bold">None</span>
+                                    <ImageIcon size={18} /><span className="text-xs font-bold">None</span>
                                   </div>
                                 )}
                                 <label className={`cursor-pointer px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>
@@ -809,13 +809,13 @@ export default function TenantDirectory() {
                           </div>
 
                           <div className={`pt-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                            <h4 className={`text-sm font-black ${heading(isDark)}`}>Login Page Text Content</h4>
+                            <h4 className={`text-sm font-bold ${heading(isDark)}`}>Login Page Text Content</h4>
                             <p className="text-xs text-slate-500 mb-3">Customize what appears over the login image. Leave blank to use the default NOC Platform copy.</p>
                             <div className="space-y-3">
                               <input type="text" placeholder="Heading (default: Welcome back.)" value={editForm.login_heading} onChange={setField('login_heading')} className={inputCls(isDark)} />
                               <textarea rows="2" placeholder="Subheading (default: Sign in to manage alerts...)" value={editForm.login_subheading} onChange={setField('login_subheading')} className={inputCls(isDark)} />
                               <div>
-                                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">Feature Bullets (up to 3)</p>
+                                <p className="text-sm font-medium text-slate-500 mb-2">Feature Bullets (up to 3)</p>
                                 {[0, 1, 2].map((i) => (
                                   <div key={i} className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
                                     <input type="text" placeholder={`Feature ${i + 1} title`} value={editForm.login_features?.[i]?.title || ''} onChange={setFeature(i, 'title')} className={inputCls(isDark)} />
@@ -846,7 +846,7 @@ export default function TenantDirectory() {
                                   <p className={`text-xs ${muted(isDark)}`}>{s.note}</p>
                                 </div>
                               </div>
-                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-500">
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-500">
                                 <i className="w-1.5 h-1.5 rounded-full bg-emerald-500" />{s.badge}
                               </span>
                             </div>
@@ -863,30 +863,30 @@ export default function TenantDirectory() {
                   {invoices.length === 0 ? (
                     <div className={`rounded-xl border p-12 text-center ${surface(isDark)}`}>
                       <div className={`inline-flex p-3 rounded-xl mb-3 ${isDark ? 'bg-slate-900 text-slate-500' : 'bg-slate-100 text-slate-400'}`}><CreditCard size={22} /></div>
-                      <h3 className={`text-base font-black mb-1 ${heading(isDark)}`}>No Invoices Found</h3>
+                      <h3 className={`text-base font-bold mb-1 ${heading(isDark)}`}>No Invoices Found</h3>
                       <p className={`text-sm ${muted(isDark)}`}>This tenant has not been billed yet. Click "Generate Invoices" on the main billing page to create one.</p>
                     </div>
                   ) : (
                     <div className={`rounded-xl border overflow-hidden ${surface(isDark)}`}>
                       <table className="w-full text-left text-sm">
-                        <thead className={`uppercase text-[10px] tracking-wider border-b ${isDark ? 'bg-slate-900 text-slate-400 border-slate-800' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
+                        <thead className={`uppercase text-xs border-b ${isDark ? 'bg-slate-900 text-slate-400 border-slate-800' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
                           <tr>
-                            <th className="px-5 py-3 font-black">Invoice ID</th>
-                            <th className="px-5 py-3 font-black">Amount</th>
-                            <th className="px-5 py-3 font-black">Date Issued</th>
-                            <th className="px-5 py-3 font-black">Status</th>
+                            <th className="px-5 py-3 font-semibold">Invoice ID</th>
+                            <th className="px-5 py-3 font-semibold">Amount</th>
+                            <th className="px-5 py-3 font-semibold">Date Issued</th>
+                            <th className="px-5 py-3 font-semibold">Status</th>
                           </tr>
                         </thead>
                         <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
                           {invoices.map((inv) => (
                             <tr key={inv.id} className={isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50'}>
                               <td className="px-5 py-3 font-mono text-xs">{inv.invoice_number}</td>
-                              <td className={`px-5 py-3 font-black tabular-nums ${heading(isDark)}`}>${inv.amount.toFixed(2)}</td>
+                              <td className={`px-5 py-3 font-bold tabular-nums ${heading(isDark)}`}>${inv.amount.toFixed(2)}</td>
                               <td className={`px-5 py-3 text-xs ${muted(isDark)}`}>
                                 {new Date(inv.date).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                               </td>
                               <td className="px-5 py-3">
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${inv.status === 'paid' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-orange-500/10 text-orange-500'}`}>
+                                <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${inv.status === 'paid' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-orange-500/10 text-orange-500'}`}>
                                   {inv.status.toUpperCase()}
                                 </span>
                               </td>
@@ -906,7 +906,7 @@ export default function TenantDirectory() {
                     title="Platform Utilization (Last 6 Months)"
                     icon={Layers}
                     right={
-                      <div className="flex gap-3 text-[11px] font-bold">
+                      <div className="flex gap-3 text-xs font-bold">
                         <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full bg-indigo-500" /> Tickets</span>
                         <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full bg-emerald-500" /> New Users</span>
                       </div>

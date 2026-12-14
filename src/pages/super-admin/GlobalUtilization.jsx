@@ -29,8 +29,8 @@ function Card({ isDark, icon: Icon, title, subtitle, right, className = '', chil
         <div className="flex items-center gap-2 min-w-0">
           <span className={`p-1.5 rounded-md ${isDark ? 'bg-slate-900 text-indigo-400' : 'bg-indigo-50 text-indigo-600'}`}><Icon size={14} /></span>
           <div className="min-w-0">
-            <h3 className={`text-sm font-black leading-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{title}</h3>
-            {subtitle && <p className="text-[11px] font-medium text-slate-500 truncate">{subtitle}</p>}
+            <h3 className={`text-lg font-bold leading-tight truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{title}</h3>
+            {subtitle && <p className="text-xs font-medium text-slate-500 truncate">{subtitle}</p>}
           </div>
         </div>
         {right}
@@ -55,8 +55,8 @@ function Empty({ isDark, text }) {
 function Stat({ isDark, label, value }) {
   return (
     <div className={`rounded-lg border px-2.5 py-1.5 ${isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-      <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">{label}</p>
-      <p className={`text-sm font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{value}</p>
+      <p className="text-sm font-medium text-slate-500">{label}</p>
+      <p className={`text-sm font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{value}</p>
     </div>
   );
 }
@@ -64,14 +64,14 @@ function Stat({ isDark, label, value }) {
 function ChartTooltip({ active, payload, label, isDark }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className={`rounded-lg border px-3 py-2 shadow-xl text-[11px] ${isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}>
-      {label != null && <p className="font-black mb-1 opacity-70">{label}</p>}
+    <div className={`rounded-lg border px-3 py-2 shadow-xl text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}>
+      {label != null && <p className="font-bold mb-1 opacity-70">{label}</p>}
       {payload.map((p) => (
         <div key={p.dataKey} className="flex items-center justify-between gap-6">
           <span className="flex items-center gap-1.5 font-semibold">
             <i className="inline-block w-2 h-2 rounded-full" style={{ background: p.color || p.stroke }} />{p.name}
           </span>
-          <span className="font-black tabular-nums">{fmt(p.value)}</span>
+          <span className="font-bold tabular-nums">{fmt(p.value)}</span>
         </div>
       ))}
     </div>
@@ -83,8 +83,8 @@ function TreeTooltip({ active, payload, isDark, total }) {
   const d = payload[0].payload || {};
   const share = total ? (num(d.value) / total) * 100 : 0;
   return (
-    <div className={`rounded-lg border px-3 py-2 shadow-xl text-[11px] ${isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}>
-      <p className="font-black">{d.name}</p>
+    <div className={`rounded-lg border px-3 py-2 shadow-xl text-xs ${isDark ? 'bg-slate-900 border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}>
+      <p className="font-bold">{d.name}</p>
       <p className="font-semibold tabular-nums">{fmt(d.value)} tickets · {share.toFixed(1)}%</p>
     </div>
   );
@@ -150,12 +150,12 @@ function KpiCard({ isDark, label, value, suffix, icon: Icon, accent, footer, vis
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="p-1.5 rounded-md" style={{ background: `${accent}1f`, color: accent }}><Icon size={14} /></span>
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">{label}</p>
+            <p className="text-sm font-medium text-slate-500">{label}</p>
           </div>
-          <h3 className={`mt-2 text-2xl font-black tabular-nums leading-none ${isDark ? 'text-white' : 'text-slate-900'}`} style={valueStyle}>
+          <h3 className={`mt-2 text-3xl font-bold tabular-nums leading-none ${isDark ? 'text-white' : 'text-slate-900'}`} style={valueStyle}>
             {value}{suffix && <span className="ml-1 text-sm font-bold text-slate-500">{suffix}</span>}
           </h3>
-          <div className="mt-2 text-[11px] font-semibold text-slate-500">{footer}</div>
+          <div className="mt-2 text-xs font-semibold text-slate-500">{footer}</div>
         </div>
         {visual && <div className="w-24 h-14 shrink-0">{visual}</div>}
       </div>
@@ -242,11 +242,11 @@ export default function GlobalUtilization() {
       {/* HEADER */}
       <div className="flex items-end justify-between gap-2 shrink-0">
         <div>
-          <h2 className={`text-base font-black leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Global Utilization</h2>
-          <p className="text-xs font-medium text-slate-500">Platform-wide ticket volume, users, storage and tenant consumption</p>
+          <h2 className={`text-lg font-bold leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Global Utilization</h2>
+          <p className="text-sm text-slate-500">Platform-wide ticket volume, users, storage and tenant consumption</p>
         </div>
         {error && (
-          <span className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 text-[10px] font-black uppercase tracking-wider">
+          <span className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 text-red-500 text-xs font-bold uppercase">
             <AlertTriangle size={12} /> Failed to load data
           </span>
         )}
@@ -263,7 +263,7 @@ export default function GlobalUtilization() {
           footer={<span>Across all tenants</span>} />
         <KpiCard isDark={isDark} label="Uptime" value={kpis.uptime} icon={Server} accent={upColor} valueStyle={{ color: upColor }}
           visual={<Ring pct={uptimePct} color={upColor} isDark={isDark} />}
-          footer={<span className="font-black" style={{ color: upColor }}>{uptimePct >= 99 ? 'Operational' : uptimePct >= 95 ? 'Degraded' : 'Critical'}</span>} />
+          footer={<span className="font-bold" style={{ color: upColor }}>{uptimePct >= 99 ? 'Operational' : uptimePct >= 95 ? 'Degraded' : 'Critical'}</span>} />
       </div>
 
       {/* MAIN GRID */}
@@ -310,10 +310,10 @@ export default function GlobalUtilization() {
                 return (
                   <li key={`${t.name}-${i}`} className={`rounded-lg border p-2.5 ${isDark ? 'border-slate-800 bg-slate-900/40' : 'border-slate-200 bg-slate-50'}`}>
                     <div className="flex items-center gap-2.5">
-                      <span className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 ${medal}`}>{i + 1}</span>
-                      <span className={`flex-1 truncate text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{t.name}</span>
-                      <span className={`text-xs font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmt(t.value)}</span>
-                      <span className="w-10 text-right text-[10px] font-bold tabular-nums text-slate-500">{share.toFixed(1)}%</span>
+                      <span className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${medal}`}>{i + 1}</span>
+                      <span className={`flex-1 truncate text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>{t.name}</span>
+                      <span className={`text-sm font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{fmt(t.value)}</span>
+                      <span className="w-10 text-right text-sm font-bold tabular-nums text-slate-500">{share.toFixed(1)}%</span>
                     </div>
                     <div className={`mt-2 h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-200'}`}>
                       <div className="h-full rounded-full" style={{ width: `${pctOfTop}%`, background: 'linear-gradient(90deg,#6366f1,#8b5cf6)' }} />
