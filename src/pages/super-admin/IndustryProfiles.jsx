@@ -350,7 +350,7 @@ export default function IndustryProfiles() {
       )}
 
       {/* Header */}
-      <header className="space-y-3">
+{/*       <header className="space-y-3">
         <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs ${t.faint}`}>
           <span>Super Admin</span>
           <ChevronRight size={12} />
@@ -377,7 +377,7 @@ export default function IndustryProfiles() {
             ))}
           </dl>
         </div>
-      </header>
+      </header> */}
 
       {/* Toolbar */}
       <div className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${t.surface}`}>
