@@ -185,13 +185,15 @@ export default function PlatformSettingsConfig() {
   const token = localStorage.getItem('super_admin_token');
   const auth = { headers: { Authorization: `Bearer ${token}` } };
 
+  // Replace the localStorage load with API call
   useEffect(() => {
     (async () => {
       try {
         const headers = { Authorization: `Bearer ${token}` };
-        const [s, t] = await Promise.all([
+        const [s, t, p] = await Promise.all([
           axios.get(`${API_URL}/super-admin/settings`, { headers }),
           axios.get(`${API_URL}/super-admin/tenants`, { headers }),
+          axios.get(`${API_URL}/super-admin/subscription-plans`, { headers }),
         ]);
         setSupportEmail(s.data.support_email);
         setMaintenanceMode(s.data.maintenance_mode);
@@ -200,14 +202,10 @@ export default function PlatformSettingsConfig() {
         setMaintenanceTitle(s.data.maintenance_title);
         setMaintenanceMessage(s.data.maintenance_message);
         setTenants(t.data);
+        setPlans(p.data);
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
     })();
-    // Load plans from localStorage (for now)
-    try {
-      const saved = localStorage.getItem('platform_subscription_plans');
-      if (saved) setPlans(JSON.parse(saved));
-    } catch {}
   }, [token]);
 
   const flash = (type, text) => {
@@ -234,13 +232,13 @@ export default function PlatformSettingsConfig() {
     finally { setSaving(false); }
   };
 
-  const handleSavePlans = () => {
+  const handleSavePlans = async () => {
     setSavingPlans(true);
     try {
-      localStorage.setItem('platform_subscription_plans', JSON.stringify(plans));
-      flash('success', 'Subscription plans saved!');
-    } catch {
-      flash('error', 'Failed to save plans.');
+      await axios.put(`${API_URL}/super-admin/subscription-plans`, { plans }, auth);
+      flash('success', 'Subscription plans saved to database!');
+    } catch (err) {
+      flash('error', err.response?.data?.detail || 'Failed to save plans.');
     } finally {
       setSavingPlans(false);
     }
