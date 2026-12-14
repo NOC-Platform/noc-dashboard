@@ -350,35 +350,6 @@ export default function IndustryProfiles() {
       )}
 
       {/* Header */}
-{/*       <header className="space-y-3">
-        <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs ${t.faint}`}>
-          <span>Super Admin</span>
-          <ChevronRight size={12} />
-          <span className={t.muted}>Industry Profiles</span>
-        </nav>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className={`text-2xl font-bold tracking-tight ${t.heading}`}>Industry Profiles</h1>
-            <p className={`mt-1 max-w-xl text-sm ${t.muted}`}>
-              Templates that set the modules, terminology and colors a tenant starts with.
-              Changes apply to future tenants assigned an industry.
-            </p>
-          </div>
-          <dl className="flex items-center gap-6">
-            {[
-              ['Profiles', counts.all],
-              ['Pre-built', counts.prebuilt],
-              ['Custom', counts.custom],
-            ].map(([label, value]) => (
-              <div key={label} className="text-right">
-                <dd className={`text-xl font-semibold tabular-nums ${t.heading}`}>{value}</dd>
-                <dt className={`text-xs ${t.faint}`}>{label}</dt>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </header> */}
-
       {/* Toolbar */}
       <div className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${t.surface}`}>
         <div className="relative min-w-[220px] flex-1">
