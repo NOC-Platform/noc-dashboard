@@ -206,7 +206,19 @@ export default function SuperAdminLayout({ children }) {
       const res = await axios.post(`${API_URL}/super-admin/tenants`, payload, { headers: { Authorization: `Bearer ${token}` } });
       setMessage({ type: 'success', text: `Tenant created! Key: ${res.data.zabbix_api_key}` });
       setTimeout(() => { setShowOnboard(false); setMessage({ type: '', text: '' }); window.location.reload(); }, 5000);
-    } catch (err) { setMessage({ type: 'error', text: err.response?.data?.detail || 'Failed' }); }
+        } catch (err) {
+      let errorMsg = 'Failed to create tenant.';
+      const detail = err.response?.data?.detail;
+      
+      // Handle Pydantic validation errors (which are arrays of objects)
+      if (Array.isArray(detail) && detail.length > 0) {
+        errorMsg = detail[0].msg || JSON.stringify(detail[0]);
+      } else if (typeof detail === 'string') {
+        errorMsg = detail;
+      }
+      
+      setMessage({ type: 'error', text: errorMsg });
+    }
     finally { setLoading(false); }
   };
 
