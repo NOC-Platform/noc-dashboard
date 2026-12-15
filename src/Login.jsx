@@ -133,29 +133,28 @@ export default function Login() {
   const features = (tenant?.login_features && tenant.login_features.length > 0)
     ? tenant.login_features
     : [
-        { title: 'Real-time Alert Monitoring', description: 'Instant visibility on all network incidents' },
-        { title: 'Intelligent Field Dispatch', description: 'Auto-assign the right engineer to each job' },
-        { title: 'SLA Compliance Tracking', description: 'Never breach a customer SLA again' },
-      ];
+      { title: 'Real-time Alert Monitoring', description: 'Instant visibility on all network incidents' },
+      { title: 'Intelligent Field Dispatch', description: 'Auto-assign the right engineer to each job' },
+      { title: 'SLA Compliance Tracking', description: 'Never breach a customer SLA again' },
+    ];
 
   const featureIcons = [<Activity className="w-4 h-4 text-white" />, <Zap className="w-4 h-4 text-white" />, <Shield className="w-4 h-4 text-white" />];
 
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
       <div
-        className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${
-          tenant?.login_hero_image_url
+        className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${tenant?.login_hero_image_url
             ? 'bg-slate-900'
             : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'
-        }`}
+          }`}
         style={
           tenant?.login_hero_image_url
             ? {
-                backgroundImage: `url(${tenant.login_hero_image_url})`,
-                backgroundSize: 'cover',
-                backgroundRepeat: 'no-repeat',
-                backgroundPosition: 'center',
-              }
+              backgroundImage: `url(${tenant.login_hero_image_url})`,
+              backgroundSize: 'cover',
+              backgroundRepeat: 'no-repeat',
+              backgroundPosition: 'center',
+            }
             : {}
         }
       >
@@ -214,9 +213,8 @@ export default function Login() {
       <div className={`flex-1 flex items-center justify-center p-6 lg:p-12 relative ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
         <button
           onClick={() => setIsDark(!isDark)}
-          className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${
-            isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'
-          }`}
+          className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'
+            }`}
         >
           {isDark ? <Sun size={20} /> : <Moon size={20} />}
         </button>
@@ -245,9 +243,8 @@ export default function Login() {
           </div>
 
           {FIRST_LOGIN && !mfaRequired && (
-            <div className={`mb-5 p-3 rounded-lg border flex items-start gap-2 ${
-              isDark ? 'bg-blue-900/20 border-blue-500/40 text-blue-300' : 'bg-blue-50 border-blue-300 text-blue-700'
-            }`}>
+            <div className={`mb-5 p-3 rounded-lg border flex items-start gap-2 ${isDark ? 'bg-blue-900/20 border-blue-500/40 text-blue-300' : 'bg-blue-50 border-blue-300 text-blue-700'
+              }`}>
               <Shield size={16} className="shrink-0 mt-0.5" />
               <div className="text-sm">
                 <p className="font-bold">First-time login</p>
@@ -267,11 +264,10 @@ export default function Login() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="new-email"
-                    className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                      isDark
+                    className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
                         ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                         : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                    }`}
+                      }`}
                     placeholder="you@company.com"
                   />
                 </div>
@@ -280,6 +276,7 @@ export default function Login() {
                     <label className={`block text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Password</label>
                     <button
                       type="button"
+                      onClick={() => navigate('/forgot-password')}
                       className={`text-xs ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}
                     >
                       Forgot password?
@@ -292,19 +289,17 @@ export default function Login() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="new-password"
-                      className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                        isDark
+                      className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
                           ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                           : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                      }`}
+                        }`}
                       placeholder={FIRST_LOGIN ? 'Enter temporary password' : 'Enter your password'}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className={`absolute right-3 top-1/2 -translate-y-1/2 ${
-                        isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
-                      }`}
+                      className={`absolute right-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
+                        }`}
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
@@ -324,11 +319,10 @@ export default function Login() {
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
                   autoComplete="one-time-code"
-                  className={`w-full border rounded-lg px-4 py-3 text-center tracking-[0.5em] text-2xl font-mono transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                    isDark
+                  className={`w-full border rounded-lg px-4 py-3 text-center tracking-[0.5em] text-2xl font-mono transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
                       ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                       : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                  }`}
+                    }`}
                   placeholder="000000"
                   autoFocus
                 />
@@ -336,11 +330,10 @@ export default function Login() {
             )}
             {error && (
               <div
-                className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${
-                  isDark
+                className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${isDark
                     ? 'bg-red-900/20 border-red-500/50 text-red-300'
                     : 'bg-red-50 border-red-300 text-red-700'
-                }`}
+                  }`}
               >
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <span>{error}</span>
@@ -369,9 +362,8 @@ export default function Login() {
                   setMfaCode('');
                   setError('');
                 }}
-                className={`w-full text-center text-sm mt-2 transition-colors ${
-                  isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
-                }`}
+                className={`w-full text-center text-sm mt-2 transition-colors ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
+                  }`}
               >
                 Back to Login
               </button>

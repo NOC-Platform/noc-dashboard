@@ -36,6 +36,8 @@ import TenantEmail from './pages/super-admin/TenantEmail';
 import TeamManagement from './pages/admin/TeamManagement';
 import PlanGuard from './PlanGuard';
 import SetNewPassword from './SetNewPassword';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 import IndustryProfiles from './pages/super-admin/IndustryProfiles';
 import CustomIndustryProfiles from './pages/super-admin/CustomIndustryProfiles';
@@ -152,6 +154,9 @@ function App() {
             <Route path="/super-admin/email/tenants" element={<SuperAdminProtectedRoute><SuperAdminLayout><TenantEmail /></SuperAdminLayout></SuperAdminProtectedRoute>} />
 
             <Route path="/set-new-password" element={<ProtectedRoute><SetNewPassword /></ProtectedRoute>} />
+
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
             <Route path="/custom/:moduleKey" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><CustomModulePlaceholder /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
             <Route path="*" element={<Navigate to="/" replace />} />
