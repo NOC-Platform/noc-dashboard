@@ -35,21 +35,6 @@ function Avatar({ name, size = 'w-8 h-8', text = 'text-xs', ring = '' }) {
   );
 }
 
-function AvatarStack({ members, max = 5 }) {
-  const shown = members.slice(0, max);
-  const extra = members.length - shown.length;
-  return (
-    <div className="flex items-center -space-x-2">
-      {shown.map((m) => <Avatar key={m.id} name={m.name} size="w-8 h-8" ring="ring-2 ring-white dark:ring-gray-800" />)}
-      {extra > 0 && (
-        <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs font-bold flex items-center justify-center ring-2 ring-white dark:ring-gray-800">
-          +{extra}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Modal({ title, subtitle, onClose, maxW = 'max-w-md', children }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -150,48 +135,51 @@ function SummaryCard({ icon: Icon, label, value, tint, hint }) {
 
 function TeamCard({ team, lead, onEdit, onDelete, onManage }) {
   const members = team.members || [];
-  const preview = members.slice(0, 4);
+  const preview = members.slice(0, 3);
   const more = members.length - preview.length;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-all hover:border-blue-500/50 hover:shadow-md dark:border-gray-700 dark:bg-gray-800">
-      <div className={`h-1.5 bg-gradient-to-r ${gradientFor(team.name)}`} />
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-all hover:border-blue-500/50 hover:shadow-md dark:border-gray-700 dark:bg-gray-800">
+      <div className={`h-1 bg-gradient-to-r ${gradientFor(team.name)}`} />
 
-      <div className="flex-1 p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${gradientFor(team.name)} font-bold text-white shadow-sm`}>
+      <div className="flex-1 p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${gradientFor(team.name)} text-xs font-bold text-white shadow-sm`}>
               {initialsOf(team.name)}
             </div>
             <div className="min-w-0">
-              <h3 className="truncate font-bold text-gray-900 dark:text-white">{team.name}</h3>
+              <h3 className="truncate text-sm font-bold text-gray-900 dark:text-white" title={team.name}>{team.name}</h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">{members.length} member{members.length === 1 ? '' : 's'}</p>
             </div>
           </div>
-          <div className="flex shrink-0 gap-1">
-            <button onClick={() => onEdit(team)} className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-500/10 hover:text-blue-500" title="Edit team" aria-label={`Edit ${team.name}`}><Edit size={15} /></button>
-            <button onClick={() => onDelete(team)} className="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-500/10 hover:text-red-500" title="Delete team" aria-label={`Delete ${team.name}`}><Trash2 size={15} /></button>
+          <div className="flex shrink-0">
+            <button onClick={() => onEdit(team)} className="rounded-md p-1 text-gray-500 transition-colors hover:bg-blue-500/10 hover:text-blue-500" title="Edit team" aria-label={`Edit ${team.name}`}><Edit size={14} /></button>
+            <button onClick={() => onDelete(team)} className="rounded-md p-1 text-gray-500 transition-colors hover:bg-red-500/10 hover:text-red-500" title="Delete team" aria-label={`Delete ${team.name}`}><Trash2 size={14} /></button>
           </div>
         </div>
 
-        <p className={`mt-3 line-clamp-2 min-h-[2.5rem] text-sm ${team.description ? 'text-gray-600 dark:text-gray-300' : 'italic text-gray-400'}`}>
+        <p
+          className={`mt-2 truncate text-xs ${team.description ? 'text-gray-600 dark:text-gray-300' : 'italic text-gray-400'}`}
+          title={team.description || undefined}
+        >
           {team.description || 'No description'}
         </p>
 
-        <div className="mt-3">
+        <div className="mt-2">
           {lead ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-yellow-500/10 px-2 py-1 text-xs font-medium text-yellow-600 dark:text-yellow-400">
-              <Crown size={12} /> Lead: {lead.name}
+            <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-yellow-500/10 px-1.5 py-0.5 text-xs font-medium text-yellow-600 dark:text-yellow-400">
+              <Crown size={11} className="shrink-0" /> <span className="truncate">{lead.name}</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-400">
-              <ShieldAlert size={12} /> No lead assigned
+            <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-400">
+              <ShieldAlert size={11} /> No lead
             </span>
           )}
         </div>
 
-        <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-700">
-          <div className="mb-3 flex items-center justify-between">
+        <div className="mt-3 border-t border-gray-100 pt-2.5 dark:border-gray-700">
+          <div className="mb-2 flex items-center justify-between">
             <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">Members ({members.length})</p>
             <button onClick={() => onManage(team)} className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400">
               <UserPlus size={12} /> Manage
@@ -201,17 +189,17 @@ function TeamCard({ team, lead, onEdit, onDelete, onManage }) {
           {members.length === 0 ? (
             <button
               onClick={() => onManage(team)}
-              className="w-full rounded-lg border border-dashed border-gray-300 py-3 text-xs text-gray-400 transition-colors hover:border-blue-500/50 hover:text-blue-500 dark:border-gray-600"
+              className="w-full rounded-md border border-dashed border-gray-300 py-2 text-xs text-gray-400 transition-colors hover:border-blue-500/50 hover:text-blue-500 dark:border-gray-600"
             >
-              No members yet. Add the first one
+              Add the first member
             </button>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {preview.map((m) => (
-                <div key={m.id} className="flex items-center gap-2.5 text-sm">
-                  <Avatar name={m.name} size="w-7 h-7" text="text-xs" />
+                <div key={m.id} className="flex items-center gap-2 text-xs">
+                  <Avatar name={m.name} size="w-6 h-6" text="text-[10px]" />
                   <span className="flex-1 truncate text-gray-700 dark:text-gray-300">{m.name}</span>
-                  {lead && lead.id === m.id && <Crown size={12} className="shrink-0 text-yellow-500" />}
+                  {lead && lead.id === m.id && <Crown size={11} className="shrink-0 text-yellow-500" />}
                 </div>
               ))}
               {more > 0 && <p className="pl-8 text-xs text-gray-400">+{more} more</p>}
@@ -219,12 +207,6 @@ function TeamCard({ team, lead, onEdit, onDelete, onManage }) {
           )}
         </div>
       </div>
-
-      {members.length > 0 && (
-        <div className="border-t border-gray-100 bg-gray-50 px-5 py-3 dark:border-gray-700 dark:bg-gray-900/40">
-          <AvatarStack members={members} />
-        </div>
-      )}
     </div>
   );
 }
@@ -235,8 +217,8 @@ function SkeletonGrid() {
       <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {[0, 1, 2, 3].map((i) => <div key={i} className="h-[68px] animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800 sm:h-[72px]" />)}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden md:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2].map((i) => <div key={i} className="h-72 animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800" />)}
+      <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-hidden md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        {[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-44 animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800" />)}
       </div>
     </div>
   );
@@ -555,7 +537,7 @@ export default function TeamManagement() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 content-start gap-3 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {filteredTeams.map((team) => (
                   <TeamCard
                     key={team.id}
