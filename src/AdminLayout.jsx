@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Users, Users2, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X, CheckCircle, BarChart2, Building, FileText, Settings, Clock, AlertTriangle, TrendingUp, Activity, UserCog, ChevronDown, LifeBuoy, Boxes } from 'lucide-react';
 import { ThemeContext } from './ThemeContext';
@@ -22,13 +22,14 @@ const getModuleMeta = (t) => ({
 });
 
 const getRouteMeta = (t) => ({
+  '/dashboard': { title: t('dashboard', 'Dashboard'), desc: 'Overview of platform health, metrics, and recent activity.' },
   '/jobs': { title: `Active ${t('jobs', 'Jobs')}`, desc: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
   '/pending-jobs': { title: `Pending ${t('jobs', 'Jobs')}`, desc: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
   '/closed-jobs': { title: `Closed ${t('jobs', 'Jobs')}`, desc: `Resolved and archived ${t('jobs', 'jobs')}.` },
   '/admin': { title: t('engineers', 'Engineers'), desc: `Manage field ${t('engineers', 'engineers')}.` },
   '/dispatchers': { title: t('dispatcher', 'Dispatchers'), desc: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
   '/dispatcher-activity': { title: `${t('dispatcher', 'Dispatcher')} Activity`, desc: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
-  '/teams': { title: 'Teams', desc: 'Manage Field Technician teams.' },
+  '/teams': { title: 'Teams', desc: 'Group Field Technicians into teams for dispatch.' },
   '/analytics': { title: 'Analytics', desc: 'View platform analytics.' },
   '/performance': { title: 'Performance', desc: `Track ${t('engineers', 'engineer')} performance.` },
   '/sla': { title: 'SLA Reports', desc: 'View SLA breaches.' },
@@ -108,7 +109,6 @@ export default function AdminLayout({ children }) {
 
           setEnabledModules(finalEnabled);
 
-          // ─── NEW: Extract subscription plan ───
           const plan = data.subscription_plan;
           if (plan) {
             setPlanInfo(plan);
@@ -248,7 +248,6 @@ export default function AdminLayout({ children }) {
       ];
     }
 
-    // Nest Teams under Engineers if enabled
     if (enabledModules.includes('teams')) {
       navItems = navItems.filter(item => item.module !== 'teams');
       const engIndex = navItems.findIndex(item => item.module === 'engineers');
@@ -266,7 +265,7 @@ export default function AdminLayout({ children }) {
         engItem.subModules.push({
           name: 'Teams',
           path: '/teams',
-          description: 'Manage Field Technician teams.'
+          description: 'Group Field Technicians into teams for dispatch.'
         });
       }
     }
@@ -276,10 +275,43 @@ export default function AdminLayout({ children }) {
 
   const allAdminNav = buildNav();
 
-  // ─── Apply both: enabled_modules (industry) AND plan_modules (subscription tier) ───
   const adminNav = allAdminNav
     .filter(item => enabledModules.length === 0 || enabledModules.includes(item.module))
     .filter(item => !planModules || planModules.includes(item.module));
+
+  // ─── NEW: Compute current page title & description from active nav ───
+  const currentPage = useMemo(() => {
+    const path = location.pathname;
+
+    // Check module-level items (with their own path + title/description)
+    for (const item of adminNav) {
+      if (item.path === path) {
+        return {
+          title: item.title || item.name || 'Dashboard',
+          description: item.description || item.subModules?.[0]?.description || '',
+        };
+      }
+      // Check submodule items
+      if (item.subModules) {
+        const sub = item.subModules.find(s => s.path === path);
+        if (sub) {
+          return {
+            title: sub.title || sub.name || 'Page',
+            description: sub.description || '',
+          };
+        }
+      }
+    }
+
+    // Fallback: try route metadata
+    const routeMeta = getRouteMeta(t)[path];
+    if (routeMeta) {
+      return { title: routeMeta.title, description: routeMeta.desc };
+    }
+
+    // Ultimate fallback
+    return { title: 'Dashboard', description: 'Network Operations Platform' };
+  }, [location.pathname, adminNav, t]);
 
   const toggleDropdown = (key) => {
     setOpenDropdowns(prev => ({ ...prev, [key]: !prev[key] }));
@@ -349,12 +381,26 @@ export default function AdminLayout({ children }) {
         </aside>
         <div className="flex-1 flex flex-col min-w-0 h-full">
           <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
-            <div className="flex items-center gap-4">
-              <button className="md:hidden" onClick={() => setSidebarOpen(true)}><Menu size={24} /></button>
-              <div className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden md:block">Network Operations Platform</div>
-              <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden">Admin</div>
+            <div className="flex items-center gap-4 min-w-0">
+              <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(true)}><Menu size={24} /></button>
+
+              {/* ─── Dynamic page header ─── */}
+              <div className="min-w-0 hidden md:block">
+                <h1 className="text-base md:text-lg font-bold text-gray-900 dark:text-white leading-tight truncate">
+                  {currentPage.title}
+                </h1>
+                {currentPage.description && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                    {currentPage.description}
+                  </p>
+                )}
+              </div>
+              {/* Mobile compact version */}
+              <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden truncate">
+                {currentPage.title}
+              </div>
             </div>
-            <div className="flex items-center gap-2 md:gap-4">
+            <div className="flex items-center gap-2 md:gap-4 shrink-0">
               <button onClick={() => setIsDark(!isDark)} className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200'}`} style={!isDark ? { color: 'var(--tenant-primary)' } : {}}>
                 {isDark ? <Sun size={20} /> : <Moon size={20} />}
               </button>
