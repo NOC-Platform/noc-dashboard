@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import EmailBuilder from './EmailBuilder';
 import CampaignGrid from './CampaignGrid';
+import { CheckCircle, AlertCircle } from 'lucide-react';
 
 export default function TenantEmail() {
   const { theme } = useSuperAdminTheme();
@@ -12,25 +13,25 @@ export default function TenantEmail() {
   const [industries, setIndustries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingCampaign, setEditingCampaign] = useState(null);
+  const [activeTemplates, setActiveTemplates] = useState([]);
+  const [message, setMessage] = useState({ type: '', text: '' });
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
   const headers = { headers: { Authorization: `Bearer ${token}` } };
 
   const fetchData = async () => {
-    // allSettled: one failing request must not blank out the others
-    const [campRes, tenRes, indRes] = await Promise.allSettled([
+    const [campRes, tenRes, indRes, actRes] = await Promise.allSettled([
       axios.get(`${API_URL}/email-services/campaigns?scope=tenant`, headers),
       axios.get(`${API_URL}/email-services/tenants`, headers),
       axios.get(`${API_URL}/email-services/industries`, headers),
+      axios.get(`${API_URL}/super-admin/active-templates/tenant`, headers),
     ]);
 
     if (campRes.status === 'fulfilled') setCampaigns(campRes.value.data);
-    else console.error('Failed to load campaigns:', campRes.reason);
     if (tenRes.status === 'fulfilled') setTenants(tenRes.value.data);
-    else console.error('Failed to load tenants:', tenRes.reason);
     if (indRes.status === 'fulfilled') setIndustries(indRes.value.data);
-    else console.error('Failed to load industries:', indRes.reason);
+    if (actRes.status === 'fulfilled') setActiveTemplates(actRes.value.data.active_ids || []);
 
     setLoading(false);
   };
@@ -45,7 +46,6 @@ export default function TenantEmail() {
     } catch (err) { alert('Failed to delete.'); }
   };
 
-  // Shows both tenants and industries when a campaign targets a mix of the two
   const getAudienceLabel = (c) => {
     const a = c.audience;
     if (!a || !a.type || a.type === 'all') return 'All Tenants';
@@ -57,6 +57,17 @@ export default function TenantEmail() {
     return parts.length ? parts.join(' + ') : 'No Recipients Selected';
   };
 
+  const handleSaveActive = async () => {
+    try {
+      await axios.put(`${API_URL}/super-admin/active-templates/tenant`, { active_ids: activeTemplates }, headers);
+      setMessage({ type: 'success', text: 'Active templates saved!' });
+      setTimeout(() => setMessage({ type: '', text: '' }), 3000);
+    } catch (err) {
+      setMessage({ type: 'error', text: 'Failed to save active templates.' });
+      setTimeout(() => setMessage({ type: '', text: '' }), 3000);
+    }
+  };
+
   if (editingCampaign) {
     return (
       <EmailBuilder
@@ -66,12 +77,18 @@ export default function TenantEmail() {
         onBack={() => setEditingCampaign(null)}
         onSave={fetchData}
         isTenantView={true}
+        activeTemplateIds={activeTemplates}
       />
     );
   }
 
   return (
-    <div className="w-full">
+    <div className="w-full space-y-4">
+      {message.text && (
+        <div className={`p-3 rounded-lg flex items-center gap-2 text-sm border ${message.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-500' : 'bg-red-500/10 border-red-500/40 text-red-500'}`}>
+          {message.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />} {message.text}
+        </div>
+      )}
       <CampaignGrid
         campaigns={campaigns}
         loading={loading}
@@ -83,6 +100,9 @@ export default function TenantEmail() {
         createLabel="New Custom Email"
         emptyTitle="No tenant emails yet"
         emptyText="Send a targeted message to just one tenant or an entire industry."
+        activeTemplateIds={activeTemplates}
+        onActiveTemplatesChange={setActiveTemplates}
+        onSaveActiveTemplates={handleSaveActive}
       />
     </div>
   );

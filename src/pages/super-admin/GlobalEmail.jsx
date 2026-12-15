@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import EmailBuilder from './EmailBuilder';
 import CampaignGrid from './CampaignGrid';
+import { Star, Save, CheckCircle, AlertCircle } from 'lucide-react';
 
 export default function GlobalEmail() {
   const { theme } = useSuperAdminTheme();
@@ -12,24 +13,25 @@ export default function GlobalEmail() {
   const [industries, setIndustries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingCampaign, setEditingCampaign] = useState(null);
+  const [activeTemplates, setActiveTemplates] = useState([]);
+  const [message, setMessage] = useState({ type: '', text: '' });
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
   const headers = { headers: { Authorization: `Bearer ${token}` } };
 
   const fetchData = async () => {
-    // allSettled: a failing tenants/industries call must not stop the campaign list from loading
-    const [campRes, tenRes, indRes] = await Promise.allSettled([
+    const [campRes, tenRes, indRes, actRes] = await Promise.allSettled([
       axios.get(`${API_URL}/email-services/campaigns?scope=global`, headers),
       axios.get(`${API_URL}/email-services/tenants`, headers),
       axios.get(`${API_URL}/email-services/industries`, headers),
+      axios.get(`${API_URL}/super-admin/active-templates/global`, headers),
     ]);
 
     if (campRes.status === 'fulfilled') setCampaigns(campRes.value.data);
-    else console.error('Failed to load campaigns:', campRes.reason);
-
     if (tenRes.status === 'fulfilled') setTenants(tenRes.value.data);
     if (indRes.status === 'fulfilled') setIndustries(indRes.value.data);
+    if (actRes.status === 'fulfilled') setActiveTemplates(actRes.value.data.active_ids || []);
 
     setLoading(false);
   };
@@ -44,6 +46,17 @@ export default function GlobalEmail() {
     } catch (err) { alert('Failed to delete.'); }
   };
 
+  const handleSaveActive = async () => {
+    try {
+      await axios.put(`${API_URL}/super-admin/active-templates/global`, { active_ids: activeTemplates }, headers);
+      setMessage({ type: 'success', text: 'Active templates saved!' });
+      setTimeout(() => setMessage({ type: '', text: '' }), 3000);
+    } catch (err) {
+      setMessage({ type: 'error', text: 'Failed to save active templates.' });
+      setTimeout(() => setMessage({ type: '', text: '' }), 3000);
+    }
+  };
+
   if (editingCampaign) {
     return (
       <EmailBuilder
@@ -53,12 +66,18 @@ export default function GlobalEmail() {
         onBack={() => setEditingCampaign(null)}
         onSave={fetchData}
         isTenantView={false}
+        activeTemplateIds={activeTemplates}
       />
     );
   }
 
   return (
-    <div className="w-full">
+    <div className="w-full space-y-4">
+      {message.text && (
+        <div className={`p-3 rounded-lg flex items-center gap-2 text-sm border ${message.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-500' : 'bg-red-500/10 border-red-500/40 text-red-500'}`}>
+          {message.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />} {message.text}
+        </div>
+      )}
       <CampaignGrid
         campaigns={campaigns}
         loading={loading}
@@ -69,6 +88,9 @@ export default function GlobalEmail() {
         createLabel="New Broadcast"
         emptyTitle="No broadcasts yet"
         emptyText="Create your first global newsletter to reach all your tenants."
+        activeTemplateIds={activeTemplates}
+        onActiveTemplatesChange={setActiveTemplates}
+        onSaveActiveTemplates={handleSaveActive}
       />
     </div>
   );

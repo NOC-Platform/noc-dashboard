@@ -4,7 +4,12 @@ import axios from 'axios';
 import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun, Key, AlertTriangle } from 'lucide-react';
 
 export default function Login() {
-  const [email, setEmail] = useState('');
+  const params = new URLSearchParams(window.location.search);
+  const TENANT_ID = params.get('tenant');
+  const PREFILLED_EMAIL = params.get('email') || '';
+  const FIRST_LOGIN = params.get('first_login') === '1';
+
+  const [email, setEmail] = useState(PREFILLED_EMAIL);
   const [password, setPassword] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [mfaRequired, setMfaRequired] = useState(false);
@@ -18,9 +23,6 @@ export default function Login() {
   const navigate = useNavigate();
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-
-  const params = new URLSearchParams(window.location.search);
-  const TENANT_ID = params.get('tenant');
 
   useEffect(() => {
     if (TENANT_ID) localStorage.setItem('last_tenant_id', TENANT_ID);
@@ -83,6 +85,15 @@ export default function Login() {
           }));
         } catch (e) { console.error(e); }
       }
+
+      // First-login flow: redirect to set-password page
+      if (FIRST_LOGIN) {
+        localStorage.setItem('first_login_email', PREFILLED_EMAIL || email);
+        localStorage.setItem('first_login_tenant', TENANT_ID || '');
+        window.location.href = '/set-new-password';
+        return;
+      }
+
       if (meRes.data.role === 'technician') window.location.href = '/engineer';
       else if (meRes.data.role === 'dispatcher') window.location.href = '/dispatcher';
       else window.location.href = '/dashboard';
@@ -117,7 +128,6 @@ export default function Login() {
     );
   }
 
-  // Compute content (with fallbacks to current defaults)
   const heading = tenant?.login_heading || 'Welcome back.';
   const subheading = tenant?.login_subheading || 'Sign in to manage alerts, dispatch engineers, and track SLAs across your network.';
   const features = (tenant?.login_features && tenant.login_features.length > 0)
@@ -132,7 +142,6 @@ export default function Login() {
 
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-      {/* LEFT PANEL — image covers panel; text sits in glass card */}
       <div
         className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${
           tenant?.login_hero_image_url
@@ -150,12 +159,8 @@ export default function Login() {
             : {}
         }
       >
-        {/* Light tint for contrast, only when image exists */}
-        {tenant?.login_hero_image_url && (
-          <div className="absolute inset-0 bg-black/30" />
-        )}
+        {tenant?.login_hero_image_url && <div className="absolute inset-0 bg-black/30" />}
 
-        {/* Decorative SVG in gradient mode only */}
         {!tenant?.login_hero_image_url && (
           <div className="absolute inset-0 opacity-20">
             <svg width="100%" height="100%">
@@ -163,14 +168,11 @@ export default function Login() {
               <circle cx="80%" cy="30%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '4s' }} />
               <circle cx="25%" cy="70%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '5s' }} />
               <circle cx="70%" cy="80%" r="2" fill="white" className="animate-ping" style={{ animationDuration: '3.5s' }} />
-              <line x1="15%" y1="20%" x2="80%" y2="30%" stroke="white" strokeWidth="0.5" opacity="0.4" />
-              <line x1="25%" y1="70%" x2="70%" y2="80%" stroke="white" strokeWidth="0.5" opacity="0.4" />
             </svg>
           </div>
         )}
 
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
-          {/* Logo row */}
           <div className="flex items-center gap-3">
             {tenant?.logo_url ? (
               <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" />
@@ -185,7 +187,6 @@ export default function Login() {
             </div>
           </div>
 
-          {/* Glass content card */}
           <div className={`max-w-md ${tenant?.login_hero_image_url ? 'bg-black/40 backdrop-blur-md border border-white/10 rounded-2xl p-8' : ''}`}>
             <h1 className="text-5xl font-black text-white mb-6 leading-tight">{heading}</h1>
             <p className="text-blue-100 text-lg mb-8">{subheading}</p>
@@ -210,7 +211,6 @@ export default function Login() {
         </div>
       </div>
 
-      {/* RIGHT PANEL */}
       <div className={`flex-1 flex items-center justify-center p-6 lg:p-12 relative ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
         <button
           onClick={() => setIsDark(!isDark)}
@@ -243,6 +243,19 @@ export default function Login() {
                 : `Sign in to your ${tenant?.company_name || 'NOC Platform'} account`}
             </p>
           </div>
+
+          {FIRST_LOGIN && !mfaRequired && (
+            <div className={`mb-5 p-3 rounded-lg border flex items-start gap-2 ${
+              isDark ? 'bg-blue-900/20 border-blue-500/40 text-blue-300' : 'bg-blue-50 border-blue-300 text-blue-700'
+            }`}>
+              <Shield size={16} className="shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-bold">First-time login</p>
+                <p className="text-xs mt-0.5">Your email is pre-filled. Enter the temporary password from your welcome email, then you'll set a new password.</p>
+              </div>
+            </div>
+          )}
+
           <form onSubmit={handleLogin} className="space-y-5" autoComplete="off">
             {!mfaRequired && (
               <>
@@ -284,7 +297,7 @@ export default function Login() {
                           ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                           : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                       }`}
-                      placeholder="Enter your password"
+                      placeholder={FIRST_LOGIN ? 'Enter temporary password' : 'Enter your password'}
                     />
                     <button
                       type="button"
@@ -346,11 +359,7 @@ export default function Login() {
                   </svg>
                   {mfaRequired ? 'Verifying...' : 'Signing in...'}
                 </>
-              ) : mfaRequired ? (
-                'Verify Code'
-              ) : (
-                'Sign In'
-              )}
+              ) : mfaRequired ? 'Verify Code' : 'Sign In'}
             </button>
             {mfaRequired && (
               <button

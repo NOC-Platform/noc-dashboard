@@ -14,16 +14,14 @@
 const YEAR = new Date().getFullYear();
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
-// Placeholder image generator (width, height, label, background hex, text hex)
 export const ph = (w, h, text = 'Image', bg = 'e2e8f0', fg = '475569') =>
   `https://placehold.co/${w}x${h}/${bg}/${fg}/png?text=${encodeURIComponent(text).replace(/%20/g, '+')}`;
 
 export const PLACEHOLDER_IMAGE = ph(520, 240, 'Click to change image');
 
-// ▼▼▼ CHANGE THESE ONCE — every template picks them up ▼▼▼
 export const BRAND = {
   name: 'NOC Platform',
-  logoUrl: ph(180, 48, 'Your Logo', 'f1f5f9', '1e293b'), // replace with your hosted logo URL
+  logoUrl: ph(180, 48, 'Your Logo', 'f1f5f9', '1e293b'),
   website: 'www.yourwebsite.com',
 };
 
@@ -45,7 +43,6 @@ const button = (color, label, href = '#') =>
   `<a href="${href}" style="display:inline-block;background:${color};color:#ffffff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;">${label}</a>`;
 
 const center = (html, mt = 28) => `<div style="text-align:center;margin:${mt}px 0;">${html}</div>`;
-
 const rule = (m = 28) => `<hr style="border:none;border-top:1px solid #e2e8f0;margin:${m}px 0;" />`;
 
 const bullets = (items) =>
@@ -90,11 +87,9 @@ const media = (src, title, text) =>
 const logo = (w = 180, align = 'left') =>
   `<img src="${BRAND.logoUrl}" alt="${BRAND.name} logo" width="${w}" style="display:block;width:${w}px;max-width:100%;height:auto;border:0;${align === 'center' ? 'margin:0 auto;' : ''}" />`;
 
-// Coloured bar with logo + accent line (like a press-release letterhead)
 const barHeader = (c, accent = '#f59e0b') =>
   `<tr><td style="background:${c};padding:26px 40px;border-bottom:4px solid ${accent};">${logo(180)}</td></tr>`;
 
-// Logo centred on white
 const logoHeader = () => `<tr><td style="padding:28px 40px 0;text-align:center;">${logo(180, 'center')}</td></tr>`;
 
 const shell = ({ header = '', body, footer }) => `
@@ -110,7 +105,7 @@ const shell = ({ header = '', body, footer }) => `
 
 const DEFAULT = '#2563EB';
 
-/* ───────────────────── GLOBAL TEMPLATES (all industries) ───────────────────── */
+/* ───────────────────── GLOBAL TEMPLATES ───────────────────── */
 
 const global1 = ({ primaryColor: c = DEFAULT } = {}) => ({
   subject: 'Important announcement from NOC Platform',
@@ -285,7 +280,7 @@ ${center(button(c, 'Contact support', '[Support URL]'), 16)}`,
   }),
 });
 
-/* ───────────────── TENANT TEMPLATES (specific tenants / industries) ───────────────── */
+/* ───────────────── TENANT TEMPLATES ───────────────── */
 
 const tenant1 = ({ primaryColor: c = DEFAULT } = {}) => ({
   subject: 'Welcome aboard — your workspace is ready',
@@ -424,7 +419,45 @@ ${para('Your answers go straight to our product team.', 'text-align:center;font-
 
 const tenant9 = letter('A message for your team', 'Write your custom message here. Keep it personal and focused on one clear point.');
 
-/* ───────────────────────────── REGISTRIES ───────────────────────────── */
+/* ───────────────── WELCOME TEMPLATE (used by welcome_email.py) ───────────────── */
+
+const tenantWelcome = ({ primaryColor: c = DEFAULT, variables = {} } = {}) => {
+  const companyName = variables.company_name || '[Company Name]';
+  const adminName = variables.admin_full_name || '[Admin Name]';
+  const email = variables.admin_email || '[Admin Email]';
+  const tempPassword = variables.temporary_password || '[Temporary Password]';
+  const loginUrl = variables.login_url || '[Login URL]';
+  const tier = (variables.subscription_tier || 'starter').toLowerCase();
+  const tierLabel = tier.charAt(0).toUpperCase() + tier.slice(1);
+
+  return {
+    subject: `Welcome to NOC Platform — your ${tierLabel} workspace is ready`,
+    html: shell({
+      header: barHeader(c),
+      body: `
+${img(ph(520, 220, 'Welcome'), 'Welcome', 520, 'margin-bottom:24px;')}
+${eyebrow('Welcome aboard', c)}
+${heading(`Welcome to ${companyName}`, { size: 24 })}
+${para(`Hi <strong>${adminName}</strong>,`)}
+${para('Your NOC Platform workspace is ready. Below are your account details to get you started.')}
+
+${facts([
+      ['Company', companyName],
+      ['Plan', tierLabel],
+      ['Email', `<span style="font-family:monospace;">${email}</span>`],
+      ['Temporary Password', `<span style="font-family:monospace;font-weight:700;">${tempPassword}</span>`],
+    ])}
+
+${center(button(c, 'Sign in to your workspace →', loginUrl))}
+
+${callout(c, '#f1f5f9', 'First-time login', 'Click the button above — we\'ll pre-fill your email address. Enter the temporary password shown above, then you\'ll be asked to set a new, secure password.')}
+
+${para('If you didn\'t request this account, please contact support immediately.', 'font-size:13px;color:#94a3b8;')}`,
+    }),
+  };
+};
+
+/* ───────────────── REGISTRIES ───────────────── */
 
 export const GLOBAL_TEMPLATES = [
   { id: 'global-1', name: 'Announcement', category: 'Announcement', fn: global1, previewColor: '#2563EB' },
@@ -440,7 +473,8 @@ export const GLOBAL_TEMPLATES = [
 ];
 
 export const TENANT_TEMPLATES = [
-  { id: 'tenant-1', name: 'Welcome & Onboarding', category: 'Onboarding', fn: tenant1, previewColor: '#2563EB' },
+  { id: 'tenant-welcome', name: 'Welcome (Auto-sends)', category: 'Onboarding', fn: tenantWelcome, previewColor: '#2563EB', isSystem: true },
+  { id: 'tenant-1', name: 'Welcome (Simple)', category: 'Onboarding', fn: tenant1, previewColor: '#2563EB' },
   { id: 'tenant-2', name: 'Account Update', category: 'Account', fn: tenant2, previewColor: '#6366f1' },
   { id: 'tenant-3', name: 'Industry Insight', category: 'Industry', fn: tenant3, previewColor: '#0ea5e9' },
   { id: 'tenant-4', name: 'Feature Spotlight', category: 'Product', fn: tenant4, previewColor: '#7c3aed' },
