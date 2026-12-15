@@ -364,15 +364,7 @@ export default function AdminSettings() {
 
   return (
     <div className="max-w-7xl mx-auto">
-{/*       <button onClick={() => navigate('/dashboard')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white mb-6 transition-colors">
-        <ArrowLeft size={16} /> Back to Dashboard
-      </button> */}
-
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-{/*         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Manage {tp('engineers')}</h1>
-          <p className="text-gray-500 dark:text-gray-400">Add, search, and manage your field operations team.</p>
-        </div> */}
         <button onClick={openCreateModal} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-sm transition-colors">
           <UserPlus size={16} /> Add {t('engineers', 'Engineer')}
         </button>

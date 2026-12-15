@@ -367,10 +367,6 @@ export default function TeamManagement() {
 
       {/* HEADER */}
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Team Management</h1>
-          <p className="text-gray-500 dark:text-gray-400">Group {tp('engineers', 'Field Technicians')} into teams for dispatch and analytics.</p>
-        </div>
         <button onClick={openCreate} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 shadow-sm transition-colors">
           <Plus size={16} /> Create Team
         </button>
