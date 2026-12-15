@@ -158,7 +158,7 @@ export default function DispatcherManagement() {
   return (
     <div className="max-w-7xl mx-auto">
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-{/*         <div>
+        <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">{t('dispatcher', 'Dispatcher')} Management</h1>
           <p className="text-gray-500 dark:text-gray-400">Create, edit, suspend, or delete {t('dispatcher', 'dispatcher').toLowerCase()} accounts.</p>
           {maxUsers !== null && maxUsers > 0 && (
@@ -170,7 +170,7 @@ export default function DispatcherManagement() {
           {maxUsers === -1 && (
             <p className="text-xs mt-1 text-emerald-500 font-bold">Unlimited users on {planName}</p>
           )}
-        </div> */}
+        </div>
         <button
           onClick={openCreateModal}
           disabled={atLimit}
