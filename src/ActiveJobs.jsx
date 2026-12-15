@@ -77,11 +77,6 @@ export default function ActiveJobs() {
   return (
     <div>
       <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-{/*         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Active {tp('jobs')}</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Manage open {tp('tickets')}, alerts, and assignments.</p>
-        </div> */}
-
         <div className="flex items-center gap-3">
           <Filter size={20} className="text-gray-500" />
           <select
