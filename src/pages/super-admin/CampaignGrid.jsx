@@ -43,15 +43,26 @@ export default function CampaignGrid({
   activeTemplateIds = [],
   onActiveTemplatesChange,
   onSaveActiveTemplates,
+  customTemplates = [],
 }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
 
   // Determine which template set to show based on the createLabel
-  // "New Custom Email" → tenant templates, "New Broadcast" → global templates
   const isTenantView = createLabel?.toLowerCase().includes('custom') || createLabel?.toLowerCase().includes('tenant');
-  const templates = isTenantView ? TENANT_TEMPLATES : GLOBAL_TEMPLATES;
+
+  // Merge built-in + custom templates
+  const builtInTemplates = isTenantView ? TENANT_TEMPLATES : GLOBAL_TEMPLATES;
+  const customList = (customTemplates || []).map(ct => ({
+    id: `custom-${ct.id}`,
+    name: ct.name,
+    category: ct.category || 'Custom',
+    previewColor: '#6366f1',
+    isCustom: true,
+    isSystem: false,
+  }));
+  const templates = [...builtInTemplates, ...customList];
 
   const statusOf = (c) => (c.status || 'draft').toLowerCase();
 
@@ -87,7 +98,6 @@ export default function CampaignGrid({
     onActiveTemplatesChange(next);
   };
 
-  // ─── Featured Templates Strip (always shown, even when no campaigns yet) ───
   const featuredStrip = onActiveTemplatesChange ? (
     <div className={`rounded-xl border p-4 ${surface}`}>
       <div className="flex justify-between items-start gap-3 mb-3 flex-wrap">
@@ -134,9 +144,8 @@ export default function CampaignGrid({
             >
               <Star size={11} fill={active ? 'currentColor' : 'none'} />
               {t.name}
-              {t.isSystem && (
-                <span className="text-[9px] uppercase opacity-70 ml-1">auto</span>
-              )}
+              {t.isCustom && <span className="text-[9px] uppercase opacity-60 ml-0.5">custom</span>}
+              {t.isSystem && <span className="text-[9px] uppercase opacity-60 ml-0.5">auto</span>}
             </button>
           );
         })}
@@ -144,7 +153,6 @@ export default function CampaignGrid({
     </div>
   ) : null;
 
-  /* ---------- loading skeleton ---------- */
   if (loading) {
     return (
       <div className="space-y-5">
@@ -158,7 +166,6 @@ export default function CampaignGrid({
     );
   }
 
-  /* ---------- nothing created yet ---------- */
   if (campaigns.length === 0) {
     return (
       <div className="space-y-5">
@@ -177,7 +184,6 @@ export default function CampaignGrid({
     <div className="space-y-5">
       {featuredStrip}
 
-      {/* Toolbar: filters, search, create */}
       <div className="flex flex-wrap items-center gap-3">
         <div className={`flex p-1 rounded-lg ${isDark ? 'bg-slate-900' : 'bg-slate-100'}`}>
           {FILTERS.map(f => (
@@ -217,7 +223,6 @@ export default function CampaignGrid({
         </button>
       </div>
 
-      {/* 3-column grid */}
       {filtered.length === 0 ? (
         <div className={`p-10 text-center rounded-xl border ${surface}`}>
           <p className="font-bold mb-1">No emails match</p>

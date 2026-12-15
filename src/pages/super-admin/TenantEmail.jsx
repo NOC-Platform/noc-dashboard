@@ -15,23 +15,26 @@ export default function TenantEmail() {
   const [editingCampaign, setEditingCampaign] = useState(null);
   const [activeTemplates, setActiveTemplates] = useState([]);
   const [message, setMessage] = useState({ type: '', text: '' });
+  const [customTemplates, setCustomTemplates] = useState([]);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('super_admin_token');
   const headers = { headers: { Authorization: `Bearer ${token}` } };
 
   const fetchData = async () => {
-    const [campRes, tenRes, indRes, actRes] = await Promise.allSettled([
+    const [campRes, tenRes, indRes, actRes, custRes] = await Promise.allSettled([
       axios.get(`${API_URL}/email-services/campaigns?scope=tenant`, headers),
       axios.get(`${API_URL}/email-services/tenants`, headers),
       axios.get(`${API_URL}/email-services/industries`, headers),
       axios.get(`${API_URL}/super-admin/active-templates/tenant`, headers),
+      axios.get(`${API_URL}/super-admin/custom-templates?scope=tenant`, headers),
     ]);
 
     if (campRes.status === 'fulfilled') setCampaigns(campRes.value.data);
     if (tenRes.status === 'fulfilled') setTenants(tenRes.value.data);
     if (indRes.status === 'fulfilled') setIndustries(indRes.value.data);
     if (actRes.status === 'fulfilled') setActiveTemplates(actRes.value.data.active_ids || []);
+    if (custRes.status === 'fulfilled') setCustomTemplates(custRes.value.data || []);
 
     setLoading(false);
   };
@@ -74,6 +77,7 @@ export default function TenantEmail() {
         campaign={editingCampaign}
         tenants={tenants || []}
         industries={industries || []}
+        customTemplates={customTemplates}
         onBack={() => setEditingCampaign(null)}
         onSave={fetchData}
         isTenantView={true}
@@ -103,6 +107,7 @@ export default function TenantEmail() {
         activeTemplateIds={activeTemplates}
         onActiveTemplatesChange={setActiveTemplates}
         onSaveActiveTemplates={handleSaveActive}
+        customTemplates={customTemplates}
       />
     </div>
   );

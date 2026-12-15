@@ -4,19 +4,11 @@ import {
   Save, Send, X, Eye, FileText, CheckCircle, AlertCircle, Trash2, ArrowLeft,
   LayoutTemplate, Bold, Italic, List, ListOrdered, Link as LinkIcon, Palette,
   ChevronDown, ChevronUp, Upload, Search, RotateCcw, Building2, Factory, Users,
-  Undo2, Redo2, Baseline, ImagePlus, Image as ImageIcon
+  Undo2, Redo2, Baseline, ImagePlus, Image as ImageIcon, Star, Bookmark
 } from 'lucide-react';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
 import { GLOBAL_TEMPLATES, TENANT_TEMPLATES, PLACEHOLDER_IMAGE } from './EmailTemplates';
 
-/*
-  WHY FORMATTING WASN'T SHOWING IN THE EDITOR
-  Tailwind's "preflight" reset strips the browser defaults from h1–h5 (no size/weight),
-  ul/ol (no bullets or numbers, no padding) and links. execCommand DID insert the right tags
-  (which is why the test email looked correct, where the email client applies its own defaults),
-  but inside your app those tags were rendered unstyled. The block below restores sensible
-  email-like styles for the editor and the preview pane only.
-*/
 const CONTENT_CSS = `
 .eb-content h1 { font-size: 1.875rem; font-weight: 700; line-height: 1.2; margin: 0.75em 0 0.4em; }
 .eb-content h2 { font-size: 1.5rem;   font-weight: 700; line-height: 1.25; margin: 0.75em 0 0.4em; }
@@ -42,7 +34,6 @@ const TEXT_COLORS = [
   '#16a34a', '#059669', '#0891b2', '#2563eb', '#4f46e5', '#7c3aed', '#db2777', '#be123c',
 ];
 
-// Editor-only markers (selection outline etc.) must never reach the saved/sent email
 const stripMarks = (html) => html.replace(/\sdata-eb-(selected|new)="[^"]*"/g, '');
 
 const hexToRgb = (hex) => {
@@ -50,9 +41,6 @@ const hexToRgb = (hex) => {
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 };
 
-/* ------------------------------------------------------------------ */
-/*  Image / link editor panel (shown when you click an image or link)  */
-/* ------------------------------------------------------------------ */
 function ElementPanel({ isDark, selected, onApply, onRemove, onClose }) {
   const el = selected.el;
   const isImg = selected.type === 'img';
@@ -136,22 +124,10 @@ function ElementPanel({ isDark, selected, onApply, onRemove, onClose }) {
           <Trash2 size={13} /> Remove
         </button>
       )}
-
-      {isImg && (
-        <p className={`w-full ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          {embedded
-            ? 'This image is embedded in the email. Gmail and Outlook may not display embedded images — a hosted https:// URL is more reliable.'
-            : 'Tip: use a public https:// image URL (e.g. your logo on your website or CDN) so it displays in every email app.'}
-        </p>
-      )}
-      {error && <p className="w-full text-red-500 font-medium">{error}</p>}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Audience picker                                                    */
-/* ------------------------------------------------------------------ */
 function AudiencePicker({
   isDark, audience, tenants, industries, search, setSearch,
   onSetType, onToggle, onSelectMany, onClearType, onResetAll
@@ -171,7 +147,6 @@ function AudiencePicker({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return q ? items.filter(i => i.label.toLowerCase().includes(q)) : items;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenants, industries, type, search]);
 
   const allShownSelected = filtered.length > 0 && filtered.every(i => selectedIds.includes(i.id));
@@ -207,7 +182,6 @@ function AudiencePicker({
 
   return (
     <div className={`rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'}`}>
-      {/* Header */}
       <div className="flex items-center justify-between gap-3 p-4">
         <button
           type="button"
@@ -241,14 +215,12 @@ function AudiencePicker({
             type="button"
             onClick={() => setOpen(o => !o)}
             className={`p-1.5 rounded-lg ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
-            aria-label={open ? 'Collapse audience' : 'Expand audience'}
           >
             {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </button>
         </div>
       </div>
 
-      {/* Selected chips (always visible so you can see what you picked, even when collapsed) */}
       {chips.length > 0 && (
         <div className="px-4 pb-3 flex flex-wrap gap-1.5">
           {chips.map(c => (
@@ -261,12 +233,7 @@ function AudiencePicker({
             >
               {c.kind === 'tenants' ? <Building2 size={11} /> : <Factory size={11} />}
               {c.label}
-              <button
-                type="button"
-                onClick={() => onToggle(c.kind, c.id)}
-                className="p-0.5 rounded hover:bg-black/10"
-                aria-label={`Remove ${c.label}`}
-              >
+              <button type="button" onClick={() => onToggle(c.kind, c.id)} className="p-0.5 rounded hover:bg-black/10">
                 <X size={11} />
               </button>
             </span>
@@ -276,13 +243,11 @@ function AudiencePicker({
 
       {open && (
         <div className={`p-4 space-y-3 border-t ${border}`}>
-          {/* Tabs */}
           <div className={`flex gap-1 p-1 rounded-lg ${isDark ? 'bg-slate-900' : 'bg-slate-100'}`}>
             <Tab value="tenants" icon={Building2} label="Tenants" count={tenantIds.length} />
             <Tab value="industries" icon={Factory} label="Industries" count={industryIds.length} />
           </div>
 
-          {/* Search */}
           <div className="relative">
             <Search className={`absolute left-3 top-1/2 -translate-y-1/2 ${muted}`} size={15} />
             <input
@@ -293,19 +258,8 @@ function AudiencePicker({
               className={`w-full pl-9 pr-9 py-2 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-indigo-500/40
                 ${isDark ? 'bg-slate-900 border-slate-700 text-white placeholder:text-slate-500' : 'bg-white border-slate-300'}`}
             />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className={`absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
-                aria-label="Clear search"
-              >
-                <X size={14} className={muted} />
-              </button>
-            )}
           </div>
 
-          {/* List toolbar */}
           <div className="flex items-center justify-between text-xs">
             <span className={muted}>
               {filtered.length} {search ? 'match' + (filtered.length === 1 ? '' : 'es') : 'available'}
@@ -321,23 +275,18 @@ function AudiencePicker({
                 {allShownSelected ? 'Deselect shown' : search ? 'Select shown' : 'Select all'}
               </button>
               {selectedIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onClearType(type)}
-                  className="px-2 py-1 rounded font-bold text-red-500 hover:bg-red-500/10"
-                >
+                <button type="button" onClick={() => onClearType(type)} className="px-2 py-1 rounded font-bold text-red-500 hover:bg-red-500/10">
                   Clear {type}
                 </button>
               )}
             </div>
           </div>
 
-          {/* List */}
           <div className={`max-h-64 overflow-y-auto rounded-lg border divide-y
             ${isDark ? 'bg-slate-900 border-slate-700 divide-slate-800' : 'bg-white border-slate-200 divide-slate-100'}`}>
             {filtered.length === 0 ? (
               <p className={`text-sm text-center py-8 ${muted}`}>
-                {search ? `No ${type} match “${search}”.` : `No ${type} available.`}
+                {search ? `No ${type} match "${search}".` : `No ${type} available.`}
               </p>
             ) : (
               filtered.map(item => {
@@ -350,12 +299,7 @@ function AudiencePicker({
                         ? isDark ? 'bg-indigo-500/10' : 'bg-indigo-50'
                         : isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-50'}`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => onToggle(type, item.id)}
-                      className="w-4 h-4 rounded accent-indigo-600"
-                    />
+                    <input type="checkbox" checked={checked} onChange={() => onToggle(type, item.id)} className="w-4 h-4 rounded accent-indigo-600" />
                     <span className={`truncate ${checked ? 'font-semibold' : ''}`}>{item.label}</span>
                   </label>
                 );
@@ -371,7 +315,10 @@ function AudiencePicker({
 /* ------------------------------------------------------------------ */
 /*  Email builder                                                      */
 /* ------------------------------------------------------------------ */
-export default function EmailBuilder({ campaign, tenants = [], industries = [], onBack, onSave, isTenantView }) {
+export default function EmailBuilder({
+  campaign, tenants = [], industries = [], customTemplates = [],
+  onBack, onSave, isTenantView, activeTemplateIds = []
+}) {
   const { theme } = useSuperAdminTheme();
   const isDark = theme === 'dark';
   const token = localStorage.getItem('super_admin_token');
@@ -387,31 +334,50 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [sending, setSending] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [testEmail, setTestEmail] = useState('');
   const [showTestModal, setShowTestModal] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(!campaign?.id && !campaign?.html_body);
+  const [showSaveTemplateModal, setShowSaveTemplateModal] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+  const [templateCategory, setTemplateCategory] = useState('Custom');
   const [message, setMessage] = useState({ type: '', text: '' });
   const [themeColor, setThemeColor] = useState('#2563EB');
   const [audienceSearch, setAudienceSearch] = useState('');
   const [showColorMenu, setShowColorMenu] = useState(false);
   const [textColor, setTextColor] = useState('#dc2626');
-  const [selected, setSelected] = useState(null); // { type: 'img' | 'a', el, key }
+  const [selected, setSelected] = useState(null);
 
   const fileInputRef = useRef(null);
   const editorRef = useRef(null);
   const colorMenuRef = useRef(null);
-  const brandRef = useRef('#2563EB'); // the colour currently baked into the template
-  const savedRangeRef = useRef(null); // last selection that was inside the editor
-
-  // Live DOM content, decoupled from React state
+  const brandRef = useRef('#2563EB');
+  const savedRangeRef = useRef(null);
   const editorHtmlRef = useRef(campaign?.html_body || '');
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-  const templates = isTenantView ? TENANT_TEMPLATES : GLOBAL_TEMPLATES;
+  const builtInTemplates = isTenantView ? TENANT_TEMPLATES : GLOBAL_TEMPLATES;
+  const customList = (customTemplates || []).map(ct => ({
+    id: `custom-${ct.id}`,
+    name: ct.name,
+    category: ct.category || 'Custom',
+    previewColor: '#6366f1',
+    isCustom: true,
+    fn: () => ({ subject: ct.subject, html: ct.html_body }),
+  }));
+
+  // Sort: featured first, then built-in, then custom
+  const allTemplates = [...builtInTemplates, ...customList];
+  const sortedTemplates = [...allTemplates].sort((a, b) => {
+    const aF = activeTemplateIds.includes(a.id) ? 0 : 1;
+    const bF = activeTemplateIds.includes(b.id) ? 0 : 1;
+    if (aF !== bF) return aF - bF;
+    return 0;
+  });
+
   const audience = form.audience || initialAudience;
   const authHeaders = { headers: { Authorization: `Bearer ${token}` } };
 
-  // Initialize editor ONCE on mount
   useEffect(() => {
     if (editorRef.current) {
       editorRef.current.innerHTML = editorHtmlRef.current;
@@ -419,8 +385,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* not supported */ }
   }, []);
 
-  // Remember the caret/selection whenever it is inside the editor, so toolbar
-  // controls (dropdown, link prompt) can restore it after stealing focus.
   useEffect(() => {
     const onSelectionChange = () => {
       const sel = window.getSelection();
@@ -432,7 +396,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     return () => document.removeEventListener('selectionchange', onSelectionChange);
   }, []);
 
-  // Close the colour palette when clicking anywhere outside it
   useEffect(() => {
     if (!showColorMenu) return;
     const onDown = (e) => {
@@ -455,7 +418,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     return true;
   };
 
-  // Push editor DOM -> ref + state (the editor div has no React children, so this never resets the caret)
   const syncEditor = useCallback(() => {
     if (!editorRef.current) return;
     const html = stripMarks(editorRef.current.innerHTML);
@@ -476,14 +438,10 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const execCmd = (command, value = null) => {
     const editor = editorRef.current;
     if (!editor) return;
-
     editor.focus();
-
     const sel = window.getSelection();
     const insideEditor = sel.rangeCount && editor.contains(sel.anchorNode);
-
     if (!insideEditor) {
-      // Restore the last selection, or fall back to the end of the content
       sel.removeAllRanges();
       if (savedRangeRef.current) {
         sel.addRange(savedRangeRef.current);
@@ -494,8 +452,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         sel.addRange(range);
       }
     }
-
-    // Use inline style="color:..." (cleaner than <font color>) for colour changes
     if (command === 'foreColor') document.execCommand('styleWithCSS', false, true);
     document.execCommand(command, false, value);
     if (command === 'foreColor') document.execCommand('styleWithCSS', false, false);
@@ -505,15 +461,13 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const handleHeadingChange = (e) => {
     const val = e.target.value;
     if (!val) return;
-    execCmd('formatBlock', `<${val}>`); // most browsers require the angle brackets
+    execCmd('formatBlock', `<${val}>`);
   };
 
-  // Click an image or link/button in the editor to edit it in the panel
   const handleEditorClick = (e) => {
     const editor = editorRef.current;
     if (!editor) return;
     editor.querySelectorAll('[data-eb-selected]').forEach(n => n.removeAttribute('data-eb-selected'));
-
     const target = e.target;
     const imgEl = target.closest ? target.closest('img') : null;
     if (imgEl && editor.contains(imgEl)) {
@@ -569,7 +523,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     }
   };
 
-  // Only swap the brand colour used by the template, not every colour in the email
   const handleThemeColorChange = (next) => {
     const prev = brandRef.current;
     brandRef.current = next;
@@ -584,11 +537,10 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     syncEditor();
   };
 
-  // Warn before sending an email that still has template placeholders
   const confirmPlaceholders = () => {
     const html = editorHtmlRef.current || form.html_body || '';
     const hasLeftovers = /\[[A-Za-z][^\]<>]{0,40}\]/.test(html) || html.includes('placehold.co');
-    return !hasLeftovers || window.confirm('This email still has template placeholders (text like [Date] or sample images). Send anyway?');
+    return !hasLeftovers || window.confirm('This email still has template placeholders. Send anyway?');
   };
 
   const applyTextColor = (color, closeMenu = true) => {
@@ -602,7 +554,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     if (url) execCmd('createLink', url);
   };
 
-  // Paste as plain text so copied styles (e.g. dark-mode colours) don't leak into the email
   const handlePaste = (e) => {
     e.preventDefault();
     const text = e.clipboardData.getData('text/plain');
@@ -624,16 +575,13 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const handleSave = async () => {
     if (!isValidToken()) return;
-
     const currentHtml = editorHtmlRef.current || form.html_body;
     if (!form.name || !form.subject || !currentHtml) {
       return showMsg('error', 'Name, Subject, and Body are required.');
     }
-
     setSaving(true);
     try {
       const payload = { ...form, html_body: currentHtml, scope: isTenantView ? 'tenant' : 'global' };
-
       if (form.id) {
         await axios.put(`${API_URL}/email-services/campaigns/${form.id}`, payload, authHeaders);
         const refreshed = await axios.get(`${API_URL}/email-services/campaigns/${form.id}`, authHeaders);
@@ -655,7 +603,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
   const handleSendTest = async () => {
     if (!testEmail) return showMsg('error', 'Enter a test email address.');
     if (!isValidToken()) return;
-
     setTesting(true);
     try {
       await axios.post(`${API_URL}/email-services/test-send`, {
@@ -665,7 +612,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         text_body: '',
         attachments: form.attachments || [],
       }, authHeaders);
-
       showMsg('success', `Test email sent to ${testEmail}!`);
       setShowTestModal(false);
     } catch (err) {
@@ -678,7 +624,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     if (!isValidToken()) return;
     if (!confirmPlaceholders()) return;
     if (!window.confirm(`Send to ${isTenantView ? 'selected recipients' : 'ALL TENANTS'}? This cannot be undone.`)) return;
-
     setSending(true);
     try {
       const res = await axios.post(`${API_URL}/email-services/campaigns/${form.id}/send`, {}, authHeaders);
@@ -692,18 +637,14 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
 
   const handleSaveAndSend = async () => {
     if (!isValidToken()) return;
-
     const currentHtml = editorHtmlRef.current || form.html_body;
     if (!form.name || !form.subject || !currentHtml) {
       return showMsg('error', 'Name, Subject, and Body are required.');
     }
-
     setSaving(true);
     let campaignId = form.id;
-
     try {
       const payload = { ...form, html_body: currentHtml, scope: isTenantView ? 'tenant' : 'global' };
-
       if (campaignId) {
         await axios.put(`${API_URL}/email-services/campaigns/${campaignId}`, payload, authHeaders);
       } else {
@@ -711,12 +652,10 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
         campaignId = res.data.id;
         setForm(prev => ({ ...prev, id: campaignId }));
       }
-
       if (!confirmPlaceholders() || !window.confirm(`Send to ${isTenantView ? 'selected recipients' : 'ALL TENANTS'}? This cannot be undone.`)) {
         setSaving(false);
         return;
       }
-
       setSending(true);
       const sendRes = await axios.post(`${API_URL}/email-services/campaigns/${campaignId}/send`, {}, authHeaders);
       showMsg('success', `Sent to ${sendRes.data.sent} recipients!`);
@@ -730,17 +669,41 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
     }
   };
 
-  /* ---------------- Audience handlers ---------------- */
-  const keyFor = (type) => (type === 'tenants' ? 'tenant_ids' : 'industry_ids');
-
-  const updateAudience = (patch) =>
-    setForm(prev => ({ ...prev, audience: { ...(prev.audience || initialAudience), ...patch } }));
-
-  const handleSetAudienceType = (type) => {
-    updateAudience({ type });
-    setAudienceSearch('');
+  /* ─── Save as Template handlers ─── */
+  const openSaveTemplateModal = () => {
+    const html = editorHtmlRef.current || form.html_body;
+    if (!form.subject || !html) {
+      return showMsg('error', 'Need subject and body before saving as template.');
+    }
+    setTemplateName(form.name || 'Custom Template');
+    setTemplateCategory('Custom');
+    setShowSaveTemplateModal(true);
   };
 
+  const confirmSaveTemplate = async () => {
+    if (!templateName.trim()) return showMsg('error', 'Template name is required.');
+    const html = editorHtmlRef.current || form.html_body;
+    setSavingTemplate(true);
+    try {
+      await axios.post(`${API_URL}/super-admin/custom-templates`, {
+        name: templateName.trim(),
+        scope: isTenantView ? 'tenant' : 'global',
+        category: templateCategory,
+        subject: form.subject,
+        html_body: html,
+      }, authHeaders);
+      showMsg('success', `Template "${templateName}" saved! It will appear in the Featured Templates strip as a custom template.`);
+      setShowSaveTemplateModal(false);
+      onSave();
+    } catch (err) {
+      showMsg('error', err.response?.data?.detail || 'Failed to save template.');
+    } finally { setSavingTemplate(false); }
+  };
+
+  /* ─── Audience handlers ─── */
+  const keyFor = (type) => (type === 'tenants' ? 'tenant_ids' : 'industry_ids');
+  const updateAudience = (patch) => setForm(prev => ({ ...prev, audience: { ...(prev.audience || initialAudience), ...patch } }));
+  const handleSetAudienceType = (type) => { updateAudience({ type }); setAudienceSearch(''); };
   const handleToggleAudience = (type, id) => {
     setForm(prev => {
       const aud = prev.audience || initialAudience;
@@ -750,21 +713,16 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       return { ...prev, audience: { ...aud, [key]: next } };
     });
   };
-
   const handleSelectMany = (type, ids, select) => {
     setForm(prev => {
       const aud = prev.audience || initialAudience;
       const key = keyFor(type);
       const current = aud[key] || [];
-      const next = select
-        ? Array.from(new Set([...current, ...ids]))
-        : current.filter(id => !ids.includes(id));
+      const next = select ? Array.from(new Set([...current, ...ids])) : current.filter(id => !ids.includes(id));
       return { ...prev, audience: { ...aud, [key]: next } };
     });
   };
-
   const handleClearType = (type) => updateAudience({ [keyFor(type)]: [] });
-
   const handleResetAudience = () => {
     if (!window.confirm('Clear all selected recipients?')) return;
     updateAudience({ tenant_ids: [], industry_ids: [] });
@@ -780,7 +738,7 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       <style>{CONTENT_CSS}</style>
 
       {/* HEADER */}
-      <div className={`p-4 border-b flex justify-between items-center shrink-0 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+      <div className={`p-4 border-b flex justify-between items-center shrink-0 flex-wrap gap-2 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
         <div className="flex items-center gap-3">
           <button onClick={onBack} className={`p-2 rounded-lg ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-600'}`}>
             <ArrowLeft size={20} />
@@ -793,13 +751,16 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-2 mr-4">
             <Palette size={16} className="text-slate-400" />
-            <input type="color" value={themeColor} onChange={(e) => handleThemeColorChange(e.target.value)} className="w-6 h-6 rounded cursor-pointer border-0 p-0" title="Brand colour (updates the template's buttons and accents)" />
+            <input type="color" value={themeColor} onChange={(e) => handleThemeColorChange(e.target.value)} className="w-6 h-6 rounded cursor-pointer border-0 p-0" />
           </div>
           <button onClick={() => setShowTemplateModal(true)} className={`px-3 py-2 text-sm font-bold rounded-lg border flex items-center gap-2 ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>
             <LayoutTemplate size={16} /> Templates
+          </button>
+          <button onClick={openSaveTemplateModal} disabled={savingTemplate} className={`px-3 py-2 text-sm font-bold rounded-lg border flex items-center gap-2 ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`} title="Save this email as a reusable template">
+            <Bookmark size={16} /> Save as Template
           </button>
           <button onClick={() => setShowTestModal(true)} className={`px-3 py-2 text-sm font-bold rounded-lg border flex items-center gap-2 ${isDark ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-300 hover:bg-slate-100'}`}>
             <Eye size={16} /> Test Send
@@ -807,7 +768,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
           <button onClick={handleSave} disabled={saving} className="px-4 py-2 text-sm font-bold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-2 disabled:opacity-50">
             <Save size={16} /> {saving ? 'Saving...' : 'Save Draft'}
           </button>
-
           {isReadyToSend && (
             <button
               onClick={form.id ? handleSendReal : handleSaveAndSend}
@@ -828,9 +788,8 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
       )}
 
       <div className="flex flex-1 overflow-hidden">
-        {/* LEFT: EDITOR */}
+        {/* LEFT */}
         <div className={`w-1/2 p-6 overflow-y-auto border-r space-y-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-
           {isTenantView && (
             <AudiencePicker
               isDark={isDark}
@@ -857,21 +816,13 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
             <input type="text" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder="Important updates..." className={`w-full border rounded-lg p-2.5 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
           </div>
 
-          {/* WYSIWYG EDITOR */}
           <div className={`border rounded-lg ${isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'}`}>
             <div className={`flex flex-wrap items-center gap-1 p-2 border-b rounded-t-lg ${isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
-
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('undo')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Undo"><Undo2 size={16} /></button>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('redo')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Redo"><Redo2 size={16} /></button>
-
               <div className="w-px h-6 bg-slate-300 dark:bg-slate-700 mx-1"></div>
 
-              {/* Heading dropdown — always reset to the placeholder so the same option can be picked again */}
-              <select
-                value=""
-                onChange={handleHeadingChange}
-                className={`text-xs p-1.5 rounded border mr-2 ${isDark ? 'bg-slate-800 border-slate-600 text-white' : 'bg-white border-slate-300'}`}
-              >
+              <select value="" onChange={handleHeadingChange} className={`text-xs p-1.5 rounded border mr-2 ${isDark ? 'bg-slate-800 border-slate-600 text-white' : 'bg-white border-slate-300'}`}>
                 <option value="" disabled>Heading</option>
                 <option value="p">Paragraph</option>
                 <option value="h1">Header 1</option>
@@ -886,47 +837,24 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertUnorderedList')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Bullet List"><List size={16} /></button>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertOrderedList')} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Numbered List"><ListOrdered size={16} /></button>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleAddLink} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Add Link"><LinkIcon size={16} /></button>
-
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={insertImage} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700" title="Insert image"><ImagePlus size={16} /></button>
 
-              {/* Text colour palette */}
               <div className="relative" ref={colorMenuRef}>
-                <button
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setShowColorMenu(o => !o)}
-                  className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex flex-col items-center"
-                  title="Text color"
-                >
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setShowColorMenu(o => !o)} className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 flex flex-col items-center" title="Text color">
                   <Baseline size={16} />
                   <span className="block h-1 w-4 rounded -mt-0.5 border border-black/10" style={{ background: textColor }} />
                 </button>
-
                 {showColorMenu && (
                   <div className={`absolute z-20 top-full left-0 mt-1 w-56 p-3 rounded-lg border shadow-xl ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
                     <p className="text-xs font-bold mb-2">Text color</p>
                     <div className="grid grid-cols-8 gap-1.5">
                       {TEXT_COLORS.map(c => (
-                        <button
-                          key={c}
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => applyTextColor(c)}
-                          title={c}
-                          aria-label={`Color ${c}`}
-                          className={`w-5 h-5 rounded border border-black/20 hover:scale-110 transition ${textColor.toLowerCase() === c ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}`}
-                          style={{ background: c }}
-                        />
+                        <button key={c} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => applyTextColor(c)} title={c} className={`w-5 h-5 rounded border border-black/20 hover:scale-110 transition ${textColor.toLowerCase() === c ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}`} style={{ background: c }} />
                       ))}
                     </div>
                     <label className="mt-3 flex items-center justify-between text-xs font-medium cursor-pointer">
                       Custom color
-                      <input
-                        type="color"
-                        value={textColor}
-                        onChange={(e) => applyTextColor(e.target.value, false)}
-                        className="w-7 h-7 rounded cursor-pointer border-0 p-0"
-                      />
+                      <input type="color" value={textColor} onChange={(e) => applyTextColor(e.target.value, false)} className="w-7 h-7 rounded cursor-pointer border-0 p-0" />
                     </label>
                   </div>
                 )}
@@ -942,17 +870,9 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
             </div>
 
             {selected && (
-              <ElementPanel
-                key={selected.key}
-                isDark={isDark}
-                selected={selected}
-                onApply={applyToSelected}
-                onRemove={removeSelected}
-                onClose={closePanel}
-              />
+              <ElementPanel key={selected.key} isDark={isDark} selected={selected} onApply={applyToSelected} onRemove={removeSelected} onClose={closePanel} />
             )}
 
-            {/* EDITABLE AREA — no React children, so re-renders never touch its content */}
             <div
               ref={editorRef}
               contentEditable
@@ -967,7 +887,6 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
             />
           </div>
 
-          {/* ATTACHMENT LIST */}
           {form.attachments?.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Attached Files</p>
@@ -990,16 +909,13 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
                 <div><span className="text-gray-500">To:</span> <span className="font-medium">{isTenantView ? `${totalSelected} selected recipients` : 'All Tenant Admins'}</span></div>
                 <div><span className="text-gray-500">Subject:</span> <span className="font-bold">{form.subject || '(No subject)'}</span></div>
               </div>
-              <div
-                className="eb-content text-slate-800"
-                dangerouslySetInnerHTML={{ __html: form.html_body || '<p style="padding:40px;text-align:center;color:#94a3b8;font-style:italic;">Preview appears here...</p>' }}
-              />
+              <div className="eb-content text-slate-800" dangerouslySetInnerHTML={{ __html: form.html_body || '<p style="padding:40px;text-align:center;color:#94a3b8;font-style:italic;">Preview appears here...</p>' }} />
             </div>
           </div>
         </div>
       </div>
 
-      {/* MODALS */}
+      {/* TEMPLATE PICKER MODAL */}
       {showTemplateModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className={`w-full max-w-4xl rounded-xl shadow-2xl border overflow-hidden ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
@@ -1008,20 +924,30 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               <button onClick={() => setShowTemplateModal(false)} className={`p-2 rounded-full ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}><X size={20} /></button>
             </div>
             <div className="p-6 max-h-[70vh] overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {templates.map(t => (
-                <button key={t.id} onClick={() => applyTemplate(t.fn)} className={`text-left p-4 rounded-lg border-2 transition-all hover:scale-[1.02] ${isDark ? 'border-slate-700 hover:border-indigo-500 bg-slate-800' : 'border-slate-200 hover:border-indigo-500 bg-white'}`}>
-                  <div className="w-full h-20 rounded mb-3 flex items-center justify-center" style={{ background: `${t.previewColor}15` }}>
-                    <div className="w-16 h-12 rounded shadow" style={{ background: t.previewColor }} />
-                  </div>
-                  <p className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{t.category}</p>
-                  <h3 className="font-bold text-sm">{t.name}</h3>
-                </button>
-              ))}
+              {sortedTemplates.map(t => {
+                const isFeatured = activeTemplateIds.includes(t.id);
+                return (
+                  <button key={t.id} onClick={() => applyTemplate(t.fn)} className={`relative text-left p-4 rounded-lg border-2 transition-all hover:scale-[1.02] ${isDark ? 'border-slate-700 hover:border-indigo-500 bg-slate-800' : 'border-slate-200 hover:border-indigo-500 bg-white'}`}>
+                    {isFeatured && (
+                      <span className="absolute top-2 right-2 text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white uppercase">★ Featured</span>
+                    )}
+                    {t.isCustom && (
+                      <span className="absolute top-2 left-2 text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500 text-white uppercase">Custom</span>
+                    )}
+                    <div className="w-full h-20 rounded mb-3 flex items-center justify-center" style={{ background: `${t.previewColor}15` }}>
+                      <div className="w-16 h-12 rounded shadow" style={{ background: t.previewColor }} />
+                    </div>
+                    <p className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{t.category}</p>
+                    <h3 className="font-bold text-sm">{t.name}</h3>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
       )}
 
+      {/* TEST SEND MODAL */}
       {showTestModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className={`w-full max-w-sm rounded-xl shadow-2xl p-6 border ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
@@ -1031,6 +957,45 @@ export default function EmailBuilder({ campaign, tenants = [], industries = [], 
               <button onClick={() => setShowTestModal(false)} className={`px-4 py-2 rounded-lg font-medium text-sm ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}>Cancel</button>
               <button onClick={handleSendTest} disabled={testing} className="px-4 py-2 rounded-lg font-bold text-sm bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">
                 {testing ? 'Sending...' : 'Send Test'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SAVE AS TEMPLATE MODAL */}
+      {showSaveTemplateModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className={`w-full max-w-md rounded-xl shadow-2xl p-6 border ${isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'}`}>
+            <h3 className="text-lg font-bold mb-1">Save as Template</h3>
+            <p className={`text-xs mb-4 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              This will save the current subject and body as a reusable template. After saving, toggle ★ on the Featured Templates strip to use it in automated emails.
+            </p>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium mb-1">Template Name</label>
+                <input type="text" value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder="e.g. My Custom Welcome" className={`w-full border rounded-lg p-2.5 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Category</label>
+                <select value={templateCategory} onChange={e => setTemplateCategory(e.target.value)} className={`w-full border rounded-lg p-2.5 text-sm ${isDark ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'}`}>
+                  <option>Custom</option>
+                  <option>Onboarding</option>
+                  <option>Account</option>
+                  <option>Announcement</option>
+                  <option>Alert</option>
+                  <option>Newsletter</option>
+                  <option>Event</option>
+                </select>
+              </div>
+              <div className={`text-xs p-3 rounded-lg border ${isDark ? 'bg-slate-800 border-slate-700 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
+                <strong>Tip:</strong> Use <code>{'{{variable}}'}</code> placeholders like <code>{'{{company_name}}'}</code>, <code>{'{{temporary_password}}'}</code> for dynamic content. System emails substitute these automatically.
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button onClick={() => setShowSaveTemplateModal(false)} className={`px-4 py-2 rounded-lg font-medium text-sm ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}>Cancel</button>
+              <button onClick={confirmSaveTemplate} disabled={savingTemplate || !templateName.trim()} className="px-4 py-2 rounded-lg font-bold text-sm bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">
+                {savingTemplate ? 'Saving...' : 'Save Template'}
               </button>
             </div>
           </div>
