@@ -531,17 +531,17 @@ export default function Dashboard() {
       className="flex min-h-0 flex-col gap-3 lg:gap-4"
     >
       {/* Header */}
-{/*       <div className="flex shrink-0 items-center justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex shrink-0 items-center justify-between gap-3">
+{/*         <div className="min-w-0">
           <h1 className="truncate text-xl font-bold tracking-tight text-gray-900 dark:text-white lg:text-2xl">
             Executive Dashboard
           </h1>
           <p className="hidden text-sm text-gray-500 dark:text-gray-400 sm:block">
             Real-time snapshot of your network operations.
           </p>
-        </div>
+        </div> */}
         <LiveIndicator status={status} lastUpdated={lastUpdated} />
-      </div> */}
+      </div>
 
       {!loaded ? (
         <div aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-3 lg:gap-4">
