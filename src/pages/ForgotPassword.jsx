@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Mail, ArrowLeft, CheckCircle, AlertCircle, Key } from 'lucide-react';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
 export default function ForgotPassword() {
+  const [searchParams] = useSearchParams();
+  const tenantParam = searchParams.get('tenant') || '';
+  const backUrl = tenantParam ? `/?tenant=${tenantParam}` : '/';
+
   const [email, setEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -74,7 +78,7 @@ export default function ForgotPassword() {
               </button>
 
               <Link
-                to="/"
+                to={backUrl}
                 className="block text-center text-sm text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-center gap-1"
               >
                 <ArrowLeft size={14} /> Back to login
@@ -94,7 +98,7 @@ export default function ForgotPassword() {
               The link expires in 1 hour.
             </p>
             <Link
-              to="/"
+              to={backUrl}
               className="block w-full py-2.5 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold hover:bg-gray-300 dark:hover:bg-gray-600"
             >
               Back to login

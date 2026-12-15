@@ -18,6 +18,7 @@ export default function ResetPassword() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
   const email = searchParams.get('email') || '';
+  const tenantParam = searchParams.get('tenant') || '';
 
   const [status, setStatus] = useState('checking');
   const [errorMsg, setErrorMsg] = useState('');
@@ -58,7 +59,14 @@ export default function ResetPassword() {
         new_password: newPassword,
       });
       setStatus('success');
-      setTimeout(() => navigate('/'), 2000);
+      // Redirect to the tenant-branded login page (or default if no tenant param)
+      setTimeout(() => {
+        if (tenantParam) {
+          navigate(`/?tenant=${tenantParam}`);
+        } else {
+          navigate('/');
+        }
+      }, 2000);
     } catch (err) {
       setErrorMsg(err.response?.data?.detail || 'Failed to reset password.');
     } finally {
@@ -83,7 +91,7 @@ export default function ResetPassword() {
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Link expired or invalid</h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{errorMsg}</p>
             <button
-              onClick={() => navigate('/forgot-password')}
+              onClick={() => navigate(tenantParam ? `/forgot-password?tenant=${tenantParam}` : '/forgot-password')}
               className="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold"
             >
               Request a new link
