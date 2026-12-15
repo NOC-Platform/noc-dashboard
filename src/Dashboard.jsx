@@ -4,16 +4,18 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeContext';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
-  AreaChart, Area, PieChart, Pie, Cell, LabelList,
+  AreaChart, Area, PieChart, Pie, Cell, LabelList, ReferenceLine,
 } from 'recharts';
 import {
   AlertTriangle, CheckCircle2, Users, Clock, ArrowRight, WifiOff, Inbox,
+  TrendingUp, TrendingDown,
 } from 'lucide-react';
 import { useTerminology } from './TerminologyContext';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const POLL_MS = 2000;
 const REQUEST_TIMEOUT_MS = 8000;
+const TREND_DAYS = 14;
 
 // Fit-to-screen settings
 const BOTTOM_GAP = 24;   // breathing room under the dashboard
@@ -28,6 +30,9 @@ const SEVERITY = [
 const SEVERITY_COLOR = Object.fromEntries(SEVERITY.map((s) => [s.key, s.color]));
 
 const isResolved = (s) => s === 'resolved' || s === 'closed';
+
+const localDayKey = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function relativeTime(value, now) {
   const ms = new Date(value).getTime();
@@ -57,7 +62,7 @@ function useIsDesktop() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Building blocks                                                     */
+/* Building blocks (module level, so they are never rebuilt on render) */
 /* ------------------------------------------------------------------ */
 
 function Panel({ title, subtitle, action, children }) {
@@ -93,33 +98,51 @@ function EmptyChart({ label = 'No data yet' }) {
   );
 }
 
-function StatCard({ icon: Icon, label, value, hint, tone, alert }) {
+function StatCard({ icon: Icon, label, value, hint, tone, alert, pct }) {
   const tones = {
-    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400',
-    green: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
-    amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
-    red: 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400',
+    blue: { chip: 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400', bar: 'bg-blue-500' },
+    green: { chip: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400', bar: 'bg-emerald-500' },
+    amber: { chip: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400', bar: 'bg-amber-500' },
+    red: { chip: 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400', bar: 'bg-red-500' },
   };
+  const tn = tones[tone];
   return (
     <div
-      className={`flex min-w-0 items-center gap-3 rounded-xl border bg-white p-3 shadow-sm transition-colors dark:bg-gray-800 ${
+      className={`min-w-0 rounded-xl border bg-white p-3 shadow-sm transition-colors dark:bg-gray-800 ${
         alert ? 'border-red-300 dark:border-red-500/50' : 'border-gray-200 dark:border-gray-700'
       }`}
     >
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}>
-        <Icon size={20} />
-      </span>
-      <div className="min-w-0">
-        <p className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 sm:text-sm">{label}</p>
-        <p className="text-2xl font-bold leading-tight tabular-nums tracking-tight text-gray-900 dark:text-white">{value}</p>
-        <p className="hidden truncate text-[11px] text-gray-500 dark:text-gray-400 sm:block">{hint}</p>
+      <div className="flex items-center gap-3">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tn.chip}`}>
+          <Icon size={20} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 sm:text-sm">{label}</p>
+          <p className="text-2xl font-bold leading-tight tabular-nums tracking-tight text-gray-900 dark:text-white">{value}</p>
+        </div>
+      </div>
+      <div className="mt-2 hidden sm:block">
+        <div className="h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${tn.bar}`}
+            style={{ width: `${Math.max(0, Math.min(100, pct ?? 0))}%` }}
+          />
+        </div>
+        <p className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">{hint}</p>
       </div>
     </div>
   );
 }
 
-function LiveIndicator({ status, lastUpdated }) {
+// Owns its own 1s tick, so the page itself does not re-render every second.
+function LiveIndicator({ status, updatedRef }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
   const live = status === 'live';
+  const last = updatedRef.current;
   return (
     <div
       className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${
@@ -138,12 +161,58 @@ function LiveIndicator({ status, lastUpdated }) {
         <WifiOff size={13} />
       )}
       {live ? 'Live' : 'Connection lost, retrying'}
-      {lastUpdated && (
+      {last && (
         <span className="hidden tabular-nums opacity-70 sm:inline">
           {live ? '· ' : '· last update '}
-          {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          {last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
         </span>
       )}
+    </div>
+  );
+}
+
+function DeltaBadge({ current, previous }) {
+  if (!previous && !current) return null;
+  if (!previous) {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gray-100 px-2 py-1 text-xs font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+        {current} this week
+      </span>
+    );
+  }
+  const change = Math.round(((current - previous) / previous) * 100);
+  const up = change > 0;
+  const flat = change === 0;
+  // more alerts than last week is bad news, fewer is good news
+  const tone = flat
+    ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
+    : up
+      ? 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400'
+      : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400';
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${tone}`} title="Last 7 days compared with the 7 days before">
+      {up ? <TrendingUp size={12} /> : !flat && <TrendingDown size={12} />}
+      {flat ? 'No change' : `${up ? '+' : ''}${change}%`} <span className="hidden opacity-70 xl:inline">vs prev 7d</span>
+    </span>
+  );
+}
+
+function FilterTabs({ value, onChange, tabs }) {
+  return (
+    <div className="mb-2 flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-900">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          onClick={() => onChange(tab.id)}
+          className={`flex-1 rounded-md px-2 py-1 text-xs font-medium transition ${
+            value === tab.id
+              ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
+              : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+          }`}
+        >
+          {tab.label} <span className="opacity-60">{tab.count}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -163,10 +232,11 @@ export default function Dashboard() {
   const [technicians, setTechnicians] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState('live'); // 'live' | 'offline'
-  const [lastUpdated, setLastUpdated] = useState(null);
   const [freshIds, setFreshIds] = useState(() => new Set());
   const [mobileTab, setMobileTab] = useState('activity');
+  const [activityFilter, setActivityFilter] = useState('all'); // 'all' | 'active' | 'breached'
   const [height, setHeight] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
 
   const token = localStorage.getItem('token');
 
@@ -175,6 +245,13 @@ export default function Dashboard() {
   const seenIds = useRef(null);
   const failures = useRef(0);
   const fadeTimers = useRef([]);
+  const updatedRef = useRef(null);
+
+  /* ---------- keep "5m ago" labels fresh without waiting for new data ---------- */
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   /* ---------- fit the dashboard to the visible screen ---------- */
   useLayoutEffect(() => {
@@ -243,8 +320,8 @@ export default function Dashboard() {
       }
 
       failures.current = 0;
-      setStatus('live');
-      setLastUpdated(new Date());
+      updatedRef.current = new Date(); // read by LiveIndicator, no page re-render
+      setStatus((prev) => (prev === 'live' ? prev : 'live'));
       setLoaded(true);
     } catch (err) {
       if (axios.isCancel(err)) return;
@@ -306,29 +383,48 @@ export default function Dashboard() {
   );
   const severityTotal = severityData.reduce((sum, s) => sum + s.value, 0);
 
-  const trendData = useMemo(() => {
-    const map = new Map();
+  // Continuous last 14 calendar days (quiet days show as 0 instead of being skipped)
+  const todayKey = localDayKey(new Date(now));
+  const trend = useMemo(() => {
+    const counts = new Map();
     tickets.forEach((x) => {
       const d = new Date(x.created_at);
       if (Number.isNaN(d.getTime())) return;
-      const key = d.toISOString().slice(0, 10);
-      map.set(key, (map.get(key) || 0) + 1);
+      const key = localDayKey(d);
+      counts.set(key, (counts.get(key) || 0) + 1);
     });
-    return [...map.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-14)
-      .map(([key, alerts]) => ({
-        date: new Date(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-        alerts,
-      }));
-  }, [tickets]);
+    const days = [];
+    for (let i = TREND_DAYS - 1; i >= 0; i -= 1) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      days.push({
+        date: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+        alerts: counts.get(localDayKey(d)) || 0,
+      });
+    }
+    const total = days.reduce((sum, d) => sum + d.alerts, 0);
+    const last7 = days.slice(-7).reduce((sum, d) => sum + d.alerts, 0);
+    const prev7 = days.slice(0, 7).reduce((sum, d) => sum + d.alerts, 0);
+    return { days, total, last7, prev7, average: total / TREND_DAYS };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tickets, todayKey]);
 
-  const recentActivity = useMemo(
-    () => [...tickets]
+  const activityCounts = {
+    all: tickets.length,
+    active: stats.active.length,
+    breached: stats.breaches.length,
+  };
+
+  const recentActivity = useMemo(() => {
+    const pool = activityFilter === 'active'
+      ? stats.active
+      : activityFilter === 'breached'
+        ? stats.breaches
+        : tickets;
+    return [...pool]
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-      .slice(0, 20),
-    [tickets],
-  );
+      .slice(0, 20);
+  }, [tickets, stats, activityFilter]);
 
   /* ---------- chart styling ---------- */
   const axis = isDark ? '#9ca3af' : '#6b7280';
@@ -342,15 +438,24 @@ export default function Dashboard() {
     boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
   };
 
-  const now = Date.now();
+  const slaCompliance = tickets.length
+    ? Math.round(((tickets.length - stats.breaches.length) / tickets.length) * 100)
+    : 100;
+  const resolvedPct = tickets.length ? Math.round((stats.resolved.length / tickets.length) * 100) : 0;
+  const availablePct = technicians.length ? Math.round((stats.available.length / technicians.length) * 100) : 0;
+  const activePct = tickets.length ? Math.round((stats.active.length / tickets.length) * 100) : 0;
 
   /* ---------- panels ---------- */
   const trendPanel = (
-    <Panel title={`${t('jobs', 'Jobs')} trend`} subtitle="Last 14 days with activity">
-      {trendData.length === 0 ? <EmptyChart /> : (
+    <Panel
+      title={`${t('jobs', 'Jobs')} trend`}
+      subtitle={`Last ${TREND_DAYS} days · daily average ${trend.average.toFixed(1)}`}
+      action={<DeltaBadge current={trend.last7} previous={trend.prev7} />}
+    >
+      {trend.total === 0 ? <EmptyChart /> : (
         <ChartBox>
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={trendData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+            <AreaChart data={trend.days} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
               <defs>
                 <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
@@ -358,9 +463,10 @@ export default function Dashboard() {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={grid} vertical={false} />
-              <XAxis dataKey="date" stroke={axis} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+              <XAxis dataKey="date" stroke={axis} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
               <YAxis stroke={axis} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
               <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: grid }} />
+              <ReferenceLine y={trend.average} stroke={axis} strokeDasharray="4 4" strokeOpacity={0.6} />
               <Area
                 type="monotone"
                 dataKey="alerts"
@@ -407,17 +513,19 @@ export default function Dashboard() {
             </ChartBox>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-xl font-bold tabular-nums text-gray-900 dark:text-white">{severityTotal}</span>
-              <span className="text-[11px] text-gray-500 dark:text-gray-400">alerts</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">alerts</span>
             </div>
           </div>
-          <ul className="w-28 shrink-0 space-y-2 sm:w-32">
+          <ul className="w-32 shrink-0 space-y-2 sm:w-36">
             {severityData.map((s) => (
-              <li key={s.name} className="flex items-center justify-between text-xs">
+              <li key={s.name} className="flex items-center justify-between gap-2 text-xs">
                 <span className="flex items-center gap-2 text-gray-600 dark:text-gray-300">
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
                   {s.name}
                 </span>
-                <span className="font-semibold tabular-nums text-gray-900 dark:text-white">{s.value}</span>
+                <span className="font-semibold tabular-nums text-gray-900 dark:text-white">
+                  {s.value} <span className="font-normal text-gray-500 dark:text-gray-400">· {Math.round((s.value / severityTotal) * 100)}%</span>
+                </span>
               </li>
             ))}
           </ul>
@@ -436,7 +544,10 @@ export default function Dashboard() {
               <XAxis type="number" stroke={axis} allowDecimals={false} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
               <YAxis dataKey="name" type="category" stroke={axis} tick={{ fontSize: 11 }} width={96} tickLine={false} axisLine={false} interval={0} />
               <Tooltip contentStyle={tooltipStyle} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)' }} />
-              <Bar dataKey="value" name="Alerts" fill="#2563eb" radius={[0, 6, 6, 0]} maxBarSize={18} isAnimationActive={false}>
+              <Bar dataKey="value" name="Alerts" radius={[0, 6, 6, 0]} maxBarSize={18} isAnimationActive={false}>
+                {regionData.map((r, i) => (
+                  <Cell key={r.name} fill="#2563eb" fillOpacity={Math.max(0.35, 1 - i * 0.1)} />
+                ))}
                 <LabelList dataKey="value" position="right" style={{ fill: axis, fontSize: 11 }} />
               </Bar>
             </BarChart>
@@ -459,60 +570,73 @@ export default function Dashboard() {
         </button>
       )}
     >
-      {recentActivity.length === 0 ? (
-        <EmptyChart label="No alerts yet" />
-      ) : (
-        <ul className="-mx-2 h-full divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700/60">
-          {recentActivity.map((item) => {
-            const fresh = freshIds.has(item.id);
-            const sevColor = SEVERITY_COLOR[item.severity?.toLowerCase()] || '#9ca3af';
-            const resolved = isResolved(item.status);
-            return (
-              <li
-                key={item.id}
-                className={`flex gap-3 rounded-lg px-2 py-2.5 transition-colors duration-700 ${
-                  fresh ? 'bg-blue-50 dark:bg-blue-500/10' : ''
-                }`}
-              >
-                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: sevColor }} title={item.severity || 'Unknown severity'} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
-                      {item.title}
-                      {fresh && (
-                        <span className="ml-2 rounded bg-blue-600 px-1.5 py-0.5 align-middle text-[10px] font-bold text-white">NEW</span>
-                      )}
-                    </p>
-                    <span className="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400">
-                      {relativeTime(item.created_at, now)}
-                    </span>
-                  </div>
-                  {item.description && (
-                    <p className="mt-0.5 line-clamp-1 text-xs text-gray-500 dark:text-gray-400">{item.description}</p>
-                  )}
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${
-                        resolved
-                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-                          : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-                      }`}
-                    >
-                      {(item.status || 'unknown').replace(/_/g, ' ')}
-                    </span>
-                    {item.sla_breached && !resolved && (
-                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:bg-red-500/15 dark:text-red-400">
-                        SLA breached
+      <div className="flex h-full min-h-0 flex-col">
+        <FilterTabs
+          value={activityFilter}
+          onChange={setActivityFilter}
+          tabs={[
+            { id: 'all', label: 'All', count: activityCounts.all },
+            { id: 'active', label: 'Active', count: activityCounts.active },
+            { id: 'breached', label: 'Breached', count: activityCounts.breached },
+          ]}
+        />
+        {recentActivity.length === 0 ? (
+          <div className="min-h-0 flex-1">
+            <EmptyChart label={tickets.length ? 'Nothing matches this filter' : 'No alerts yet'} />
+          </div>
+        ) : (
+          <ul className="-mx-2 min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700/60">
+            {recentActivity.map((item) => {
+              const fresh = freshIds.has(item.id);
+              const sevColor = SEVERITY_COLOR[item.severity?.toLowerCase()] || '#9ca3af';
+              const resolved = isResolved(item.status);
+              return (
+                <li
+                  key={item.id}
+                  className={`flex gap-3 rounded-lg px-2 py-2.5 transition-colors duration-700 ${
+                    fresh ? 'bg-blue-50 dark:bg-blue-500/10' : ''
+                  }`}
+                >
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: sevColor }} title={item.severity || 'Unknown severity'} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                        {item.title}
+                        {fresh && (
+                          <span className="ml-2 rounded bg-blue-600 px-1.5 py-0.5 align-middle text-xs font-bold text-white">NEW</span>
+                        )}
+                      </p>
+                      <span className="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400">
+                        {relativeTime(item.created_at, now)}
                       </span>
+                    </div>
+                    {item.description && (
+                      <p className="mt-0.5 line-clamp-1 text-xs text-gray-500 dark:text-gray-400">{item.description}</p>
                     )}
-                    {item.region && <span className="truncate text-xs text-gray-500 dark:text-gray-400">{item.region}</span>}
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${
+                          resolved
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                            : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
+                        }`}
+                      >
+                        {(item.status || 'unknown').replace(/_/g, ' ')}
+                      </span>
+                      {item.sla_breached && !resolved && (
+                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-600 dark:bg-red-500/15 dark:text-red-400">
+                          SLA breached
+                        </span>
+                      )}
+                      {item.region && <span className="truncate text-xs text-gray-500 dark:text-gray-400">{item.region}</span>}
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </Panel>
   );
 
@@ -532,22 +656,20 @@ export default function Dashboard() {
     >
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between gap-3">
-{/*         <div className="min-w-0">
-          <h1 className="truncate text-xl font-bold tracking-tight text-gray-900 dark:text-white lg:text-2xl">
-            Executive Dashboard
-          </h1>
-          <p className="hidden text-sm text-gray-500 dark:text-gray-400 sm:block">
-            Real-time snapshot of your network operations.
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-bold text-gray-900 dark:text-white">Operations Overview</h1>
+          <p className="hidden truncate text-sm text-gray-500 dark:text-gray-400 sm:block">
+            Live view of your {tp('jobs').toLowerCase()}, SLA performance and {tp('engineers').toLowerCase()}.
           </p>
-        </div> */}
-        <LiveIndicator status={status} lastUpdated={lastUpdated} />
+        </div>
+        <LiveIndicator status={status} updatedRef={updatedRef} />
       </div>
 
       {!loaded ? (
         <div aria-busy="true" className="flex min-h-0 flex-1 flex-col gap-3 lg:gap-4">
           <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-[68px] animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800" />
+              <div key={i} className="h-[68px] animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800 sm:h-[104px]" />
             ))}
           </div>
           <div className="min-h-0 flex-1 animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800" />
@@ -561,6 +683,7 @@ export default function Dashboard() {
               tone="blue"
               label={`Active ${tp('jobs')}`}
               value={stats.active.length}
+              pct={activePct}
               hint={`${tickets.length} total`}
             />
             <StatCard
@@ -568,21 +691,24 @@ export default function Dashboard() {
               tone="green"
               label="Resolved"
               value={stats.resolved.length}
-              hint={tickets.length ? `${Math.round((stats.resolved.length / tickets.length) * 100)}% of all ${tp('jobs').toLowerCase()}` : 'Nothing resolved yet'}
+              pct={resolvedPct}
+              hint={tickets.length ? `${resolvedPct}% of all ${tp('jobs').toLowerCase()}` : 'Nothing resolved yet'}
             />
             <StatCard
               icon={Users}
               tone="amber"
               label={t('engineers', 'Engineers')}
               value={`${stats.available.length}/${technicians.length}`}
-              hint="Available now"
+              pct={availablePct}
+              hint={technicians.length ? `${availablePct}% available now` : 'No engineers yet'}
             />
             <StatCard
               icon={Clock}
               tone="red"
               label="SLA Breaches"
               value={stats.breaches.length}
-              hint={stats.breaches.length ? 'Needs attention' : 'All within SLA'}
+              pct={100 - slaCompliance}
+              hint={stats.breaches.length ? `Needs attention · ${slaCompliance}% within SLA` : 'All within SLA'}
               alert={stats.breaches.length > 0}
             />
           </div>

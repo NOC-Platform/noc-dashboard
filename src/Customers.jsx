@@ -23,10 +23,6 @@ export default function Customers() {
   return (
     <div>
       <div className="mb-4 md:mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-{/*         <div>
-          <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">{t('customers', 'Customers')} Directory</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">Manage your enterprise {t('customers', 'clients')} and SLA tiers.</p>
-        </div> */}
         <button className="bg-blue-600 hover:bg-blue-700 text-white px-3 md:px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 shadow-sm">
           <Plus size={16} /> Add {t('customers', 'Customer')}
         </button>
