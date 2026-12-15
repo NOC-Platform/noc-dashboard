@@ -561,14 +561,6 @@ export default function Dashboard() {
     <Panel
       title="Recent activity"
       subtitle="Newest alerts first"
-      action={(
-        <button
-          onClick={() => navigate('/jobs')}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 transition hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10"
-        >
-          View all <ArrowRight size={12} />
-        </button>
-      )}
     >
       <div className="flex h-full min-h-0 flex-col">
         <FilterTabs
@@ -654,14 +646,14 @@ export default function Dashboard() {
       style={height ? { height } : undefined}
       className="flex min-h-0 flex-col gap-3 lg:gap-4"
     >
-      {/* Header */}
-      <div className="flex shrink-0 items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-bold text-gray-900 dark:text-white">Operations Overview</h1>
-          <p className="hidden truncate text-sm text-gray-500 dark:text-gray-400 sm:block">
-            Live view of your {tp('jobs').toLowerCase()}, SLA performance and {tp('engineers').toLowerCase()}.
-          </p>
-        </div>
+      {/* Top-right toolbar: page title/description removed, page actions live here */}
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-3">
+        <button
+          onClick={() => navigate('/jobs')}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-400 dark:hover:bg-blue-500/20"
+        >
+          View all {tp('jobs').toLowerCase()} <ArrowRight size={13} />
+        </button>
         <LiveIndicator status={status} updatedRef={updatedRef} />
       </div>
 
