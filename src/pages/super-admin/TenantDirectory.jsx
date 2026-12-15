@@ -3,7 +3,7 @@ import axios from 'axios';
 import {
   Building2, Search, MapPin, X, Activity, Users, Shield, Edit,
   Download, Save, AlertTriangle, Info, CheckCircle, PowerOff, Power, Mail, Server, Trash2, ArrowLeft,
-  ChevronRight, Globe, Phone, User, Layers, CreditCard, Gauge, Settings, LayoutDashboard, ImageIcon,
+  ChevronRight, Globe, Phone, User, Layers, CreditCard, Gauge, Settings, LayoutDashboard, ImageIcon, Send,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useSuperAdminTheme } from '../../SuperAdminThemeContext';
@@ -59,7 +59,7 @@ function TenantLogo({ tenant, size = 'w-10 h-10', text = 'text-sm' }) {
       <img
         src={imageUrl}
         alt={tenant.company_name || tenant.name}
-        className={`${size} rounded-xl object-cover shrink-0 shadow-sm border ${tenant.logo_url ? '' : 'border-slate-300/40'}`}
+        className={`${size} rounded-xl object-cover shrink-0 shadow-sm border border-slate-300/40`}
       />
     );
   }
@@ -77,6 +77,16 @@ function StatusPill({ status }) {
     <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold uppercase ${active ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'}`}>
       <i className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-red-500'}`} />
       {status}
+    </span>
+  );
+}
+
+function PublishPill({ isPublished }) {
+  if (isPublished) return null;
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/40 uppercase">
+      <i className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+      Unpublished
     </span>
   );
 }
@@ -168,8 +178,6 @@ export default function TenantDirectory() {
   });
   const [loadingAction, setLoadingAction] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
-
-  // Plan change state
   const [newTier, setNewTier] = useState('');
 
   const modalRef = useRef(null);
@@ -273,6 +281,28 @@ export default function TenantDirectory() {
       setTimeout(() => setActionMessage(''), 3000);
     } catch (err) {
       setActionMessage('Failed to toggle tenant status.');
+    }
+  };
+
+  const handlePublishTenant = async () => {
+    if (!window.confirm(`Publish ${selectedTenant.company_name}?\n\nThis will send a welcome email to the tenant admin with a fresh temporary password.`)) return;
+
+    setLoadingAction(true);
+    try {
+      await axios.post(
+        `${API_URL}/super-admin/tenants/${selectedTenant.id}/publish`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setActionMessage('Tenant published — welcome email sent!');
+      setSelectedTenant(prev => ({ ...prev, is_published: true }));
+      fetchTenants();
+      setTimeout(() => setActionMessage(''), 4000);
+    } catch (err) {
+      setActionMessage(err.response?.data?.detail || 'Failed to publish');
+      setTimeout(() => setActionMessage(''), 4000);
+    } finally {
+      setLoadingAction(false);
     }
   };
 
@@ -477,7 +507,6 @@ export default function TenantDirectory() {
 
   return (
     <div className="flex flex-col gap-3 h-full min-h-0 lg:overflow-hidden">
-      {/* HEADER */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 shrink-0">
         <div>
           <h2 className={`text-xl font-bold leading-tight ${heading(isDark)}`}>Tenant Directory</h2>
@@ -490,7 +519,6 @@ export default function TenantDirectory() {
         </div>
       </div>
 
-      {/* TABLE CARD */}
       <div className={`flex flex-col flex-1 min-h-[420px] lg:min-h-0 rounded-xl border overflow-hidden ${surface(isDark)}`}>
         <div className={`p-3 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 ${subtle(isDark)}`}>
           <div className="relative w-full sm:max-w-sm">
@@ -546,7 +574,10 @@ export default function TenantDirectory() {
                     <div className="flex items-center gap-3">
                       <TenantLogo tenant={tenant} />
                       <div className="min-w-0">
-                        <div className={`font-bold truncate ${heading(isDark)}`}>{tenant.name}</div>
+                        <div className={`font-bold truncate flex items-center gap-2 ${heading(isDark)}`}>
+                          {tenant.name}
+                          <PublishPill isPublished={tenant.is_published} />
+                        </div>
                         <div className="text-xs text-slate-500 truncate">{tenant.company_name}</div>
                       </div>
                     </div>
@@ -581,7 +612,6 @@ export default function TenantDirectory() {
         </div>
       </div>
 
-      {/* DETAIL DRAWER */}
       {selectedTenant && (
         <div className={`fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm transition-opacity duration-300 ${isModalOpen ? 'opacity-100' : 'opacity-0'}`}>
           <div
@@ -597,6 +627,7 @@ export default function TenantDirectory() {
                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
                       <StatusPill status={selectedTenant.subscription_status} />
                       <TierBadge tier={selectedTenant.subscription_tier} />
+                      <PublishPill isPublished={selectedTenant.is_published} />
                       <span className="text-xs font-mono text-slate-500 truncate">ID: {selectedTenant.id}</span>
                     </div>
                   </div>
@@ -666,7 +697,12 @@ export default function TenantDirectory() {
                           Currently <span className={`font-bold uppercase ${selectedTenant.subscription_status === 'active' ? 'text-emerald-500' : 'text-red-500'}`}>{selectedTenant.subscription_status}</span>. Deleting a tenant is permanent.
                         </p>
                       </div>
-                      <div className="flex gap-2 shrink-0">
+                      <div className="flex gap-2 shrink-0 flex-wrap">
+                        {!selectedTenant.is_published && (
+                          <button onClick={handlePublishTenant} disabled={loadingAction} className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors disabled:opacity-50">
+                            <Send size={14} /> Publish
+                          </button>
+                        )}
                         <button onClick={handleToggleTenantStatus} className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold text-white transition-colors ${selectedTenant.subscription_status === 'active' ? 'bg-orange-600 hover:bg-orange-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>
                           {selectedTenant.subscription_status === 'active' ? <><PowerOff size={14} /> Suspend</> : <><Power size={14} /> Activate</>}
                         </button>

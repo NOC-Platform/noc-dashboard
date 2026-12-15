@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { Lock, CheckCircle, XCircle, Shield, Clock } from 'lucide-react';
+import { Lock, CheckCircle, XCircle, Shield, Eye, EyeOff } from 'lucide-react';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
@@ -21,16 +21,15 @@ export default function SetNewPassword() {
   const [message, setMessage] = useState({ type: '', text: '' });
   const [saving, setSaving] = useState(false);
   const [email, setEmail] = useState('');
-  const [tenantId, setTenantId] = useState('');
-  const [step, setStep] = useState('password'); // password → mfa → done
+  const [step, setStep] = useState('password');
+
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   useEffect(() => {
     const e = localStorage.getItem('first_login_email') || '';
-    const t = localStorage.getItem('first_login_tenant') || '';
     setEmail(e);
-    setTenantId(t);
-
-    // Also try to fetch the logged-in user's email
     const token = localStorage.getItem('token');
     if (token && !e) {
       axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
@@ -99,29 +98,48 @@ export default function SetNewPassword() {
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Current (temporary) password
             </label>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
-            />
+            <div className="relative">
+              <input
+                type={showCurrent ? 'text' : 'password'}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                className="w-full px-3 py-2 pr-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrent(v => !v)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                aria-label={showCurrent ? 'Hide password' : 'Show password'}
+              >
+                {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               New password
             </label>
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
-            />
+            <div className="relative">
+              <input
+                type={showNew ? 'text' : 'password'}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                className="w-full px-3 py-2 pr-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNew(v => !v)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                aria-label={showNew ? 'Hide password' : 'Show password'}
+              >
+                {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
           </div>
 
-          {/* Password rules */}
           <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 space-y-1.5">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
               Password requirements
@@ -141,17 +159,27 @@ export default function SetNewPassword() {
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Confirm new password
             </label>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              className={`w-full px-3 py-2 rounded-lg border bg-white dark:bg-gray-900 text-gray-900 dark:text-white ${
-                confirmPassword && !matches
-                  ? 'border-red-500'
-                  : 'border-gray-300 dark:border-gray-600'
-              }`}
-            />
+            <div className="relative">
+              <input
+                type={showConfirm ? 'text' : 'password'}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                className={`w-full px-3 py-2 pr-10 rounded-lg border bg-white dark:bg-gray-900 text-gray-900 dark:text-white ${
+                  confirmPassword && !matches
+                    ? 'border-red-500'
+                    : 'border-gray-300 dark:border-gray-600'
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm(v => !v)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                aria-label={showConfirm ? 'Hide password' : 'Show password'}
+              >
+                {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
             {confirmPassword && !matches && (
               <p className="text-xs text-red-500 mt-1">Passwords don't match</p>
             )}
@@ -170,12 +198,10 @@ export default function SetNewPassword() {
   );
 }
 
-/* Optional MFA step after password change */
 function MFAStep({ onDone, email }) {
   const [mfaData, setMfaData] = useState(null);
   const [code, setCode] = useState('');
   const [enabling, setEnabling] = useState(false);
-  const [skipMFA, setSkipMFA] = useState(false);
   const token = localStorage.getItem('token');
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
@@ -200,8 +226,6 @@ function MFAStep({ onDone, email }) {
       setEnabling(false);
     }
   };
-
-  if (skipMFA) return null;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 p-4">
