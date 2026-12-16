@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
-  Users, Plus, Trash2, Edit, X, UserPlus, Crown, AlertCircle, CheckCircle, Search, UserCheck, ShieldAlert, AlertTriangle,
+  Users, Plus, Trash2, Edit, X, UserPlus, Crown, AlertCircle, CheckCircle, Search, UserCheck, ShieldAlert, AlertTriangle, Power, PowerOff,
 } from 'lucide-react';
 import { teamsApi, ticketsApi } from '../../lib/api';
 import { useTerminology } from '../../TerminologyContext';
@@ -66,12 +66,26 @@ function Modal({ title, subtitle, onClose, maxW = 'max-w-md', children }) {
   );
 }
 
-function ConfirmDialog({ title, body, confirmLabel, busyLabel, busy, onCancel, onConfirm }) {
+function ConfirmDialog({ title, body, confirmLabel, busyLabel, busy, onCancel, onConfirm, tone = 'red' }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onCancel(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onCancel]);
+
+  const confirmBtn =
+    tone === 'emerald'
+      ? 'bg-emerald-600 hover:bg-emerald-500'
+      : tone === 'amber'
+      ? 'bg-amber-500 hover:bg-amber-400'
+      : 'bg-red-600 hover:bg-red-500';
+
+  const iconWrap =
+    tone === 'emerald'
+      ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+      : tone === 'amber'
+      ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400'
+      : 'bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-400';
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onMouseDown={onCancel}>
@@ -82,7 +96,7 @@ function ConfirmDialog({ title, body, confirmLabel, busyLabel, busy, onCancel, o
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex gap-4 p-6">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-400">
+          <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${iconWrap}`}>
             <AlertTriangle size={20} />
           </div>
           <div>
@@ -94,7 +108,7 @@ function ConfirmDialog({ title, body, confirmLabel, busyLabel, busy, onCancel, o
           <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">
             Cancel
           </button>
-          <button type="button" onClick={onConfirm} disabled={busy} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
+          <button type="button" onClick={onConfirm} disabled={busy} className={`rounded-lg px-5 py-2 text-sm font-semibold text-white disabled:opacity-50 ${confirmBtn}`}>
             {busy ? busyLabel : confirmLabel}
           </button>
         </div>
@@ -133,27 +147,51 @@ function SummaryCard({ icon: Icon, label, value, tint, hint }) {
   );
 }
 
-function TeamCard({ team, lead, onEdit, onDelete, onManage }) {
+function TeamCard({ team, lead, onEdit, onDelete, onManage, onToggleActive }) {
   const members = team.members || [];
   const preview = members.slice(0, 3);
   const more = members.length - preview.length;
+  const suspended = team.is_active === false;
 
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-all hover:border-blue-500/50 hover:shadow-md dark:border-gray-700 dark:bg-gray-800">
-      <div className={`h-1 bg-gradient-to-r ${gradientFor(team.name)}`} />
+    <div className={`flex min-w-0 flex-col overflow-hidden rounded-xl border shadow-sm transition-all hover:shadow-md ${
+      suspended
+        ? 'border-red-300/60 bg-red-50/40 dark:border-red-500/40 dark:bg-red-500/5'
+        : 'border-gray-200 bg-white hover:border-blue-500/50 dark:border-gray-700 dark:bg-gray-800'
+    }`}>
+      <div className={`h-1 bg-gradient-to-r ${suspended ? 'from-red-500 to-rose-600' : gradientFor(team.name)}`} />
 
       <div className="flex-1 p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${gradientFor(team.name)} text-xs font-bold text-white shadow-sm`}>
+            <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${suspended ? 'from-red-500 to-rose-600' : gradientFor(team.name)} text-xs font-bold text-white shadow-sm`}>
               {initialsOf(team.name)}
             </div>
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-gray-900 dark:text-white" title={team.name}>{team.name}</h3>
+              <div className="flex items-center gap-1.5">
+                <h3 className="truncate text-sm font-bold text-gray-900 dark:text-white" title={team.name}>{team.name}</h3>
+                {suspended && (
+                  <span className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700 dark:bg-red-500/20 dark:text-red-300">
+                    Suspended
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-gray-500 dark:text-gray-400">{members.length} member{members.length === 1 ? '' : 's'}</p>
             </div>
           </div>
-          <div className="flex shrink-0">
+          <div className="flex shrink-0 items-center">
+            <button
+              onClick={() => onToggleActive(team)}
+              className={`rounded-md p-1 transition-colors ${
+                suspended
+                  ? 'text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400'
+                  : 'text-amber-600 hover:bg-amber-500/10 dark:text-amber-400'
+              }`}
+              title={suspended ? 'Reactivate team' : 'Suspend team'}
+              aria-label={suspended ? `Reactivate ${team.name}` : `Suspend ${team.name}`}
+            >
+              {suspended ? <Power size={14} /> : <PowerOff size={14} />}
+            </button>
             <button onClick={() => onEdit(team)} className="rounded-md p-1 text-gray-500 transition-colors hover:bg-blue-500/10 hover:text-blue-500" title="Edit team" aria-label={`Edit ${team.name}`}><Edit size={14} /></button>
             <button onClick={() => onDelete(team)} className="rounded-md p-1 text-gray-500 transition-colors hover:bg-red-500/10 hover:text-red-500" title="Delete team" aria-label={`Delete ${team.name}`}><Trash2 size={14} /></button>
           </div>
@@ -239,10 +277,12 @@ export default function TeamManagement() {
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [toggleTarget, setToggleTarget] = useState(null);
+  const [toggling, setToggling] = useState(false);
   const [height, setHeight] = useState(null);
 
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all'); // all | no-lead | empty
+  const [filter, setFilter] = useState('all'); // all | no-lead | empty | suspended
   const [memberSearch, setMemberSearch] = useState('');
 
   const rootRef = useRef(null);
@@ -289,7 +329,6 @@ export default function TeamManagement() {
       setTeams((prev) => sameOrNew(prev, teamsData));
       setTechnicians((prev) => sameOrNew(prev, techsData));
     } catch (err) {
-      // A failed background poll keeps showing the last good data instead of wiping the page.
       if (!silent) showMessage('error', 'Failed to load data');
     } finally {
       setLoading(false);
@@ -360,6 +399,23 @@ export default function TeamManagement() {
     }
   };
 
+  const handleToggleActive = async () => {
+    if (!toggleTarget) return;
+    setToggling(true);
+    const willActivate = toggleTarget.is_active === false;
+    try {
+      await teamsApi.update(toggleTarget.id, { is_active: willActivate });
+      setToggleTarget(null);
+      showMessage('success', willActivate ? 'Team reactivated' : 'Team suspended');
+      fetchAll();
+    } catch (err) {
+      setToggleTarget(null);
+      showMessage('error', err.response?.data?.detail || 'Could not update team status');
+    } finally {
+      setToggling(false);
+    }
+  };
+
   const openMembers = (team) => {
     setActiveTeamId(team.id);
     setMemberSearch('');
@@ -369,6 +425,7 @@ export default function TeamManagement() {
   const closeMembers = () => setMembersModalOpen(false);
   const closeModal = () => setModalOpen(false);
   const cancelDelete = () => setDeleteTarget(null);
+  const cancelToggle = () => setToggleTarget(null);
 
   const handleAddMember = async (techId) => {
     setBusyTechId(techId);
@@ -406,6 +463,7 @@ export default function TeamManagement() {
       members: totalMembers,
       withoutLead: teams.filter((tm) => !tm.lead_technician_id).length,
       empty: teams.filter((tm) => (tm.members || []).length === 0).length,
+      suspended: teams.filter((tm) => tm.is_active === false).length,
       unassigned: technicians.filter((tech) => !assigned.has(tech.id)).length,
     };
   }, [teams, technicians]);
@@ -415,6 +473,7 @@ export default function TeamManagement() {
     return teams.filter((tm) => {
       if (filter === 'no-lead' && tm.lead_technician_id) return false;
       if (filter === 'empty' && (tm.members || []).length > 0) return false;
+      if (filter === 'suspended' && tm.is_active !== false) return false;
       if (!q) return true;
       const lead = technicians.find((tech) => tech.id === tm.lead_technician_id);
       return (
@@ -436,6 +495,7 @@ export default function TeamManagement() {
     { id: 'all', label: 'All', count: stats.teams },
     { id: 'no-lead', label: 'No lead', count: stats.withoutLead },
     { id: 'empty', label: 'Empty', count: stats.empty },
+    { id: 'suspended', label: 'Suspended', count: stats.suspended },
   ];
 
   const clearFilters = () => { setSearch(''); setFilter('all'); };
@@ -546,6 +606,7 @@ export default function TeamManagement() {
                     onEdit={openEdit}
                     onDelete={setDeleteTarget}
                     onManage={openMembers}
+                    onToggleActive={setToggleTarget}
                   />
                 ))}
               </div>
@@ -671,6 +732,23 @@ export default function TeamManagement() {
           busy={deleting}
           onCancel={cancelDelete}
           onConfirm={handleDelete}
+        />
+      )}
+
+      {toggleTarget && (
+        <ConfirmDialog
+          title={toggleTarget.is_active === false ? `Reactivate ${toggleTarget.name}?` : `Suspend ${toggleTarget.name}?`}
+          body={
+            toggleTarget.is_active === false
+              ? 'This team will become available for new assignments again.'
+              : 'Dispatchers will not be able to assign new jobs to this team until it is reactivated.'
+          }
+          confirmLabel={toggleTarget.is_active === false ? 'Reactivate' : 'Suspend'}
+          busyLabel={toggleTarget.is_active === false ? 'Reactivating...' : 'Suspending...'}
+          busy={toggling}
+          tone={toggleTarget.is_active === false ? 'emerald' : 'amber'}
+          onCancel={cancelToggle}
+          onConfirm={handleToggleActive}
         />
       )}
     </div>
