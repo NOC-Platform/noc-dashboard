@@ -4,11 +4,14 @@ export const KNOWN_ROUTES = [
   { path: '/pending-jobs', label: 'Pending Jobs', module: 'jobs' },
   { path: '/closed-jobs', label: 'Closed Jobs', module: 'jobs' },
   { path: '/admin', label: 'Engineers', module: 'engineers' },
-  { path: '/teams', label: 'Teams', module: 'engineers' }, 
+  { path: '/teams', label: 'Teams', module: 'engineers' },
   { path: '/dispatchers', label: 'Dispatchers', module: 'dispatchers' },
   { path: '/dispatcher-activity', label: 'Dispatcher Activity', module: 'dispatchers' },
   { path: '/analytics', label: 'Analytics', module: 'analytics' },
   { path: '/performance', label: 'Performance', module: 'performance' },
+  { path: '/performance/general', label: 'General', module: 'performance' },
+  { path: '/performance/engineers', label: 'Engineers KPI', module: 'performance' },
+  { path: '/performance/teams', label: 'Team KPI', module: 'performance' },
   { path: '/sla', label: 'SLA Reports', module: 'sla' },
   { path: '/customers', label: 'Customers', module: 'customers' },
   { path: '/logs', label: 'System Logs', module: 'logs' },
@@ -16,9 +19,6 @@ export const KNOWN_ROUTES = [
   { path: '/settings/profile', label: 'Profile & Branding', module: 'settings' },
   { path: '/settings/subscription', label: 'Subscription', module: 'settings' },
   { path: '/settings/security', label: 'Security & MFA', module: 'settings' },
-  { path: '/performance/general', label: 'General', module: 'performance' },
-  { path: '/performance/engineers', label: 'Engineers KPI', module: 'performance' },
-  { path: '/performance/teams', label: 'Team KPI', module: 'performance' },
 ];
 
 export function getRoutesForModule(moduleKey) {
