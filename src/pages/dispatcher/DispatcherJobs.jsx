@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
-import { Search, Clock, AlertTriangle, ArrowUpRight, UserMinus, X } from 'lucide-react';
+import { Search, Clock, AlertTriangle, ArrowUpRight, UserMinus, Users, X } from 'lucide-react';
 import DispatcherTicketModal from '../../components/DispatcherTicketModal';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -16,8 +16,8 @@ const SEVERITY_COLORS = { disaster: '#EF4444', high: '#F97316', average: '#F59E0
 
 const VIEWS = [
   { key: 'all', label: 'All', match: () => true },
-  { key: 'unassigned', label: 'Unassigned', match: (t) => !t.assigned_technician_id },
-  { key: 'assigned', label: 'Assigned', match: (t) => !!t.assigned_technician_id },
+  { key: 'unassigned', label: 'Unassigned', match: (t) => !t.assigned_technician_id && !t.assigned_team_id },
+  { key: 'assigned', label: 'Assigned', match: (t) => !!(t.assigned_technician_id || t.assigned_team_id) },
   { key: 'breached', label: 'SLA breached', match: (t) => !!t.sla_breached },
 ];
 
@@ -34,12 +34,22 @@ const timeElapsed = (createdAt) => {
   return `${Math.floor(mins / 1440)}d ago`;
 };
 
+const parseAssignValue = (value) => {
+  if (!value) return {};
+  const sep = value.indexOf(':');
+  if (sep === -1) return { technician_id: value };
+  const type = value.slice(0, sep);
+  const id = value.slice(sep + 1);
+  return type === 'team' ? { team_id: id } : { technician_id: id };
+};
+
 const CONTROL = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white';
 const ACTION = 'flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-600';
 
 export default function DispatcherJobs() {
   const [tickets, setTickets] = useState([]);
   const [technicians, setTechnicians] = useState([]);
+  const [teams, setTeams] = useState([]);
   const [view, setView] = useState('all');
   const [region, setRegion] = useState('all');
   const [query, setQuery] = useState('');
@@ -53,13 +63,15 @@ export default function DispatcherJobs() {
   const fetchData = useCallback(async () => {
     const request = ++latestRequest.current;
     try {
-      const [ticketsRes, techRes] = await Promise.all([
+      const [ticketsRes, techRes, teamsRes] = await Promise.all([
         axios.get(`${API_URL}/tickets/`, authConfig()),
         axios.get(`${API_URL}/technicians/`, authConfig()),
+        axios.get(`${API_URL}/teams/`, authConfig()).catch(() => ({ data: [] })),
       ]);
       if (request !== latestRequest.current) return;
       setTickets((ticketsRes.data || []).filter((t) => t.status !== 'resolved' && t.status !== 'closed'));
       setTechnicians(techRes.data || []);
+      setTeams(teamsRes.data || []);
       setOffline(false);
     } catch (err) {
       console.error(err);
@@ -101,7 +113,6 @@ export default function DispatcherJobs() {
     [fetchData]
   );
 
-  // Keep the open modal in sync with the latest ticket data from polling
   const selectedTicket = selectedTicketId
     ? tickets.find((t) => String(t.id) === String(selectedTicketId)) || null
     : null;
@@ -122,6 +133,8 @@ export default function DispatcherJobs() {
       Number(b.status === 'available') - Number(a.status === 'available') ||
       String(a.name).localeCompare(String(b.name))
   );
+
+  const teamById = new Map(teams.map((tm) => [String(tm.id), tm.name]));
 
   return (
     <div className="flex h-[calc(100dvh-130px)] min-h-[24rem] flex-col gap-3">
@@ -173,7 +186,7 @@ export default function DispatcherJobs() {
         <table className="w-full min-w-[48rem] text-left text-sm">
           <thead className="sticky top-0 z-10 bg-slate-50 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">
             <tr>
-              {['Alert', 'Region', 'Status', 'Engineer'].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}
+              {['Alert', 'Region', 'Status', 'Assigned to'].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}
               <th className="px-4 py-3 text-right font-medium">Actions</th>
             </tr>
           </thead>
@@ -183,8 +196,12 @@ export default function DispatcherJobs() {
             )}
             {rows.map((t) => {
               const color = SEVERITY_COLORS[t.severity?.toLowerCase()] || '#94A3B8';
-              const tech = technicians.find((x) => String(x.id) === String(t.assigned_technician_id));
+              const tech = t.assigned_technician_id
+                ? technicians.find((x) => String(x.id) === String(t.assigned_technician_id))
+                : null;
+              const teamName = t.assigned_team_id ? teamById.get(String(t.assigned_team_id)) : null;
               const busy = busyId === t.id;
+              const isAssigned = !!(t.assigned_technician_id || t.assigned_team_id);
               return (
                 <tr
                   key={t.id}
@@ -211,28 +228,47 @@ export default function DispatcherJobs() {
                     )}
                   </td>
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                    {t.assigned_technician_id ? (
-                      <span className="font-medium text-slate-900 dark:text-white">{tech?.name || 'Assigned'}</span>
+                    {isAssigned ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-900 dark:text-white">
+                        {teamName ? (
+                          <>
+                            <Users size={13} className="text-slate-500" /> {teamName}
+                          </>
+                        ) : (
+                          tech?.name || 'Assigned'
+                        )}
+                      </span>
                     ) : (
                       <select
                         value=""
                         disabled={busy}
-                        onChange={(e) => e.target.value && runAction(t.id, 'assign', { technician_id: e.target.value })}
+                        onChange={(e) => e.target.value && runAction(t.id, 'assign', parseAssignValue(e.target.value))}
                         aria-label={`Assign engineer to ${t.title}`}
                         className="w-40 rounded-md bg-blue-600 px-2 py-1.5 text-xs font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-300 disabled:opacity-50"
                       >
-                        <option value="" disabled>{busy ? 'Working…' : 'Assign engineer'}</option>
-                        {sortedTechs.map((x) => (
-                          <option key={x.id} value={x.id} className="bg-white text-slate-900">
-                            {x.name}{x.status === 'available' ? ' (available)' : ''}
-                          </option>
-                        ))}
+                        <option value="" disabled>{busy ? 'Working…' : 'Assign…'}</option>
+                        {teams.length > 0 && (
+                          <optgroup label="Teams">
+                            {teams.map((tm) => (
+                              <option key={tm.id} value={`team:${tm.id}`} className="bg-white text-slate-900">
+                                {tm.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <optgroup label="Engineers">
+                          {sortedTechs.map((x) => (
+                            <option key={x.id} value={`tech:${x.id}`} className="bg-white text-slate-900">
+                              {x.name}{x.status === 'available' ? ' (available)' : ''}
+                            </option>
+                          ))}
+                        </optgroup>
                       </select>
                     )}
                   </td>
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                     <div className="flex justify-end gap-2">
-                      {t.assigned_technician_id && (
+                      {isAssigned && (
                         <button
                           disabled={busy}
                           onClick={() => runAction(t.id, 'unassign')}
@@ -261,9 +297,10 @@ export default function DispatcherJobs() {
         <DispatcherTicketModal
           ticket={selectedTicket}
           technicians={technicians}
+          teams={teams}
           busy={busyId === selectedTicket.id}
           onClose={() => setSelectedTicketId(null)}
-          onAssign={(id, techId) => runAction(id, 'assign', { technician_id: techId })}
+          onAssign={(id, value) => runAction(id, 'assign', parseAssignValue(value))}
           onUnassign={(id) => runAction(id, 'unassign')}
           onEscalate={(id) => runAction(id, 'escalate')}
         />
