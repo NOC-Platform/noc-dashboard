@@ -78,8 +78,8 @@ export default function SLAPage() {
   return (
     <div className="space-y-5 pb-8">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">SLA Reports</h1>
-        <p className="mt-1 flex items-center gap-2 text-gray-500 dark:text-gray-400">
+{/*         <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">SLA Reports</h1>
+ */}        <p className="mt-1 flex items-center gap-2 text-gray-500 dark:text-gray-400">
           <span className={`h-2 w-2 rounded-full ${failed ? 'bg-red-500' : 'bg-emerald-500'}`} />
           {failed ? 'Couldn’t refresh. Retrying every 15 seconds.' : `Updated ${updatedAt?.toLocaleTimeString('en-GB')}`}
         </p>
