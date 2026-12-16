@@ -10,8 +10,6 @@ import { useAutoLogout } from '../useAutoLogout';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
-// Page metadata used to fill the header title + description.
-// Add new dispatcher routes here as you add them.
 const ROUTE_META = {
   '/dispatcher': {
     title: 'Dashboard',
@@ -84,7 +82,6 @@ export default function DispatcherLayout({ children }) {
     return { company_name: 'NOC Platform', logo_url: null };
   });
 
-  // Shared theme context from main.jsx — no local theme state.
   const { isDark, toggleTheme } = useTheme();
 
   const token = localStorage.getItem('token');
@@ -166,20 +163,34 @@ export default function DispatcherLayout({ children }) {
     return () => window.removeEventListener('storage', handler);
   }, []);
 
-  // Auto-expand the Settings group when navigating into a settings route.
   useEffect(() => {
     if (location.pathname.startsWith('/dispatcher/settings')) {
       setSettingsMenuOpen(true);
     }
   }, [location.pathname]);
 
-  const handleLogout = useCallback(() => {
-    const lastTenant = localStorage.getItem('last_tenant_id');
-    localStorage.removeItem('token');
-    localStorage.removeItem('tenant_branding');
-    localStorage.removeItem('avatar');
-    navigate(lastTenant ? `/?tenant=${lastTenant}` : '/');
-  }, [navigate]);
+  // Fire the logout audit BEFORE clearing the token so the backend can log it.
+  const handleLogout = useCallback(async () => {
+    try {
+      if (token) {
+        await fetch(`${API_URL}/auth/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      }
+    } catch (err) {
+      console.error('Logout audit failed:', err);
+    } finally {
+      const lastTenant = localStorage.getItem('last_tenant_id');
+      localStorage.removeItem('token');
+      localStorage.removeItem('tenant_branding');
+      localStorage.removeItem('avatar');
+      localStorage.removeItem('nav_access_v2');
+      localStorage.removeItem('user_info_cache');
+      try { sessionStorage.removeItem('nav_open_groups'); } catch { /* ignore */ }
+      navigate(lastTenant ? `/?tenant=${lastTenant}` : '/');
+    }
+  }, [navigate, token]);
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
@@ -210,16 +221,11 @@ export default function DispatcherLayout({ children }) {
     ? allDispatcherNav.filter(item => enabledModules.includes(item.module) || item.module === 'settings')
     : allDispatcherNav;
 
-  // Current page title + description for the header
   const currentPage = useMemo(() => {
     const meta = ROUTE_META[location.pathname];
     if (meta) return meta;
-
-    // Fallback: find the nav item that matches this path (sub-items included)
     for (const item of dispatcherNav) {
-      if (item.path === location.pathname) {
-        return { title: item.name, description: '' };
-      }
+      if (item.path === location.pathname) return { title: item.name, description: '' };
       if (item.subItems) {
         const sub = item.subItems.find(s => s.path === location.pathname);
         if (sub) return { title: sub.name, description: '' };
@@ -307,7 +313,6 @@ export default function DispatcherLayout({ children }) {
               <Menu size={24} />
             </button>
 
-            {/* Page title + description on desktop */}
             <div className="hidden md:block min-w-0">
               <h1 className="text-base md:text-lg font-bold text-gray-900 dark:text-white leading-tight truncate">
                 {currentPage.title}
@@ -319,7 +324,6 @@ export default function DispatcherLayout({ children }) {
               )}
             </div>
 
-            {/* Compact title on mobile */}
             <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden truncate">
               {currentPage.title}
             </div>
