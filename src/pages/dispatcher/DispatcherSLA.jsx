@@ -1,8 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
-import { Clock, AlertCircle, Download, X } from 'lucide-react';
+import { Clock, AlertCircle, CheckCircle2, Download, Search, ShieldCheck, RefreshCw, X } from 'lucide-react';
 import * as XLSX from 'xlsx-js-style';
 import { saveAs } from 'file-saver';
+
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const REFRESH_MS = 5000;
 
 const CLEAR_REASONS = [
     'Vendor delay',
@@ -15,40 +18,83 @@ const CLEAR_REASONS = [
     'Other',
 ];
 
+const SEVERITY_TONES = {
+    red: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-500/10 dark:text-red-400 dark:ring-red-400/30',
+    orange: 'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-400 dark:ring-orange-400/30',
+    amber: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-400/30',
+    blue: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-400 dark:ring-sky-400/30',
+};
+
+const SEVERITY_COLOR = {
+    disaster: 'red',
+    critical: 'red',
+    high: 'orange',
+    average: 'amber',
+    medium: 'amber',
+};
+
+const severityClass = (severity) =>
+    SEVERITY_TONES[SEVERITY_COLOR[String(severity || '').toLowerCase()] || 'blue'];
+
+const FIELD =
+    'rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 dark:border-gray-700 dark:bg-gray-900 dark:text-white';
+
 export default function DispatcherSLA() {
     const [breaches, setBreaches] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
     const [selectedTicket, setSelectedTicket] = useState(null);
     const [reason, setReason] = useState('');
     const [comment, setComment] = useState('');
     const [submitting, setSubmitting] = useState(false);
-    const [message, setMessage] = useState({ type: '', text: '' });
+    const [formError, setFormError] = useState('');
+    const [success, setSuccess] = useState('');
+    const [query, setQuery] = useState('');
+    const [severityFilter, setSeverityFilter] = useState('all');
+    const inFlight = useRef(false);
+    const dataVersion = useRef(0);
 
-    const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
     const token = localStorage.getItem('token');
 
-    const fetchBreaches = async () => {
+    // Refreshes quietly: the loading state is only shown on the first load
+    const fetchBreaches = useCallback(async () => {
+        if (inFlight.current) return;
+        inFlight.current = true;
+        const version = dataVersion.current;
         try {
-            setLoading(true);
             const res = await axios.get(`${API_URL}/tickets/sla-breaches`, {
                 headers: { Authorization: `Bearer ${token}` },
+                timeout: 30000,
             });
-            setBreaches(res.data || []);
+            // Ignore a response requested before a breach was cleared
+            if (version !== dataVersion.current) return;
+            setBreaches(Array.isArray(res.data) ? res.data : []);
+            setLoadError('');
         } catch (err) {
             console.error(err);
-            setMessage({ type: 'error', text: 'Failed to load SLA breaches.' });
+            setLoadError('Failed to load SLA breaches. Retrying automatically.');
         } finally {
+            inFlight.current = false;
             setLoading(false);
         }
-    };
+    }, [token]);
 
     useEffect(() => {
         fetchBreaches();
-        const interval = setInterval(fetchBreaches, 5000);
+        const interval = setInterval(() => {
+            if (document.visibilityState === 'visible') fetchBreaches();
+        }, REFRESH_MS);
         return () => clearInterval(interval);
-    }, []);
+    }, [fetchBreaches]);
+
+    useEffect(() => {
+        if (!success) return undefined;
+        const timer = setTimeout(() => setSuccess(''), 4000);
+        return () => clearTimeout(timer);
+    }, [success]);
 
     const formatOverdue = (minutes) => {
+        if (minutes == null) return 'N/A';
         if (minutes < 60) return `${minutes}m`;
         const hours = Math.floor(minutes / 60);
         const mins = minutes % 60;
@@ -58,32 +104,44 @@ export default function DispatcherSLA() {
         return `${days}d ${remHours}h`;
     };
 
+    const openModal = (ticket) => {
+        setReason('');
+        setComment('');
+        setFormError('');
+        setSelectedTicket(ticket);
+    };
+
+    const closeModal = () => {
+        if (!submitting) setSelectedTicket(null);
+    };
+
     const handleClearSLA = async (e) => {
         e.preventDefault();
         if (!reason) {
-            alert('Please select a reason');
+            setFormError('Please select a reason.');
             return;
         }
         if (!comment.trim()) {
-            alert('Please add a comment');
+            setFormError('Please add a comment.');
             return;
         }
         setSubmitting(true);
+        setFormError('');
+        const id = selectedTicket.id;
         try {
             await axios.post(
-                `${API_URL}/tickets/${selectedTicket.id}/clear-sla`,
+                `${API_URL}/tickets/${id}/clear-sla`,
                 { reason, comment },
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             setSelectedTicket(null);
-            setReason('');
-            setComment('');
-            setMessage({ type: 'success', text: 'SLA breach cleared successfully.' });
-            setTimeout(() => setMessage({ type: '', text: '' }), 4000);
+            setSuccess('SLA breach cleared successfully.');
+            dataVersion.current += 1;
+            setBreaches((prev) => prev.filter((b) => b.id !== id));
             fetchBreaches();
         } catch (err) {
-            const detail = err.response?.data?.detail || 'Failed to clear SLA';
-            alert(detail);
+            const detail = err.response?.data?.detail;
+            setFormError(typeof detail === 'string' ? detail : 'Failed to clear SLA.');
         } finally {
             setSubmitting(false);
         }
@@ -104,7 +162,7 @@ export default function DispatcherSLA() {
             // Build data rows
             const rows = breaches.map((b, idx) => ({
                 No: idx + 1,
-                'Ticket ID': b.id.slice(0, 8),
+                'Ticket ID': String(b.id).slice(0, 8),
                 Title: b.title,
                 Severity: b.severity?.toUpperCase() || 'N/A',
                 Status: b.status?.toUpperCase() || 'N/A',
@@ -193,119 +251,156 @@ export default function DispatcherSLA() {
         }
     };
 
-    if (loading) return <p className="text-gray-500">Loading SLA breaches...</p>;
+    const q = query.trim().toLowerCase();
+    const severities = [...new Set(breaches.map((b) => b.severity).filter(Boolean))];
+    const visible = breaches.filter(
+        (b) =>
+            (severityFilter === 'all' || b.severity === severityFilter) &&
+            (!q || [b.title, b.description, b.region, b.id].some((v) => String(v || '').toLowerCase().includes(q)))
+    );
+    const hasFilters = query || severityFilter !== 'all';
 
     return (
-        <div className="flex flex-col h-[calc(100vh-130px)]">
-            <div className="mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 shrink-0">
-                <div>
-                    <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">SLA Breaches</h1>
-                    <p className="text-gray-500 dark:text-gray-400">
-                        {breaches.length} ticket{breaches.length === 1 ? '' : 's'} currently breaching SLA
-                    </p>
+        <div className="flex h-[calc(100vh-130px)] min-h-[28rem] flex-col gap-3">
+            {success && (
+                <div role="status" className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                    <CheckCircle2 size={16} /> {success}
                 </div>
-                <button
-                    onClick={handleExport}
-                    disabled={breaches.length === 0}
-                    className={`px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 transition ${breaches.length === 0
-                            ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 cursor-not-allowed'
-                            : 'bg-green-600 hover:bg-green-500 text-white'
-                        }`}
-                >
-                    <Download size={16} /> Export to Excel
-                </button>
-            </div>
-
-            {message.text && (
-                <div
-                    className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success'
-                            ? 'bg-green-100 dark:bg-green-900/30 border border-green-500 text-green-700 dark:text-green-300'
-                            : 'bg-red-100 dark:bg-red-900/30 border border-red-500 text-red-700 dark:text-red-300'
-                        }`}
-                >
-                    {message.text}
+            )}
+            {loadError && (
+                <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                    <AlertCircle size={16} /> {loadError}
                 </div>
             )}
 
-            <div className="rounded-lg border overflow-hidden bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex-1 min-h-0">
-                <div className="overflow-auto h-full">
-                    <table className="w-full text-left text-sm">
-                        <thead className="sticky top-0 z-10 border-b uppercase text-xs bg-gray-50 border-gray-200 text-gray-500 dark:bg-gray-900 dark:border-gray-700 dark:text-gray-400">
-                            <tr>
-                                <th className="px-4 py-3">Ticket</th>
-                                <th className="px-4 py-3">Severity</th>
-                                <th className="px-4 py-3">Region</th>
-                                <th className="px-4 py-3">SLA Deadline</th>
-                                <th className="px-4 py-3">Overdue</th>
-                                <th className="px-4 py-3 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                            {breaches.length === 0 ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                {/* Top bar: count, filters, export */}
+                <div className="flex shrink-0 flex-col gap-3 border-b border-gray-200 p-4 dark:border-gray-700">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-400">
+                            <AlertCircle size={13} />
+                            {breaches.length} ticket{breaches.length === 1 ? '' : 's'} breaching SLA
+                        </span>
+                        <button
+                            type="button"
+                            onClick={handleExport}
+                            disabled={breaches.length === 0}
+                            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 dark:disabled:bg-gray-700"
+                        >
+                            <Download size={15} /> Export to Excel
+                        </button>
+                    </div>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                        <div className="relative flex-1">
+                            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Search by ticket, description or region"
+                                aria-label="Search SLA breaches"
+                                className={`${FIELD} w-full pl-9`}
+                            />
+                        </div>
+                        <select aria-label="Severity" value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value)} className={`${FIELD} capitalize`}>
+                            <option value="all">All Severities</option>
+                            {severities.map((s) => (
+                                <option key={s} value={s}>{s}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div className="min-h-0 flex-1 overflow-auto">
+                    {loading ? (
+                        <div className="animate-pulse space-y-3 p-4" aria-label="Loading SLA breaches">
+                            {[0, 1, 2, 3, 4].map((i) => (
+                                <div key={i} className="h-14 rounded-lg bg-gray-100 dark:bg-gray-700/50" />
+                            ))}
+                        </div>
+                    ) : (
+                        <table className="w-full min-w-[52rem] text-left text-sm">
+                            <thead className="sticky top-0 z-10 bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900 dark:text-gray-400">
                                 <tr>
-                                    <td colSpan="6" className="text-center py-12 text-green-500 font-medium">
-                                        No active SLA breaches. Excellent service levels.
-                                    </td>
+                                    {['Ticket', 'Severity', 'Region', 'SLA Deadline', 'Overdue'].map((h) => (
+                                        <th key={h} scope="col" className="px-4 py-3 font-semibold">{h}</th>
+                                    ))}
+                                    <th scope="col" className="px-4 py-3 text-right font-semibold">Actions</th>
                                 </tr>
-                            ) : (
-                                breaches.map((b) => (
-                                    <tr key={b.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
-                                        <td className="px-4 py-3">
-                                            <div className="font-medium text-gray-900 dark:text-white">{b.title}</div>
-                                            <div className="text-xs text-gray-500 truncate max-w-md">{b.description}</div>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <span
-                                                className={`px-2 py-1 rounded text-xs font-bold border uppercase ${b.severity === 'disaster'
-                                                        ? 'bg-red-500/20 text-red-500 border-red-500/50'
-                                                        : b.severity === 'high'
-                                                            ? 'bg-orange-500/20 text-orange-500 border-orange-500/50'
-                                                            : b.severity === 'average'
-                                                                ? 'bg-yellow-500/20 text-yellow-500 border-yellow-500/50'
-                                                                : 'bg-blue-500/20 text-blue-400 border-blue-500/50'
-                                                    }`}
-                                            >
-                                                {b.severity}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{b.region || '—'}</td>
-                                        <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs">
-                                            {b.sla_deadline ? new Date(b.sla_deadline).toLocaleString() : 'N/A'}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <span className="text-red-500 font-bold text-sm flex items-center gap-1">
-                                                <Clock size={14} /> {formatOverdue(b.overdue_minutes)}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-right">
-                                            <button
-                                                onClick={() => setSelectedTicket(b)}
-                                                className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-xs font-medium"
-                                            >
-                                                Clear Breach
-                                            </button>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
+                                {visible.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6} className="py-16 text-center">
+                                            {breaches.length === 0 && !loadError ? (
+                                                <span className="inline-flex flex-col items-center gap-2 font-medium text-emerald-600 dark:text-emerald-400">
+                                                    <ShieldCheck size={28} />
+                                                    No active SLA breaches. Excellent service levels.
+                                                </span>
+                                            ) : (
+                                                <span className="text-gray-500">
+                                                    {hasFilters ? 'No breaches match your filters.' : 'No data to show yet.'}
+                                                </span>
+                                            )}
                                         </td>
                                     </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
+                                ) : (
+                                    visible.map((b) => (
+                                        <tr key={b.id} className="transition hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                                            <td className="px-4 py-3">
+                                                <div className="font-medium text-gray-900 dark:text-white">{b.title}</div>
+                                                <div className="max-w-md truncate text-xs text-gray-500" title={b.description}>{b.description}</div>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ring-1 ring-inset ${severityClass(b.severity)}`}>
+                                                    {b.severity || 'N/A'}
+                                                </span>
+                                            </td>
+                                            <td className="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{b.region || '—'}</td>
+                                            <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-gray-600 dark:text-gray-400">
+                                                {b.sla_deadline ? new Date(b.sla_deadline).toLocaleString() : 'N/A'}
+                                            </td>
+                                            <td className="whitespace-nowrap px-4 py-3">
+                                                <span className="inline-flex items-center gap-1.5 font-semibold tabular-nums text-red-600 dark:text-red-400">
+                                                    <Clock size={14} /> {formatOverdue(b.overdue_minutes)}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3 text-right">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openModal(b)}
+                                                    className="whitespace-nowrap rounded-lg border border-blue-200 px-3 py-1.5 text-xs font-semibold text-blue-600 transition hover:border-blue-600 hover:bg-blue-600 hover:text-white dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-600 dark:hover:text-white"
+                                                >
+                                                    Clear Breach
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    )}
                 </div>
             </div>
 
             {/* CLEAR SLA MODAL */}
             {selectedTicket && (
-                <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-[100]">
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-lg w-full border border-gray-200 dark:border-gray-700">
+                <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-[100]">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="clear-sla-title"
+                        onKeyDown={(e) => e.key === 'Escape' && closeModal()}
+                        className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-lg w-full border border-gray-200 dark:border-gray-700">
                         <div className="flex justify-between items-center p-5 border-b border-gray-200 dark:border-gray-700">
                             <div>
-                                <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                                <h3 id="clear-sla-title" className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
                                     <AlertCircle size={18} className="text-orange-500" />
                                     Clear SLA Breach
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-1 truncate">{selectedTicket.title}</p>
                             </div>
-                            <button onClick={() => setSelectedTicket(null)} className="text-gray-400 hover:text-gray-900 dark:hover:text-white">
+                            <button type="button" aria-label="Close" onClick={closeModal} className="text-gray-400 hover:text-gray-900 dark:hover:text-white">
                                 <X size={20} />
                             </button>
                         </div>
@@ -316,6 +411,8 @@ export default function DispatcherSLA() {
                                     Reason <span className="text-red-500">*</span>
                                 </label>
                                 <select
+                                    autoFocus
+                                    aria-label="Reason"
                                     value={reason}
                                     onChange={(e) => setReason(e.target.value)}
                                     required
@@ -333,6 +430,7 @@ export default function DispatcherSLA() {
                                     Comment <span className="text-red-500">*</span>
                                 </label>
                                 <textarea
+                                    aria-label="Comment"
                                     value={comment}
                                     onChange={(e) => setComment(e.target.value)}
                                     required
@@ -342,10 +440,16 @@ export default function DispatcherSLA() {
                                 />
                             </div>
 
+                            {formError && (
+                                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-400">
+                                    {formError}
+                                </p>
+                            )}
+
                             <div className="flex gap-3 pt-2">
                                 <button
                                     type="button"
-                                    onClick={() => setSelectedTicket(null)}
+                                    onClick={closeModal}
                                     className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold text-sm"
                                 >
                                     Cancel
@@ -353,8 +457,9 @@ export default function DispatcherSLA() {
                                 <button
                                     type="submit"
                                     disabled={submitting}
-                                    className="flex-1 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 text-white py-2.5 rounded-lg font-bold text-sm"
+                                    className="flex-1 inline-flex items-center justify-center gap-2 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 text-white py-2.5 rounded-lg font-bold text-sm"
                                 >
+                                    {submitting && <RefreshCw size={14} className="animate-spin" />}
                                     {submitting ? 'Clearing...' : 'Clear Breach'}
                                 </button>
                             </div>
