@@ -19,15 +19,13 @@ const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const POLL_INTERVAL_MS = 5000;
 const PAGE_SIZE = 25;
 
-/* ---------- helpers ---------- */
-
 const formatAction = (action = '') => action.replace(/_/g, ' ');
 
 const normalizeRole = (role = '') => {
   const r = String(role).toLowerCase();
-  if (['admin', 'super_admin', 'superadmin'].includes(r)) return 'admin';
-  if (r === 'dispatcher') return 'dispatcher';
-  if (['engineer', 'technician', 'field_engineer', 'field engineer'].includes(r)) return 'engineer';
+  if (['admin', 'super_admin', 'superadmin', 'tenant_admin'].includes(r)) return 'admin';
+  if (['dispatcher', 'dispatch', 'noc_dispatcher'].includes(r)) return 'dispatcher';
+  if (['engineer', 'technician', 'field_engineer', 'field engineer', 'tech'].includes(r)) return 'engineer';
   return r || 'unknown';
 };
 
@@ -84,8 +82,6 @@ const inputBase =
   'transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ' +
   'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:[color-scheme:dark]';
 
-/* ---------- component ---------- */
-
 export default function SystemLogs() {
   const { t } = useTerminology();
 
@@ -128,12 +124,18 @@ export default function SystemLogs() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const roleTabs = [
-    { value: 'all', label: 'All' },
-    { value: 'admin', label: 'Admin' },
-    { value: 'dispatcher', label: t('dispatcher', 'Dispatcher') },
-    { value: 'engineer', label: t('engineers', 'Engineer') },
-  ];
+  const hasUnknown = useMemo(() => logs.some((l) => normalizeRole(l.user_role) === 'unknown'), [logs]);
+
+  const roleTabs = useMemo(() => {
+    const tabs = [
+      { value: 'all', label: 'All' },
+      { value: 'admin', label: 'Admin' },
+      { value: 'dispatcher', label: t('dispatcher', 'Dispatcher') },
+      { value: 'engineer', label: t('engineers', 'Engineer') },
+    ];
+    if (hasUnknown) tabs.push({ value: 'unknown', label: 'Unknown' });
+    return tabs;
+  }, [hasUnknown, t]);
 
   const roleLabel = (role) => {
     const key = normalizeRole(role);
@@ -558,8 +560,6 @@ export default function SystemLogs() {
     </div>
   );
 }
-
-/* ---------- small pieces ---------- */
 
 function Stat({ label, value, hint, capitalize = false }) {
   return (
