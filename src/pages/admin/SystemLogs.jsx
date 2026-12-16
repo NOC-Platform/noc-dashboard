@@ -237,14 +237,14 @@ export default function SystemLogs() {
     <div className="flex h-[calc(100vh-130px)] flex-col">
       {/* Header */}
       <header className="mb-5 flex shrink-0 flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
+{/*         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white md:text-3xl">
             System logs
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             A complete record of who did what across your organization.
           </p>
-        </div>
+        </div> */}
 
         <div className="flex items-center gap-3">
           <div
