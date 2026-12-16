@@ -49,50 +49,58 @@ function Badge({ value }) {
 
 const Empty = ({ children }) => <p className="py-10 text-center text-sm text-gray-500">{children}</p>;
 
-// Horizontal bar chart: full bar = resolved, darker inner bar = resolved within SLA
+// Leaderboard chart: bar length = tickets resolved, solid part = resolved within SLA
 function RankChart({ rows, currentId, title }) {
   const max = Math.max(1, ...rows.map(resolvedOf));
-  const rough = max / 5;
-  const unit = 10 ** Math.floor(Math.log10(rough));
-  const step = Math.max(1, [1, 2, 5, 10].find((n) => n * unit >= rough) * unit);
-  const top = Math.ceil((max * 1.1) / step) * step;
-  const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
-  const pct = (n) => `${(n / top) * 100}%`;
+  const me = rows.find((r) => r.id === currentId);
+  const medals = ['bg-amber-500/15 text-amber-600', 'bg-slate-400/20 text-slate-500', 'bg-orange-500/15 text-orange-600'];
 
   return (
-    <Panel className="p-5">
-      <h3 className="mb-4 font-semibold text-gray-900 dark:text-white">{title}</h3>
-      {rows.map((r) => {
-        const total = resolvedOf(r);
-        const met = Math.round((total * slaOf(r)) / 100);
-        const me = r.id === currentId;
-        return (
-          <div key={r.id} className="flex items-center gap-3 text-xs">
-            <span title={r.name} className={`w-32 shrink-0 truncate text-right ${me ? 'font-bold text-rose-600' : 'font-medium text-gray-700 dark:text-gray-300'}`}>{r.name}</span>
-            <div className="relative h-8 flex-1">
-              {ticks.map((t) => <span key={t} className="absolute inset-y-0 border-l border-gray-200 dark:border-gray-700" style={{ left: pct(t) }} />)}
-              <div className={`absolute inset-y-1.5 left-0 ${me ? 'bg-rose-300' : 'bg-indigo-300'}`} style={{ width: pct(total) }} title={`${total} resolved`} />
-              <div className={`absolute inset-y-1.5 left-0 flex items-center justify-end overflow-hidden pr-1.5 font-semibold text-white ${me ? 'bg-rose-600' : 'bg-indigo-600'}`} style={{ width: pct(met) }} title={`${met} within SLA`}>
-                {met > 0 && met}
-              </div>
-              <span className="absolute top-1/2 -translate-y-1/2 pl-1.5 font-bold tabular-nums text-gray-900 dark:text-white" style={{ left: pct(total) }}>{total}</span>
+    <>
+      {me && (
+        <div className="grid grid-cols-3 gap-3 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-5 text-white shadow-sm">
+          {[['Position', `#${me.rank}`], ['Resolved', resolvedOf(me)], ['SLA', resolvedOf(me) ? `${slaOf(me)}%` : '—']].map(([label, value]) => (
+            <div key={label}>
+              <p className="text-sm text-indigo-100">{label}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
             </div>
-          </div>
-        );
-      })}
-      <div className="flex gap-3 text-xs text-gray-500">
-        <span className="w-32 shrink-0" />
-        <div className="relative h-5 flex-1">
-          {ticks.map((t) => <span key={t} className="absolute -translate-x-1/2 pt-1" style={{ left: pct(t) }}>{t}</span>)}
+          ))}
         </div>
-      </div>
-      <div className="mt-3 flex justify-center gap-5 text-xs text-gray-500">
-        {[['bg-indigo-300', 'Resolved'], ['bg-indigo-600', 'Within SLA']].map(([color, label]) => (
-          <span key={label} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 ${color}`} />{label}</span>
-        ))}
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 bg-rose-600" />Selected</span>
-      </div>
-    </Panel>
+      )}
+      <Panel className="p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold text-gray-900 dark:text-white">{title}</h3>
+          <div className="flex gap-4 text-xs text-gray-500">
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-indigo-500" />Within SLA</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-red-400" />Breached</span>
+          </div>
+        </div>
+        <ol className="space-y-1">
+          {rows.map((r) => {
+            const total = resolvedOf(r);
+            const met = Math.round((total * slaOf(r)) / 100);
+            return (
+              <li key={r.id} className={`flex items-center gap-3 rounded-xl p-3 ${r.id === currentId ? 'bg-indigo-50 ring-1 ring-indigo-200 dark:bg-indigo-500/10 dark:ring-indigo-500/40' : ''}`}>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${medals[r.rank - 1] || 'bg-gray-100 text-gray-500 dark:bg-gray-700'}`}>{r.rank}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">{r.name}</span>
+                    <span className="shrink-0 text-xs text-gray-500">{total ? `${slaOf(r)}% SLA` : 'No tickets yet'}</span>
+                  </div>
+                  <div className="mt-2 h-2.5 rounded-full bg-gray-100 dark:bg-gray-700">
+                    <div className="flex h-full overflow-hidden rounded-full" style={{ width: `${(total / max) * 100}%` }}>
+                      <div className="bg-gradient-to-r from-indigo-500 to-violet-500" style={{ width: `${total ? (met / total) * 100 : 0}%` }} title={`${met} within SLA`} />
+                      <div className="flex-1 bg-red-400" title={`${total - met} breached`} />
+                    </div>
+                  </div>
+                </div>
+                <span className="w-10 text-right text-lg font-bold tabular-nums text-gray-900 dark:text-white">{total}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </Panel>
+    </>
   );
 }
 

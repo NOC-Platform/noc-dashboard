@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Users, CheckCircle2, ShieldCheck, Clock, Search, Trophy } from 'lucide-react';
+import { Users, CheckCircle2, ShieldCheck, Clock, Search } from 'lucide-react';
 import { useTerminology } from '../../TerminologyContext';
 import KPIDrawer from './KPIDrawer';
 
@@ -87,12 +87,14 @@ export default function EngineerKPI() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {cards.map(([label, value, Icon, tint]) => (
-          <div key={label} className={`${CARD} flex items-center gap-3 px-4 py-3`}>
-            <span className={`rounded-xl p-2 ${tint}`}><Icon size={16} /></span>
-            <p className="flex-1 text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
-            <p className="text-xl font-bold tabular-nums text-gray-900 dark:text-white">{value}</p>
+          <div key={label} className={`${CARD} p-5`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
+              <span className={`rounded-xl p-2 ${tint}`}><Icon size={18} /></span>
+            </div>
+            <p className="mt-2 text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{value}</p>
           </div>
         ))}
       </div>
@@ -118,23 +120,20 @@ export default function EngineerKPI() {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {rows.map((e, i) => (
-            <button key={e.id} onClick={() => setSelectedId(e.id)} className={`${CARD} flex min-w-0 flex-col items-center p-4 text-center hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500`}>
-              <span className={`flex items-center gap-1 self-start text-sm font-semibold ${resolvedOf(e) ? medals[i] || 'text-gray-400' : 'text-gray-400'}`}>
-                {i < 3 && resolvedOf(e) > 0 && <Trophy size={14} />}#{i + 1}
-              </span>
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-500/10 text-sm font-semibold text-indigo-500">{initials(e.name)}</span>
-              <p className="mt-2 w-full truncate font-semibold text-gray-900 dark:text-white" title={e.name}>{e.name}</p>
-              <p className="w-full truncate text-xs text-gray-500" title={e.email}>{e.email}</p>
-              <p className="mt-1 text-xs text-gray-500">{e.region || 'No region'}</p>
-              <div className="mt-3 grid w-full grid-cols-2 border-t border-gray-100 pt-3 dark:border-gray-700">
-                {[['Resolved', resolvedOf(e)], ['Avg time', timeOf(e)]].map(([label, value]) => (
-                  <div key={label}>
-                    <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-white">{value}</p>
-                    <p className="text-xs text-gray-500">{label}</p>
-                  </div>
-                ))}
+            <button key={e.id} onClick={() => setSelectedId(e.id)} className={`${CARD} min-w-0 p-3 text-left hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500`}>
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-xs font-semibold text-indigo-500">{initials(e.name)}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-gray-900 dark:text-white" title={e.name}>{e.name}</p>
+                  <p className="truncate text-xs text-gray-500">{e.region || 'No region'}</p>
+                </div>
+                <span className={`self-start text-xs font-semibold ${resolvedOf(e) ? medals[i] || 'text-gray-400' : 'text-gray-400'}`}>#{i + 1}</span>
               </div>
-              <span className={`mt-3 rounded-full px-2.5 py-1 text-xs font-semibold ${slaBadge(e)}`}>{resolvedOf(e) ? `${slaOf(e)}% SLA` : 'No SLA data'}</span>
+              <div className="mt-2 flex items-center justify-between gap-1 border-t border-gray-100 pt-2 text-xs text-gray-500 dark:border-gray-700">
+                <span><b className="text-sm text-gray-900 dark:text-white">{resolvedOf(e)}</b> resolved</span>
+                <span>{timeOf(e)}</span>
+                <span className={`rounded-full px-2 py-0.5 font-semibold ${slaBadge(e)}`}>{resolvedOf(e) ? `${slaOf(e)}%` : '—'}</span>
+              </div>
             </button>
           ))}
         </div>
