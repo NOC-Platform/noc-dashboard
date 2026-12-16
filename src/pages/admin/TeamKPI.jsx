@@ -10,8 +10,15 @@ const FIELD = 'rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm 
 const resolvedOf = (e) => e.resolved ?? e.resolved_count ?? 0;
 const slaOf = (e) => e.sla_compliance_pct ?? e.sla_compliance ?? 0;
 const timeOf = (e) => (resolvedOf(e) ? `${e.avg_resolution_hours ?? '—'}h` : '—');
-const initials = (name) => (name || '?').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 const slaBadge = (e) => (!resolvedOf(e) ? 'bg-gray-500/10 text-gray-500' : slaOf(e) >= 90 ? 'bg-emerald-500/10 text-emerald-600' : slaOf(e) >= 75 ? 'bg-amber-500/10 text-amber-600' : 'bg-red-500/10 text-red-600');
+
+function Ring({ value, color, track, inner, text }) {
+  return (
+    <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(${color} ${(value || 0) * 3.6}deg, ${track} 0deg)` }}>
+      <span className={`flex h-16 w-16 items-center justify-center rounded-full text-lg font-bold ${inner} ${text}`}>{value == null ? '—' : `${value}%`}</span>
+    </span>
+  );
+}
 
 export default function TeamKPI() {
   const [teams, setTeams] = useState([]);
@@ -81,14 +88,18 @@ export default function TeamKPI() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {cards.map(([label, value, Icon, tint]) => (
-          <div key={label} className={`${CARD} p-5`}>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
-              <span className={`rounded-xl p-2 ${tint}`}><Icon size={18} /></span>
-            </div>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{value}</p>
+      <div className="flex flex-wrap items-center gap-x-12 gap-y-5 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-6 text-white shadow-sm">
+        <div className="flex items-center gap-4">
+          <Ring value={total ? Math.round(weighted(slaOf)) : null} color="#fff" track="rgba(255,255,255,0.25)" inner="bg-indigo-600" text="text-white" />
+          <div>
+            <p className="text-lg font-bold">SLA compliance</p>
+            <p className="text-sm text-indigo-100">Across the teams shown</p>
+          </div>
+        </div>
+        {cards.filter(([label]) => label !== 'SLA compliance').map(([label, value, Icon]) => (
+          <div key={label}>
+            <p className="flex items-center gap-2 text-sm font-medium text-indigo-100"><Icon size={16} />{label}</p>
+            <p className="mt-1 text-3xl font-bold tabular-nums">{value}</p>
           </div>
         ))}
       </div>
@@ -108,28 +119,32 @@ export default function TeamKPI() {
       {rows.length === 0 ? (
         <div className={`${CARD} p-12 text-center text-gray-500`}>No teams match your search.</div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {rows.map((e, i) => (
-            <button key={e.id} onClick={() => setSelectedId(e.id)} className={`${CARD} min-w-0 p-3 text-left hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500`}>
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-xs font-semibold text-indigo-500">{initials(e.name)}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-gray-900 dark:text-white" title={e.name}>{e.name}</p>
-                  <p className="flex items-center gap-1 text-xs text-gray-500">
-                    <Crown size={11} className="shrink-0 text-amber-500" />
-                    <span className="truncate">{e.lead_name || 'No lead'}</span>
-                  </p>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {rows.map((t, i) => {
+            const share = total ? Math.round((resolvedOf(t) / total) * 100) : 0;
+            const sla = resolvedOf(t) ? slaOf(t) : null;
+            return (
+              <button key={t.id} onClick={() => setSelectedId(t.id)} className={`${CARD} min-w-0 p-5 text-left hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500`}>
+                <div className="flex items-center gap-4">
+                  <Ring value={sla} color={sla >= 90 ? '#10b981' : sla >= 75 ? '#f59e0b' : '#ef4444'} track="rgba(148,163,184,0.25)" inner="bg-white dark:bg-gray-800" text="text-gray-900 dark:text-white" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-lg font-bold text-gray-900 dark:text-white">{t.name}</p>
+                    <p className="flex items-center gap-1 text-sm text-gray-500"><Crown size={13} className="shrink-0 text-amber-500" /><span className="truncate">{t.lead_name || 'No lead'}</span></p>
+                    <p className="text-sm text-gray-500">{t.member_count ?? 0} {t.member_count === 1 ? 'member' : 'members'}</p>
+                  </div>
+                  <span className={`self-start rounded-lg bg-gray-500/10 px-2 py-1 text-xs font-bold ${medals[i] || 'text-gray-400'}`}>#{i + 1}</span>
                 </div>
-                <span className={`self-start text-xs font-semibold ${resolvedOf(e) ? medals[i] || 'text-gray-400' : 'text-gray-400'}`}>#{i + 1}</span>
-              </div>
-              <p className="mt-2 text-xs text-gray-500">{e.member_count ?? 0} {e.member_count === 1 ? 'member' : 'members'}</p>
-              <div className="mt-2 flex items-center justify-between gap-1 border-t border-gray-100 pt-2 text-xs text-gray-500 dark:border-gray-700">
-                <span><b className="text-sm text-gray-900 dark:text-white">{resolvedOf(e)}</b> resolved</span>
-                <span>{timeOf(e)}</span>
-                <span className={`rounded-full px-2 py-0.5 font-semibold ${slaBadge(e)}`}>{resolvedOf(e) ? `${slaOf(e)}%` : '—'}</span>
-              </div>
-            </button>
-          ))}
+                <div className="mt-4 flex justify-between border-t border-gray-100 pt-3 text-sm text-gray-500 dark:border-gray-700">
+                  <span><b className="text-gray-900 dark:text-white">{resolvedOf(t)}</b> resolved</span>
+                  <span>Avg <b className="text-gray-900 dark:text-white">{timeOf(t)}</b></span>
+                </div>
+                <div className="mt-3 h-2 rounded-full bg-gray-100 dark:bg-gray-700">
+                  <div className="h-full rounded-full bg-indigo-500" style={{ width: `${share}%` }} />
+                </div>
+                <p className="mt-1.5 text-xs text-gray-500">{share}% of resolved tickets</p>
+              </button>
+            );
+          })}
         </div>
       )}
 
