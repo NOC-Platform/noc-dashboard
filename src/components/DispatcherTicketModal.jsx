@@ -373,9 +373,9 @@ function AssignmentTab({
             <Users size={16} className="text-blue-600" /> Assign an engineer or team
           </h3>
 
-          {/* Search + availability toggle */}
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
+          {/* Search */}
+          <div className="mb-3">
+            <div className="relative">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 value={search}
@@ -384,15 +384,32 @@ function AssignmentTab({
                 className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               />
             </div>
-            <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={onlyAvailable}
-                onChange={(e) => setOnlyAvailable(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-900"
-              />
+          </div>
+
+          {/* Availability toggle (segmented pill — no checkbox appearance issues) */}
+          <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setOnlyAvailable(false)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                !onlyAvailable
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              All engineers
+            </button>
+            <button
+              type="button"
+              onClick={() => setOnlyAvailable(true)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                onlyAvailable
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
               Available only
-            </label>
+            </button>
           </div>
 
           {/* Teams */}
