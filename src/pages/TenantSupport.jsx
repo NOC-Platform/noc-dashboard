@@ -155,8 +155,8 @@ export default function TenantSupport() {
         <div className="grid animate-pulse gap-4 md:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-2xl bg-gray-200 dark:bg-gray-800" />)}
         </div>
-        <div className="grid animate-pulse gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map((i) => <div key={i} className="h-80 rounded-2xl bg-gray-200 dark:bg-gray-800" />)}
+        <div className="grid animate-pulse gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-80 rounded-2xl bg-gray-200 dark:bg-gray-800" />)}
         </div>
       </div>
     );
@@ -229,7 +229,7 @@ export default function TenantSupport() {
           )}
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {rows.map((tk) => {
             const status = statusOf(tk);
             const tone = STATUS[status] || STATUS.open;
