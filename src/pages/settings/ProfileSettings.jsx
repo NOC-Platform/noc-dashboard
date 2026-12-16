@@ -1,103 +1,121 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
-import { User, CheckCircle, Camera, Type, Sun, Moon, Upload } from 'lucide-react';
+import { User, Camera, Type, Sun, Moon, Check, Lock, X, Loader2, CheckCircle2, AlertCircle, Palette } from 'lucide-react';
 import { useTheme } from '../../ThemeContext';
+
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const POLL_MS = 5000;
+const MAX_IMAGE_BYTES = 500 * 1024;
+
+const CARD = 'rounded-2xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700/70 dark:bg-gray-800';
+const FIELD = 'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-700 shadow-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:disabled:bg-gray-900/50 dark:disabled:text-gray-500';
+const LABEL = 'mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200';
+const PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none dark:focus:ring-offset-gray-800 dark:disabled:bg-gray-700 dark:disabled:text-gray-500';
+
+const padFeatures = (list = []) =>
+  Array.from({ length: 3 }, (_, i) => ({ title: list[i]?.title || '', description: list[i]?.description || '' }));
+
+const initialsOf = (name = '') =>
+  name.split(' ').filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase() || 'U';
 
 export default function ProfileSettings() {
   const { isDark, toggleTheme } = useTheme();
+  const token = localStorage.getItem('token');
+
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState({ type: '', text: '' });
+  const [message, setMessage] = useState(null);
 
   const [fullName, setFullName] = useState('');
   const [originalFullName, setOriginalFullName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('');
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const [loginHeading, setLoginHeading] = useState('');
   const [loginSubheading, setLoginSubheading] = useState('');
-  const [loginFeatures, setLoginFeatures] = useState([
-    { title: '', description: '' },
-    { title: '', description: '' },
-    { title: '', description: '' },
-  ]);
+  const [loginFeatures, setLoginFeatures] = useState(padFeatures());
   const [originalLoginContent, setOriginalLoginContent] = useState({ heading: '', subheading: '', features: [] });
   const [savingLoginContent, setSavingLoginContent] = useState(false);
-  const [savingProfile, setSavingProfile] = useState(false);
 
-  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-  const token = localStorage.getItem('token');
+  // Refs let the polling interval see the latest values without going stale
+  const draftName = useRef('');
+  const savedName = useRef('');
+  draftName.current = fullName;
+  const flashTimer = useRef();
 
-  const stateRef = useRef({ fullName });
-  stateRef.current = { fullName };
+  const flash = useCallback((type, text) => {
+    clearTimeout(flashTimer.current);
+    setMessage({ type, text });
+    flashTimer.current = setTimeout(() => setMessage(null), 4000);
+  }, []);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
 
-  const fetchData = async (isSilent = false) => {
-    if (!isSilent) setLoading(true);
-    try {
-      const [meRes, tenantRes] = await Promise.all([
-        axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${API_URL}/tenants/me`, { headers: { Authorization: `Bearer ${token}` } }),
-      ]);
+  const fetchData = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const meRes = await axios.get(`${API_URL}/auth/me`, { headers });
 
-      if (!isSilent || stateRef.current.fullName === originalFullName) {
-        setFullName(meRes.data.full_name || '');
-        setOriginalFullName(meRes.data.full_name || '');
+        // Don't overwrite a name the person is in the middle of editing
+        if (!silent || draftName.current === savedName.current) {
+          const name = meRes.data.full_name || '';
+          setFullName(name);
+          setOriginalFullName(name);
+          savedName.current = name;
+        }
+        setEmail(meRes.data.email || '');
+        setRole(meRes.data.role === 'admin' ? 'Administrator' : meRes.data.role || '');
+
+        if (meRes.data.avatar_url) {
+          setAvatar(meRes.data.avatar_url);
+          localStorage.setItem('avatar', meRes.data.avatar_url);
+        }
+
+        if (!silent) {
+          const tenantRes = await axios.get(`${API_URL}/tenants/me`, { headers });
+          const heading = tenantRes.data.login_heading || '';
+          const subheading = tenantRes.data.login_subheading || '';
+          const features = tenantRes.data.login_features || [];
+          setLoginHeading(heading);
+          setLoginSubheading(subheading);
+          setLoginFeatures(padFeatures(features));
+          setOriginalLoginContent({ heading, subheading, features });
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!silent) setLoading(false);
       }
-
-      setEmail(meRes.data.email || '');
-      setRole(meRes.data.role === 'admin' ? 'Administrator' : (meRes.data.role || ''));
-
-      if (meRes.data.avatar_url) {
-        setAvatar(meRes.data.avatar_url);
-        localStorage.setItem('avatar', meRes.data.avatar_url);
-      }
-
-      if (!isSilent) {
-        const heading = tenantRes.data.login_heading || '';
-        const subheading = tenantRes.data.login_subheading || '';
-        const features = tenantRes.data.login_features || [];
-        setLoginHeading(heading);
-        setLoginSubheading(subheading);
-        setLoginFeatures(
-          features.length > 0
-            ? [...features, { title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }].slice(0, 3)
-            : [{ title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }]
-        );
-        setOriginalLoginContent({ heading, subheading, features });
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      if (!isSilent) setLoading(false);
-    }
-  };
+    },
+    [token]
+  );
 
   useEffect(() => {
     fetchData(false);
-    const interval = setInterval(() => fetchData(true), 5000);
+    const interval = setInterval(() => fetchData(true), POLL_MS);
     return () => clearInterval(interval);
-  }, [token]);
+  }, [fetchData]);
 
-  const flash = (type, text) => {
-    setMessage({ type, text });
-    setTimeout(() => setMessage({ type: '', text: '' }), 4000);
-  };
-
-  const handleAvatarUpload = async (e) => {
-    const file = e.target.files[0];
+  const handleAvatarUpload = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // lets the same file be picked again
     if (!file) return;
-    if (file.size > 500 * 1024) return flash('error', 'Picture must be smaller than 500KB.');
+    if (file.size > MAX_IMAGE_BYTES) return flash('error', 'Picture must be smaller than 500KB.');
     const reader = new FileReader();
     reader.onloadend = async () => {
       const dataUrl = reader.result;
+      const previous = avatar;
       setAvatar(dataUrl);
       try {
         await axios.put(`${API_URL}/auth/me/avatar`, { avatar_url: dataUrl }, { headers: { Authorization: `Bearer ${token}` } });
         localStorage.setItem('avatar', dataUrl);
         window.dispatchEvent(new Event('storage'));
-        flash('success', 'Profile picture updated!');
+        flash('success', 'Profile picture updated.');
       } catch (err) {
-        flash('error', 'Failed to save picture.');
+        setAvatar(previous);
+        flash('error', 'We couldn’t save your picture. Try again.');
       }
     };
     reader.readAsDataURL(file);
@@ -108,135 +126,251 @@ export default function ProfileSettings() {
     try {
       await axios.put(`${API_URL}/auth/me`, { full_name: fullName }, { headers: { Authorization: `Bearer ${token}` } });
       setOriginalFullName(fullName);
-      flash('success', 'Profile updated!');
+      savedName.current = fullName;
+      flash('success', 'Profile updated.');
     } catch (err) {
-      flash('error', 'Failed to update profile.');
+      flash('error', 'We couldn’t update your profile. Try again.');
     } finally {
       setSavingProfile(false);
     }
   };
 
+  const updateFeature = (index, field, value) =>
+    setLoginFeatures((list) => list.map((f, i) => (i === index ? { ...f, [field]: value } : f)));
+
   const handleLoginContentSave = async () => {
     setSavingLoginContent(true);
     try {
-      const meRes = await axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
-      const tenantId = meRes.data.tenant_id;
-      const cleanedFeatures = loginFeatures.filter(f => f.title.trim() !== '' || f.description.trim() !== '');
-      await axios.put(`${API_URL}/tenants/${tenantId}`, {
-        login_heading: loginHeading,
-        login_subheading: loginSubheading,
-        login_features: cleanedFeatures,
-      }, { headers: { Authorization: `Bearer ${token}` } });
-      setOriginalLoginContent({ heading: loginHeading, subheading: loginSubheading, features: cleanedFeatures });
-      flash('success', 'Login page content saved!');
+      const headers = { Authorization: `Bearer ${token}` };
+      const meRes = await axios.get(`${API_URL}/auth/me`, { headers });
+      const cleaned = loginFeatures.filter((f) => f.title.trim() !== '' || f.description.trim() !== '');
+      await axios.put(
+        `${API_URL}/tenants/${meRes.data.tenant_id}`,
+        { login_heading: loginHeading, login_subheading: loginSubheading, login_features: cleaned },
+        { headers }
+      );
+      setOriginalLoginContent({ heading: loginHeading, subheading: loginSubheading, features: cleaned });
+      flash('success', 'Login page content saved.');
     } catch (err) {
-      flash('error', 'Failed to save login content.');
+      flash('error', 'We couldn’t save the login page content. Try again.');
     } finally {
       setSavingLoginContent(false);
     }
   };
 
-  if (loading) return <div className="p-8">Loading...</div>;
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6" aria-label="Loading">
+        <div className="grid animate-pulse gap-6 lg:grid-cols-3">
+          <div className="h-96 rounded-2xl bg-gray-200 dark:bg-gray-800 lg:col-span-2" />
+          <div className="h-96 rounded-2xl bg-gray-200 dark:bg-gray-800" />
+        </div>
+        <div className="h-96 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-800" />
+      </div>
+    );
+  }
 
   const hasProfileChanges = fullName !== originalFullName;
   const hasLoginContentChanges =
     loginHeading !== originalLoginContent.heading ||
     loginSubheading !== originalLoginContent.subheading ||
-    JSON.stringify(loginFeatures) !== JSON.stringify(
-      originalLoginContent.features.length > 0
-        ? [...originalLoginContent.features, { title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }].slice(0, 3)
-        : [{ title: '', description: '' }, { title: '', description: '' }, { title: '', description: '' }]
-    );
+    JSON.stringify(loginFeatures) !== JSON.stringify(padFeatures(originalLoginContent.features));
+  const previewFeatures = loginFeatures.filter((f) => f.title.trim() || f.description.trim());
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Profile & Branding</h1>
-        <p className="text-gray-500 dark:text-gray-400">Manage your personal details, login page content, and appearance.</p>
+    <div className="mx-auto max-w-6xl space-y-6 pb-8">
+      <Toast message={message} onClose={() => setMessage(null)} />
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Profile */}
+        <section className={`${CARD} overflow-hidden lg:col-span-2`}>
+          <div className="h-28 bg-gradient-to-r from-indigo-500 via-violet-500 to-purple-500" />
+          <div className="px-6 pb-6">
+            <div className="-mt-12 flex items-end gap-4">
+              <div className="relative shrink-0">
+                {avatar ? (
+                  <img src={avatar} alt="Your profile" className="h-24 w-24 rounded-full object-cover ring-4 ring-white dark:ring-gray-800" />
+                ) : (
+                  <div className="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-3xl font-bold text-white ring-4 ring-white dark:ring-gray-800">
+                    {initialsOf(fullName)}
+                  </div>
+                )}
+                <label htmlFor="avatar-upload" title="Change picture" className="absolute bottom-0 right-0 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm hover:text-indigo-600 focus-within:ring-2 focus-within:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200">
+                  <Camera size={15} />
+                  <span className="sr-only">Change profile picture</span>
+                  <input id="avatar-upload" type="file" accept="image/*" onChange={handleAvatarUpload} className="sr-only" />
+                </label>
+              </div>
+              <div className="min-w-0 pb-1">
+                <h2 className="truncate text-xl font-bold text-gray-900 dark:text-white">{fullName || 'Your name'}</h2>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                  {role && <span className="rounded-lg bg-indigo-500/10 px-2.5 py-0.5 text-xs font-semibold capitalize text-indigo-600 dark:text-indigo-300">{role}</span>}
+                  <span className="truncate">{email}</span>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">JPG or PNG, up to 500KB.</p>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="full-name" className={LABEL}>Full name</label>
+                <input id="full-name" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className={FIELD} />
+              </div>
+              <div>
+                <label htmlFor="email" className={LABEL}>Email</label>
+                <div className="relative">
+                  <input id="email" type="email" value={email} disabled className={`${FIELD} pr-9`} />
+                  <Lock size={14} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-4 border-t border-gray-100 pt-5 dark:border-gray-700">
+              {hasProfileChanges && <span className="text-sm text-amber-600 dark:text-amber-400">You have unsaved changes</span>}
+              <button onClick={handleProfileSave} disabled={!hasProfileChanges || savingProfile || !fullName.trim()} className={PRIMARY}>
+                {savingProfile && <Loader2 size={16} className="animate-spin" />}
+                {savingProfile ? 'Saving…' : 'Save profile'}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Appearance */}
+        <section className={`${CARD} p-6`}>
+          <SectionHeader icon={Palette} tint="bg-violet-500/10 text-violet-500" title="Appearance" description="Choose how the dashboard looks. This is saved for this browser." />
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <ThemeTile label="Light" icon={Sun} active={!isDark} onClick={() => isDark && toggleTheme?.()} preview="bg-gray-100" bar="bg-white" line="bg-gray-300" />
+            <ThemeTile label="Dark" icon={Moon} active={isDark} onClick={() => !isDark && toggleTheme?.()} preview="bg-gray-900" bar="bg-gray-700" line="bg-gray-600" />
+          </div>
+        </section>
       </div>
 
-      {message.text && (
-        <div className={`p-4 rounded-lg border flex items-center gap-2 ${message.type === 'success' ? 'bg-green-100 border-green-500 text-green-700' : 'bg-red-100 border-red-500 text-red-700'}`}>
-          {message.type === 'success' && <CheckCircle size={16} />} {message.text}
-        </div>
-      )}
+      {/* Login page content */}
+      <section className={`${CARD} p-6`}>
+        <SectionHeader
+          icon={Type}
+          tint="bg-indigo-500/10 text-indigo-500"
+          title="Login page content"
+          description="The text people see when they sign in. Leave a field blank to use the default NOC Platform copy."
+        />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* PROFILE CARD */}
-        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white"><User size={20} /> Profile</h2>
-          <div className="flex items-center gap-4 pb-4 mb-4 border-b border-gray-200 dark:border-gray-700">
-            <div className="relative">
-              {avatar ? <img src={avatar} className="w-20 h-20 rounded-full object-cover border-4 border-blue-500" /> : <div className="w-20 h-20 rounded-full bg-blue-600 flex items-center justify-center text-white text-2xl font-bold">{fullName.charAt(0)}</div>}
-              <label htmlFor="avatar-upload" className="absolute bottom-0 right-0 w-7 h-7 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center cursor-pointer border-2 border-gray-200"><Camera size={14} /><input id="avatar-upload" type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" /></label>
-            </div>
-            <div><h3 className="font-bold text-gray-900 dark:text-white">{fullName}</h3><p className="text-sm text-gray-500">{role}</p></div>
-          </div>
-          <div className="space-y-4">
-            <div><label className="block text-sm font-medium mb-1">Full Name</label><input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900" /></div>
-            <div><label className="block text-sm font-medium mb-1">Email</label><input type="email" value={email} disabled className="w-full p-2 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 cursor-not-allowed" /></div>
-            <button onClick={handleProfileSave} disabled={!hasProfileChanges || savingProfile} className={`w-full py-2 rounded-lg font-bold ${!hasProfileChanges ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>{savingProfile ? 'Saving...' : 'Save Profile'}</button>
-          </div>
-        </div>
-
-        {/* APPEARANCE CARD */}
-        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white">
-            {isDark ? <Moon size={20} /> : <Sun size={20} />} Appearance
-          </h2>
-          <p className="text-sm text-gray-500 mb-4">Choose how the dashboard looks to you. Your preference is saved for this browser.</p>
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              onClick={() => { if (isDark && toggleTheme) toggleTheme(); }}
-              className={`p-4 rounded-lg border-2 flex flex-col items-center gap-2 transition ${!isDark ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'}`}
-            >
-              <Sun size={24} className={!isDark ? 'text-blue-600' : 'text-gray-400'} />
-              <span className={`text-sm font-bold ${!isDark ? 'text-blue-600' : 'text-gray-600 dark:text-gray-400'}`}>Light</span>
-            </button>
-            <button
-              onClick={() => { if (!isDark && toggleTheme) toggleTheme(); }}
-              className={`p-4 rounded-lg border-2 flex flex-col items-center gap-2 transition ${isDark ? 'border-blue-500 bg-blue-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'}`}
-            >
-              <Moon size={24} className={isDark ? 'text-blue-400' : 'text-gray-400'} />
-              <span className={`text-sm font-bold ${isDark ? 'text-blue-400' : 'text-gray-600 dark:text-gray-400'}`}>Dark</span>
-            </button>
-          </div>
-        </div>
-
-        {/* LOGIN PAGE CONTENT CARD */}
-        <div className="p-6 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm lg:col-span-2">
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-gray-900 dark:text-white"><Type size={20} /> Login Page Content</h2>
-          <p className="text-sm text-gray-500 mb-4">Customize the text shown on your login page. If left blank, default NOC Platform copy is used.</p>
-          <div className="space-y-4">
+        <div className="mt-6 grid gap-6 lg:grid-cols-5">
+          <div className="space-y-5 lg:col-span-3">
             <div>
-              <label className="block text-sm font-medium mb-1">Heading</label>
-              <input type="text" value={loginHeading} onChange={(e) => setLoginHeading(e.target.value)} placeholder="e.g., Welcome back." className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              <label htmlFor="login-heading" className={LABEL}>Heading</label>
+              <input id="login-heading" type="text" value={loginHeading} onChange={(e) => setLoginHeading(e.target.value)} placeholder="Welcome back." className={FIELD} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Subheading</label>
-              <textarea rows="2" value={loginSubheading} onChange={(e) => setLoginSubheading(e.target.value)} placeholder="e.g., Sign in to manage alerts..." className="w-full p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+              <label htmlFor="login-sub" className={LABEL}>Subheading</label>
+              <textarea id="login-sub" rows={2} value={loginSubheading} onChange={(e) => setLoginSubheading(e.target.value)} placeholder="Sign in to manage alerts, jobs and your field teams." className={`${FIELD} resize-none`} />
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Feature Bullets (up to 3)</label>
-              <div className="space-y-3">
+            <fieldset>
+              <legend className={LABEL}>Highlights <span className="font-normal text-gray-500 dark:text-gray-400">(up to 3)</span></legend>
+              <div className="space-y-2.5">
                 {loginFeatures.map((f, i) => (
-                  <div key={i} className="grid grid-cols-2 gap-2">
-                    <input type="text" value={f.title} onChange={(e) => {
-                      const updated = [...loginFeatures]; updated[i].title = e.target.value; setLoginFeatures(updated);
-                    }} placeholder={`Feature ${i + 1} title`} className="p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
-                    <input type="text" value={f.description} onChange={(e) => {
-                      const updated = [...loginFeatures]; updated[i].description = e.target.value; setLoginFeatures(updated);
-                    }} placeholder="Short description" className="p-2 rounded border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white" />
+                  <div key={i} className="grid gap-2 sm:grid-cols-5">
+                    <input type="text" aria-label={`Highlight ${i + 1} title`} value={f.title} onChange={(e) => updateFeature(i, 'title', e.target.value)} placeholder={`Highlight ${i + 1} title`} className={`${FIELD} sm:col-span-2`} />
+                    <input type="text" aria-label={`Highlight ${i + 1} description`} value={f.description} onChange={(e) => updateFeature(i, 'description', e.target.value)} placeholder="Short description" className={`${FIELD} sm:col-span-3`} />
                   </div>
                 ))}
               </div>
+            </fieldset>
+          </div>
+
+          {/* Live preview */}
+          <div className="lg:col-span-2">
+            <p className="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-200">Preview</p>
+            <div className="h-[calc(100%-1.75rem)] min-h-[18rem] rounded-2xl bg-gradient-to-br from-gray-900 via-indigo-950 to-gray-900 p-6 text-white">
+              <h3 className={`text-2xl font-bold leading-tight ${loginHeading ? '' : 'text-white/40'}`}>{loginHeading || 'Your heading'}</h3>
+              <p className={`mt-2 text-sm ${loginSubheading ? 'text-indigo-100/80' : 'text-white/30'}`}>{loginSubheading || 'Your subheading appears here.'}</p>
+              <ul className="mt-6 space-y-3">
+                {previewFeatures.length === 0 ? (
+                  <li className="text-sm text-white/30">Your highlights appear here.</li>
+                ) : (
+                  previewFeatures.map((f, i) => (
+                    <li key={i} className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/30 text-indigo-200"><Check size={12} /></span>
+                      <div>
+                        <p className="text-sm font-semibold">{f.title}</p>
+                        {f.description && <p className="text-xs text-indigo-100/70">{f.description}</p>}
+                      </div>
+                    </li>
+                  ))
+                )}
+              </ul>
             </div>
-            <button onClick={handleLoginContentSave} disabled={!hasLoginContentChanges || savingLoginContent} className={`w-full py-2 rounded-lg font-bold ${!hasLoginContentChanges ? 'bg-gray-200 dark:bg-gray-700 text-gray-500' : 'bg-blue-600 text-white'}`}>
-              {savingLoginContent ? 'Saving...' : 'Save Login Content'}
-            </button>
           </div>
         </div>
+
+        <div className="mt-6 flex items-center justify-end gap-4 border-t border-gray-100 pt-5 dark:border-gray-700">
+          {hasLoginContentChanges && <span className="text-sm text-amber-600 dark:text-amber-400">You have unsaved changes</span>}
+          <button onClick={handleLoginContentSave} disabled={!hasLoginContentChanges || savingLoginContent} className={PRIMARY}>
+            {savingLoginContent && <Loader2 size={16} className="animate-spin" />}
+            {savingLoginContent ? 'Saving…' : 'Save login content'}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ---------- small pieces ---------- */
+
+function SectionHeader({ icon: Icon, tint, title, description }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className={`rounded-xl p-2.5 ${tint}`}><Icon size={20} /></span>
+      <div>
+        <h2 className="text-lg font-bold text-gray-900 dark:text-white">{title}</h2>
+        {description && <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{description}</p>}
       </div>
+    </div>
+  );
+}
+
+function ThemeTile({ label, icon: Icon, active, onClick, preview, bar, line }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      className={`relative rounded-xl border-2 p-2 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+        active ? 'border-indigo-500 bg-indigo-500/5' : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'
+      }`}
+    >
+      <div className={`flex h-20 gap-1.5 rounded-lg p-2 ${preview}`} aria-hidden="true">
+        <div className={`w-1/4 rounded ${bar}`} />
+        <div className="flex flex-1 flex-col gap-1.5">
+          <div className={`h-2 w-2/3 rounded ${line}`} />
+          <div className={`flex-1 rounded ${bar}`} />
+        </div>
+      </div>
+      <div className="mt-2 flex items-center gap-1.5 px-1 pb-0.5 text-sm font-semibold text-gray-700 dark:text-gray-200">
+        <Icon size={15} className={active ? 'text-indigo-500' : 'text-gray-400'} /> {label}
+      </div>
+      {active && (
+        <span className="absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white"><Check size={12} /></span>
+      )}
+    </button>
+  );
+}
+
+function Toast({ message, onClose }) {
+  if (!message) return null;
+  const ok = message.type === 'success';
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`fixed right-6 top-20 z-50 flex max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg ${
+        ok
+          ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950 dark:text-emerald-300'
+          : 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-950 dark:text-red-300'
+      }`}
+    >
+      {ok ? <CheckCircle2 size={18} className="mt-0.5 shrink-0" /> : <AlertCircle size={18} className="mt-0.5 shrink-0" />}
+      <p className="flex-1">{message.text}</p>
+      <button onClick={onClose} aria-label="Dismiss" className="opacity-60 hover:opacity-100"><X size={16} /></button>
     </div>
   );
 }
