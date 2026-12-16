@@ -1,43 +1,36 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
-import { LifeBuoy, Plus, Search, X, AlertCircle, Loader2, ChevronRight } from 'lucide-react';
-import { useTheme } from '../ThemeContext';
+import { Inbox, Hourglass, CheckCircle2, Timer, LifeBuoy, Plus, Search, X, AlertCircle, Loader2 } from 'lucide-react';
 import TicketModal from './super-admin/TicketModal';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-const POLL_INTERVAL_MS = 5000;
+const POLL_MS = 5000;
+
+const CARD = 'rounded-2xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700/70 dark:bg-gray-800';
+const FIELD = 'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-700 shadow-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200';
 
 const SUBJECT_OPTIONS = [
-  'Zabbix Integration Issue',
-  'Login or Authentication Issue',
-  'Billing or Subscription Inquiry',
-  'Missing or Incorrect Data',
-  'Dashboard or UI Bug',
-  'API Key or Webhook Problem',
-  'Performance or Latency Issue',
-  'Feature Request',
-  'Custom',
+  'Zabbix Integration Issue', 'Login or Authentication Issue', 'Billing or Subscription Inquiry',
+  'Missing or Incorrect Data', 'Dashboard or UI Bug', 'API Key or Webhook Problem',
+  'Performance or Latency Issue', 'Feature Request', 'Custom',
 ];
-
-const PRIORITIES = [
-  { value: 'low', label: 'Low' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'high', label: 'High' },
-  { value: 'urgent', label: 'Urgent' },
-];
-
-const STATUS_META = {
-  open: { label: 'Open', dot: 'bg-sky-500', pill: 'bg-sky-50 text-sky-700 ring-sky-600/20', pillDark: 'bg-sky-500/10 text-sky-300 ring-sky-400/20' },
-  pending: { label: 'Pending', dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-700 ring-amber-600/20', pillDark: 'bg-amber-500/10 text-amber-300 ring-amber-400/20' },
-  resolved: { label: 'Resolved', dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20', pillDark: 'bg-emerald-500/10 text-emerald-300 ring-emerald-400/20' },
+const PRIORITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']];
+const PRIORITY_PILL = {
+  urgent: 'bg-red-500/10 text-red-600',
+  high: 'bg-orange-500/10 text-orange-600',
+  normal: 'bg-blue-500/10 text-blue-600',
+  low: 'bg-gray-500/10 text-gray-500',
+};
+const STATUS = {
+  open: { label: 'Open', pill: 'bg-blue-500/10 text-blue-600', border: 'border-blue-500' },
+  pending: { label: 'Pending', pill: 'bg-amber-500/10 text-amber-600', border: 'border-amber-500' },
+  resolved: { label: 'Resolved', pill: 'bg-emerald-500/10 text-emerald-600', border: 'border-gray-300 dark:border-gray-600' },
 };
 
-/* ---------- helpers ---------- */
+// Tenants see "closed" as resolved
+const statusOf = (ticket) => (ticket.status === 'closed' ? 'resolved' : ticket.status);
 
-// "closed" is shown to the tenant as resolved
-const normalizeStatus = (status) => (status === 'closed' ? 'resolved' : status);
-
-const formatSpan = (ms) => {
+const span = (ms) => {
   if (!Number.isFinite(ms) || ms < 0) return '—';
   const minutes = Math.floor(ms / 60000);
   const hours = Math.floor(minutes / 60);
@@ -46,149 +39,76 @@ const formatSpan = (ms) => {
   if (hours > 0) return `${hours}h ${minutes % 60}m`;
   return `${minutes}m`;
 };
-
-const spanBetween = (start, end) => {
-  if (!start) return '—';
-  return formatSpan((end ? new Date(end) : new Date()) - new Date(start));
-};
-
-const formatStamp = (value) =>
-  new Date(value).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
-/* ---------- component ---------- */
+const between = (start, end) => (start ? span((end ? new Date(end) : new Date()) - new Date(start)) : '—');
+const formatDate = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 
 export default function TenantSupport() {
-  const { isDark } = useTheme();
-
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [fetchError, setFetchError] = useState('');
-  const [selectedTicket, setSelectedTicket] = useState(null);
-
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [view, setView] = useState('all');
+  const [search, setSearch] = useState('');
 
   const [showCreate, setShowCreate] = useState(false);
-  const [selectedSubject, setSelectedSubject] = useState(SUBJECT_OPTIONS[0]);
+  const [subject, setSubject] = useState(SUBJECT_OPTIONS[0]);
   const [customSubject, setCustomSubject] = useState('');
-  const [newDesc, setNewDesc] = useState('');
-  const [newPriority, setNewPriority] = useState('normal');
+  const [desc, setDesc] = useState('');
+  const [priority, setPriority] = useState('normal');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const token = localStorage.getItem('token');
+  const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
 
-  /* Theme tokens: one place that decides every colour on the page */
-  const ui = isDark
-    ? {
-        text: 'text-white',
-        muted: 'text-slate-400',
-        faint: 'text-slate-500',
-        surface: 'bg-slate-900 border-slate-800',
-        surfaceAlt: 'bg-slate-950 border-slate-800',
-        divider: 'divide-slate-800 border-slate-800',
-        hover: 'hover:bg-slate-800/60',
-        input:
-          'bg-slate-950 border-slate-700 text-white placeholder:text-slate-500 focus:border-indigo-400 focus:ring-indigo-400/20',
-        ghostBtn: 'text-slate-300 hover:bg-slate-800',
-        tab: 'text-slate-400 hover:text-white',
-        tabActive: 'bg-slate-700 text-white shadow-sm',
-        tabTrack: 'bg-slate-950',
-        chip: 'bg-slate-800 text-slate-300',
-        iconWrap: 'bg-slate-800 text-indigo-300',
-        skeleton: 'bg-slate-800',
-      }
-    : {
-        text: 'text-slate-900',
-        muted: 'text-slate-500',
-        faint: 'text-slate-400',
-        surface: 'bg-white border-slate-200',
-        surfaceAlt: 'bg-slate-50 border-slate-200',
-        divider: 'divide-slate-100 border-slate-200',
-        hover: 'hover:bg-slate-50',
-        input:
-          'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500/20',
-        ghostBtn: 'text-slate-600 hover:bg-slate-100',
-        tab: 'text-slate-500 hover:text-slate-900',
-        tabActive: 'bg-white text-slate-900 shadow-sm',
-        tabTrack: 'bg-slate-100',
-        chip: 'bg-slate-100 text-slate-600',
-        iconWrap: 'bg-indigo-50 text-indigo-600',
-        skeleton: 'bg-slate-200',
-      };
-
-  const inputClass = `w-full rounded-lg border px-3 py-2 text-sm outline-none transition-colors focus:ring-2 ${ui.input}`;
-
-  /* ---------- data ---------- */
-
-  const fetchTickets = useCallback(
-    async (isSilent = false) => {
-      if (!isSilent) setLoading(true);
-      try {
-        const res = await axios.get(`${API_URL}/tenants/support/tickets`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setTickets(res.data);
-        setFetchError('');
-        // Functional update so the open ticket stays fresh even from the polling interval
-        setSelectedTicket((current) =>
-          current ? res.data.find((tk) => tk.id === current.id) ?? current : current
-        );
-      } catch (err) {
-        console.error(err);
-        setFetchError('We couldn’t refresh your tickets. Retrying automatically.');
-      } finally {
-        if (!isSilent) setLoading(false);
-      }
-    },
-    [token]
-  );
+  const fetchTickets = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await axios.get(`${API_URL}/tenants/support/tickets`, auth());
+      setTickets(res.data || []);
+      setUpdatedAt(new Date());
+      setFailed(false);
+      // Functional update keeps the open ticket fresh, even from the polling interval
+      setSelected((cur) => (cur ? (res.data || []).find((tk) => tk.id === cur.id) ?? cur : cur));
+    } catch (err) {
+      console.error('Failed to fetch tickets', err);
+      setFailed(true);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     fetchTickets(false);
-    const interval = setInterval(() => fetchTickets(true), POLL_INTERVAL_MS);
+    const interval = setInterval(() => fetchTickets(true), POLL_MS);
     return () => clearInterval(interval);
   }, [fetchTickets]);
 
-  // Close the create dialog with Escape
+  const closeCreate = useCallback(() => {
+    setShowCreate(false);
+    setFormError('');
+  }, []);
+
   useEffect(() => {
-    if (!showCreate) return;
+    if (!showCreate) return undefined;
     const onKey = (e) => e.key === 'Escape' && !submitting && closeCreate();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showCreate, submitting]);
+  }, [showCreate, submitting, closeCreate]);
 
-  const closeCreate = () => {
-    setShowCreate(false);
-    setFormError('');
-  };
-
-  const handleCreateTicket = async (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
-    const finalSubject = selectedSubject === 'Custom' ? customSubject.trim() : selectedSubject;
-    if (!finalSubject) {
-      setFormError('Add a subject so we know what this is about.');
-      return;
-    }
+    const finalSubject = subject === 'Custom' ? customSubject.trim() : subject;
+    if (!finalSubject) return setFormError('Add a subject so we know what this is about.');
     setSubmitting(true);
     setFormError('');
     try {
-      await axios.post(
-        `${API_URL}/tenants/support/tickets`,
-        { subject: finalSubject, description: newDesc, priority: newPriority },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await axios.post(`${API_URL}/tenants/support/tickets`, { subject: finalSubject, description: desc, priority }, auth());
       setShowCreate(false);
-      setSelectedSubject(SUBJECT_OPTIONS[0]);
+      setSubject(SUBJECT_OPTIONS[0]);
       setCustomSubject('');
-      setNewDesc('');
-      setNewPriority('normal');
+      setDesc('');
+      setPriority('normal');
       fetchTickets(false);
     } catch (err) {
       setFormError(err.response?.data?.detail || err.message || 'Something went wrong. Try again.');
@@ -197,356 +117,195 @@ export default function TenantSupport() {
     }
   };
 
-  /* ---------- derived ---------- */
-
-  const sortedTickets = useMemo(
-    () => [...tickets].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)),
-    [tickets]
-  );
-
   const counts = useMemo(() => {
     const c = { all: tickets.length, open: 0, pending: 0, resolved: 0 };
-    tickets.forEach((tk) => {
-      const s = normalizeStatus(tk.status);
-      if (c[s] !== undefined) c[s] += 1;
-    });
+    tickets.forEach((tk) => { if (c[statusOf(tk)] !== undefined) c[statusOf(tk)] += 1; });
     return c;
   }, [tickets]);
 
-  const avgResolution = useMemo(() => {
-    const done = tickets.filter((tk) => normalizeStatus(tk.status) === 'resolved' && tk.resolved_at && tk.created_at);
-    if (!done.length) return '—';
-    const total = done.reduce((sum, tk) => sum + (new Date(tk.resolved_at) - new Date(tk.created_at)), 0);
-    return formatSpan(total / done.length);
+  const avgResolve = useMemo(() => {
+    const done = tickets.filter((tk) => statusOf(tk) === 'resolved' && tk.resolved_at && tk.created_at);
+    return done.length ? span(done.reduce((sum, tk) => sum + (new Date(tk.resolved_at) - new Date(tk.created_at)), 0) / done.length) : '—';
   }, [tickets]);
 
-  const visibleTickets = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    return sortedTickets.filter((tk) => {
-      const matchesStatus = statusFilter === 'all' || normalizeStatus(tk.status) === statusFilter;
-      const matchesSearch = !q || tk.subject?.toLowerCase().includes(q) || tk.description?.toLowerCase().includes(q);
-      return matchesStatus && matchesSearch;
-    });
-  }, [sortedTickets, statusFilter, searchTerm]);
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tickets
+      .filter((tk) => (view === 'all' || statusOf(tk) === view) && (!q || `${tk.subject || ''} ${tk.description || ''}`.toLowerCase().includes(q)))
+      .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+  }, [tickets, view, search]);
 
-  const tabs = [
-    { value: 'all', label: 'All' },
-    { value: 'open', label: 'Open' },
-    { value: 'pending', label: 'Pending' },
-    { value: 'resolved', label: 'Resolved' },
+  if (loading) {
+    return (
+      <div className="space-y-4" aria-label="Loading">
+        <div className="grid animate-pulse gap-4 md:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-2xl bg-gray-200 dark:bg-gray-800" />)}
+        </div>
+        <div className="h-80 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-800" />
+      </div>
+    );
+  }
+
+  const cards = [
+    ['Open', counts.open, Inbox, 'bg-blue-500/10 text-blue-500'],
+    ['Pending', counts.pending, Hourglass, 'bg-amber-500/10 text-amber-500'],
+    ['Resolved', counts.resolved, CheckCircle2, 'bg-emerald-500/10 text-emerald-500'],
+    ['Average time to resolve', avgResolve, Timer, 'bg-indigo-500/10 text-indigo-500'],
   ];
-
-  /* ---------- render ---------- */
+  const tabs = [['all', 'All'], ['open', 'Open'], ['pending', 'Pending'], ['resolved', 'Resolved']];
 
   return (
-    <div className={`mx-auto max-w-6xl space-y-5 p-4 md:p-6 ${ui.text}`}>
-      {/* Header */}
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Support</h1>
-          <p className={`mt-1 text-sm ${ui.muted}`}>Open a ticket and our team will get back to you.</p>
-        </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
-        >
-          <Plus size={16} />
-          New ticket
+    <div className="space-y-5 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+          <span className={`h-2 w-2 rounded-full ${failed ? 'bg-red-500' : 'bg-emerald-500'}`} />
+          {failed ? `Couldn’t refresh. Retrying every ${POLL_MS / 1000} seconds.` : `Updated ${updatedAt?.toLocaleTimeString('en-GB')}`}
+        </p>
+        <button onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
+          <Plus size={16} /> New ticket
         </button>
-      </header>
+      </div>
 
-      {fetchError && (
-        <div
-          role="alert"
-          className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm ${
-            isDark ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-amber-200 bg-amber-50 text-amber-800'
-          }`}
-        >
-          <AlertCircle size={16} className="shrink-0" />
-          {fetchError}
-        </div>
-      )}
-
-      {/* Summary strip */}
-      <dl className={`grid grid-cols-2 overflow-hidden rounded-xl border shadow-sm md:grid-cols-4 md:divide-x ${ui.surface} ${isDark ? 'md:divide-slate-800' : 'md:divide-slate-200'}`}>
-        <Summary ui={ui} label="Open" value={counts.open} dot={STATUS_META.open.dot} />
-        <Summary ui={ui} label="Pending" value={counts.pending} dot={STATUS_META.pending.dot} />
-        <Summary ui={ui} label="Resolved" value={counts.resolved} dot={STATUS_META.resolved.dot} />
-        <Summary ui={ui} label="Average time to resolve" value={avgResolution} />
-      </dl>
-
-      {/* Tickets */}
-      <section className={`overflow-hidden rounded-xl border shadow-sm ${ui.surface}`}>
-        {/* Toolbar */}
-        <div className={`flex flex-col gap-3 border-b p-3 md:flex-row md:items-center md:justify-between ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-          <div role="tablist" aria-label="Filter by status" className={`inline-flex self-start rounded-lg p-0.5 ${ui.tabTrack}`}>
-            {tabs.map((tab) => {
-              const active = statusFilter === tab.value;
-              return (
-                <button
-                  key={tab.value}
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setStatusFilter(tab.value)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                    active ? ui.tabActive : ui.tab
-                  }`}
-                >
-                  {tab.label}
-                  <span className={`text-xs tabular-nums ${active ? ui.muted : ui.faint}`}>{counts[tab.value]}</span>
-                </button>
-              );
-            })}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {cards.map(([label, value, Icon, tint]) => (
+          <div key={label} className={`${CARD} p-5`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
+              <span className={`rounded-xl p-2 ${tint}`}><Icon size={18} /></span>
+            </div>
+            <p className="mt-2 text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{value}</p>
           </div>
+        ))}
+      </div>
 
-          <div className="relative md:w-72">
-            <Search className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 ${ui.faint}`} size={16} />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search your tickets"
-              aria-label="Search tickets"
-              className={`${inputClass} pl-9 pr-8`}
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm('')}
-                aria-label="Clear search"
-                className={`absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 ${ui.faint} hover:text-indigo-500`}
-              >
-                <X size={14} />
+      <div className={`${CARD} overflow-hidden`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">Your tickets</h2>
+          <div className="flex flex-wrap gap-2">
+            <div className="flex rounded-xl bg-gray-100 p-1 dark:bg-gray-900">
+              {tabs.map(([id, label]) => (
+                <button key={id} onClick={() => setView(id)} aria-pressed={view === id} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${view === id ? 'bg-white text-indigo-600 shadow-sm dark:bg-gray-700 dark:text-indigo-300' : 'text-gray-500'}`}>
+                  {label} ({counts[id]})
+                </button>
+              ))}
+            </div>
+            <div className="relative">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input aria-label="Search tickets" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tickets" className={`${FIELD} !w-60 pl-9`} />
+            </div>
+          </div>
+        </div>
+
+        {rows.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 border-t border-gray-100 py-14 text-center text-gray-500 dark:border-gray-700">
+            <LifeBuoy size={36} className="text-gray-300 dark:text-gray-600" />
+            <p>{tickets.length === 0 ? 'You have no support tickets yet.' : 'No tickets match these filters.'}</p>
+            {tickets.length === 0 && (
+              <button onClick={() => setShowCreate(true)} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-700/40">
+                Create your first ticket
               </button>
             )}
           </div>
-        </div>
-
-        {/* Column headings */}
-        <div className={`hidden grid-cols-12 gap-4 border-b px-6 py-2.5 text-xs font-medium md:grid ${ui.surfaceAlt} ${ui.muted}`}>
-          <div className="col-span-5">Ticket</div>
-          <div className="col-span-2">Status</div>
-          <div className="col-span-3">Timeline</div>
-          <div className="col-span-2">Time</div>
-        </div>
-
-        <div className="max-h-[620px] overflow-y-auto">
-          {loading ? (
-            <div className="space-y-px" aria-busy="true">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center gap-4 px-6 py-5">
-                  <div className={`h-9 w-9 animate-pulse rounded-full ${ui.skeleton}`} />
-                  <div className="flex-1 space-y-2">
-                    <div className={`h-3.5 w-1/3 animate-pulse rounded ${ui.skeleton}`} />
-                    <div className={`h-3 w-1/2 animate-pulse rounded ${ui.skeleton}`} />
-                  </div>
-                </div>
-              ))}
-              <span className="sr-only">Loading tickets…</span>
-            </div>
-          ) : visibleTickets.length === 0 ? (
-            <EmptyState
-              ui={ui}
-              isDark={isDark}
-              hasTickets={tickets.length > 0}
-              onCreate={() => setShowCreate(true)}
-              onReset={() => {
-                setStatusFilter('all');
-                setSearchTerm('');
-              }}
-            />
-          ) : (
-            <ul className={`divide-y ${ui.divider.split(' ')[0]}`}>
-              {visibleTickets.map((ticket) => {
-                const status = normalizeStatus(ticket.status);
-                const meta = STATUS_META[status] || STATUS_META.open;
-                const isResolved = status === 'resolved';
-                const isPending = status === 'pending';
-
-                return (
-                  <li key={ticket.id}>
-                    <button
-                      onClick={() => setSelectedTicket(ticket)}
-                      className={`group grid w-full grid-cols-1 gap-3 px-6 py-4 text-left transition-colors focus:outline-none focus-visible:bg-indigo-500/5 md:grid-cols-12 md:items-center md:gap-4 ${ui.hover}`}
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-left text-sm">
+              <thead className="border-y border-gray-100 bg-gray-50/80 text-xs uppercase text-gray-500 dark:border-gray-700 dark:bg-gray-900/40">
+                <tr>{['Subject', 'Priority', 'Status', 'Timeline', 'Time'].map((h) => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-gray-600 dark:divide-gray-700 dark:text-gray-300">
+                {rows.map((tk) => {
+                  const status = statusOf(tk);
+                  const meta = STATUS[status] || STATUS.open;
+                  const done = status === 'resolved';
+                  return (
+                    <tr
+                      key={tk.id}
+                      tabIndex={0}
+                      onClick={() => setSelected(tk)}
+                      onKeyDown={(e) => e.key === 'Enter' && setSelected(tk)}
+                      className="cursor-pointer hover:bg-gray-50 focus:outline-none focus-visible:bg-indigo-500/5 dark:hover:bg-gray-700/40"
                     >
-                      {/* Ticket */}
-                      <div className="flex min-w-0 items-center gap-3 md:col-span-5">
-                        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${ui.iconWrap}`}>
-                          <LifeBuoy size={16} />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">{ticket.subject}</p>
-                          <p className={`mt-0.5 flex items-center gap-2 text-xs ${ui.muted}`}>
-                            {ticket.priority && <PriorityTag priority={ticket.priority} isDark={isDark} />}
-                            <span className="truncate">Opened {formatStamp(ticket.created_at)}</span>
-                          </p>
-                        </div>
-                      </div>
+                      <td className={`border-l-4 px-5 py-4 font-semibold text-gray-900 dark:text-white ${meta.border}`}>{tk.subject}</td>
+                      <td className="px-5 py-4">
+                        {tk.priority ? <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${PRIORITY_PILL[tk.priority] || PRIORITY_PILL.low}`}>{tk.priority}</span> : '—'}
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${meta.pill}`}>{meta.label}</span>
+                      </td>
+                      <td className="space-y-0.5 px-5 py-4 text-xs tabular-nums">
+                        <p>Created {formatDate(tk.created_at)}</p>
+                        {tk.pended_at && <p className="font-medium text-amber-600">Pended {formatDate(tk.pended_at)}</p>}
+                        {tk.resolved_at && <p className="font-medium text-emerald-600">Resolved {formatDate(tk.resolved_at)}</p>}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-4">
+                        <p className="font-semibold tabular-nums text-gray-900 dark:text-white">{between(tk.created_at, done ? tk.resolved_at : null)}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {done ? 'to resolve' : 'open so far'}
+                          {status === 'pending' && tk.pended_at && <span className="text-amber-600"> · pending {between(tk.pended_at, null)}</span>}
+                        </p>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
-                      {/* Status */}
-                      <div className="md:col-span-2">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                            isDark ? meta.pillDark : meta.pill
-                          }`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
-                          {meta.label}
-                        </span>
-                      </div>
-
-                      {/* Timeline */}
-                      <ol className={`space-y-1 text-xs md:col-span-3 ${ui.muted}`}>
-                        <TimelineStep dot={STATUS_META.open.dot} label="Created" value={formatStamp(ticket.created_at)} />
-                        {ticket.pended_at && (
-                          <TimelineStep dot={STATUS_META.pending.dot} label="Pended" value={formatStamp(ticket.pended_at)} />
-                        )}
-                        {ticket.resolved_at && (
-                          <TimelineStep dot={STATUS_META.resolved.dot} label="Resolved" value={formatStamp(ticket.resolved_at)} />
-                        )}
-                      </ol>
-
-                      {/* Duration */}
-                      <div className="flex items-center justify-between md:col-span-2">
-                        <div className="text-xs">
-                          <p className="text-sm font-semibold tabular-nums">
-                            {spanBetween(ticket.created_at, isResolved ? ticket.resolved_at : null)}
-                          </p>
-                          <p className={ui.muted}>
-                            {isResolved ? 'to resolve' : 'open so far'}
-                            {isPending && ticket.pended_at && (
-                              <span className="text-amber-500"> · pending {spanBetween(ticket.pended_at, null)}</span>
-                            )}
-                          </p>
-                        </div>
-                        <ChevronRight
-                          size={16}
-                          className={`hidden shrink-0 transition-transform group-hover:translate-x-0.5 md:block ${ui.faint}`}
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </section>
-
-      {/* Create dialog */}
       {showCreate && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-          onMouseDown={(e) => e.target === e.currentTarget && !submitting && closeCreate()}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="new-ticket-title"
-            className={`w-full max-w-lg overflow-hidden rounded-xl border shadow-2xl ${ui.surface} ${ui.text}`}
-          >
-            <div className={`flex items-start justify-between border-b p-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && !submitting && closeCreate()}>
+          <div role="dialog" aria-modal="true" aria-labelledby="new-ticket-title" className={`${CARD} w-full max-w-lg overflow-hidden shadow-2xl`}>
+            <div className="flex items-start justify-between border-b border-gray-100 p-5 dark:border-gray-700">
               <div>
-                <h2 id="new-ticket-title" className="text-lg font-semibold">New support ticket</h2>
-                <p className={`mt-0.5 text-sm ${ui.muted}`}>The more detail you share, the faster we can help.</p>
+                <h2 id="new-ticket-title" className="text-xl font-bold text-gray-900 dark:text-white">New support ticket</h2>
+                <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">The more detail you share, the faster we can help.</p>
               </div>
-              <button
-                onClick={closeCreate}
-                disabled={submitting}
-                aria-label="Close"
-                className={`rounded-lg p-1.5 transition-colors ${ui.ghostBtn}`}
-              >
+              <button onClick={closeCreate} disabled={submitting} aria-label="Close" className="rounded-xl p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateTicket} className="space-y-4 p-5">
+            <form onSubmit={handleCreate} className="space-y-4 p-5">
               <div>
-                <label htmlFor="ticket-subject" className="mb-1.5 block text-sm font-medium">What do you need help with?</label>
-                <select
-                  id="ticket-subject"
-                  value={selectedSubject}
-                  onChange={(e) => setSelectedSubject(e.target.value)}
-                  className={inputClass}
-                >
-                  {SUBJECT_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>{opt === 'Custom' ? 'Something else' : opt}</option>
-                  ))}
+                <label htmlFor="ticket-subject" className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">What do you need help with?</label>
+                <select id="ticket-subject" value={subject} onChange={(e) => setSubject(e.target.value)} className={FIELD}>
+                  {SUBJECT_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt === 'Custom' ? 'Something else' : opt}</option>)}
                 </select>
               </div>
 
-              {selectedSubject === 'Custom' && (
+              {subject === 'Custom' && (
                 <div>
-                  <label htmlFor="ticket-custom" className="mb-1.5 block text-sm font-medium">Subject</label>
-                  <input
-                    id="ticket-custom"
-                    type="text"
-                    required
-                    autoFocus
-                    value={customSubject}
-                    onChange={(e) => setCustomSubject(e.target.value)}
-                    placeholder="Summarize the issue in a few words"
-                    className={inputClass}
-                  />
+                  <label htmlFor="ticket-custom" className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">Subject</label>
+                  <input id="ticket-custom" required autoFocus value={customSubject} onChange={(e) => setCustomSubject(e.target.value)} placeholder="Summarize the issue in a few words" className={FIELD} />
                 </div>
               )}
 
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-medium">Priority</legend>
-                <div className={`grid grid-cols-4 gap-1 rounded-lg p-0.5 ${ui.tabTrack}`}>
-                  {PRIORITIES.map((p) => {
-                    const active = newPriority === p.value;
-                    return (
-                      <button
-                        key={p.value}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setNewPriority(p.value)}
-                        className={`rounded-md px-2 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                          active ? ui.tabActive : ui.tab
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    );
-                  })}
+              <div>
+                <p className="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-200">Priority</p>
+                <div className="grid grid-cols-4 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-900">
+                  {PRIORITIES.map(([id, label]) => (
+                    <button key={id} type="button" onClick={() => setPriority(id)} aria-pressed={priority === id} className={`rounded-lg px-2 py-1.5 text-sm font-medium ${priority === id ? 'bg-white text-indigo-600 shadow-sm dark:bg-gray-700 dark:text-indigo-300' : 'text-gray-500'}`}>
+                      {label}
+                    </button>
+                  ))}
                 </div>
-              </fieldset>
+              </div>
 
               <div>
-                <label htmlFor="ticket-desc" className="mb-1.5 block text-sm font-medium">Description</label>
-                <textarea
-                  id="ticket-desc"
-                  required
-                  rows={5}
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="What happened, what you expected, and any error messages you saw."
-                  className={`${inputClass} resize-none`}
-                />
+                <label htmlFor="ticket-desc" className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-200">Description</label>
+                <textarea id="ticket-desc" required rows={5} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="What happened, what you expected, and any error messages you saw." className={`${FIELD} resize-none`} />
               </div>
 
               {formError && (
-                <p role="alert" className="flex items-start gap-2 text-sm text-rose-500">
-                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                  {formError}
+                <p role="alert" className="flex items-start gap-2 text-sm text-red-500">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" /> {formError}
                 </p>
               )}
 
               <div className="flex justify-end gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={closeCreate}
-                  disabled={submitting}
-                  className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${ui.ghostBtn}`}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent disabled:cursor-not-allowed disabled:opacity-60"
-                >
+                <button type="button" onClick={closeCreate} disabled={submitting} className="rounded-xl px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">Cancel</button>
+                <button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus:ring-offset-gray-800">
                   {submitting && <Loader2 size={16} className="animate-spin" />}
                   {submitting ? 'Submitting…' : 'Submit ticket'}
                 </button>
@@ -556,71 +315,7 @@ export default function TenantSupport() {
         </div>
       )}
 
-      <TicketModal
-        ticket={selectedTicket}
-        isOpen={!!selectedTicket}
-        onClose={() => setSelectedTicket(null)}
-        onRefresh={() => fetchTickets(true)}
-        isTenant={true}
-      />
-    </div>
-  );
-}
-
-/* ---------- small pieces ---------- */
-
-function Summary({ ui, label, value, dot }) {
-  return (
-    <div className="px-5 py-4">
-      <dt className={`flex items-center gap-2 text-xs font-medium ${ui.muted}`}>
-        {dot && <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden="true" />}
-        {label}
-      </dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-function TimelineStep({ dot, label, value }) {
-  return (
-    <li className="flex items-center gap-2">
-      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
-      <span className="w-14 shrink-0">{label}</span>
-      <span className="tabular-nums">{value}</span>
-    </li>
-  );
-}
-
-function PriorityTag({ priority, isDark }) {
-  const styles = {
-    urgent: isDark ? 'text-rose-300' : 'text-rose-600',
-    high: isDark ? 'text-orange-300' : 'text-orange-600',
-  };
-  // Low and normal stay quiet; only priorities that need attention get colour
-  const cls = styles[priority] || (isDark ? 'text-slate-400' : 'text-slate-500');
-  return <span className={`shrink-0 font-medium capitalize ${cls}`}>{priority}</span>;
-}
-
-function EmptyState({ ui, isDark, hasTickets, onCreate, onReset }) {
-  return (
-    <div className="flex flex-col items-center px-6 py-16 text-center">
-      <div className={`mb-3 flex h-11 w-11 items-center justify-center rounded-full ${ui.iconWrap}`}>
-        <LifeBuoy size={20} />
-      </div>
-      <p className="font-medium">{hasTickets ? 'No tickets match your filters' : 'No support tickets yet'}</p>
-      <p className={`mt-1 max-w-xs text-sm ${ui.muted}`}>
-        {hasTickets
-          ? 'Try a different status or clear your search.'
-          : 'When something isn’t working, open a ticket and we’ll take a look.'}
-      </p>
-      <button
-        onClick={hasTickets ? onReset : onCreate}
-        className={`mt-5 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-          isDark ? 'border-slate-700 text-slate-200 hover:bg-slate-800' : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-        }`}
-      >
-        {hasTickets ? 'Clear filters' : 'Create your first ticket'}
-      </button>
+      <TicketModal ticket={selected} isOpen={!!selected} onClose={() => setSelected(null)} onRefresh={() => fetchTickets(true)} isTenant={true} />
     </div>
   );
 }
