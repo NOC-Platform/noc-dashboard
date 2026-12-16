@@ -1,21 +1,99 @@
 import { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
-import { Download, Search, Filter, Calendar, User, Activity } from 'lucide-react';
+import {
+  Download,
+  Search,
+  Calendar,
+  Activity,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  AlertCircle,
+  RefreshCw,
+} from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { useTerminology } from '../../TerminologyContext'; // ADDED
+import { useTerminology } from '../../TerminologyContext';
+
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const POLL_INTERVAL_MS = 5000;
+const PAGE_SIZE = 25;
+
+/* ---------- helpers ---------- */
+
+const formatAction = (action = '') => action.replace(/_/g, ' ');
+
+const toInputDate = (date) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+// Parse yyyy-mm-dd as local time so the day boundaries match what the user picked
+const startOfDay = (value) => new Date(`${value}T00:00:00`);
+const endOfDay = (value) => new Date(`${value}T23:59:59.999`);
+
+const timeAgo = (value) => {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  if (seconds < 10) return 'just now';
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+const initialsOf = (name = '') =>
+  name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase() || '?';
+
+// Colour the action by what it does, so a quick scan of the column tells you what happened
+const actionTone = (action = '') => {
+  const a = action.toLowerCase();
+  if (/(delete|remove|cancel|reject|deactivate|fail)/.test(a)) return 'bg-rose-500';
+  if (/(create|add|assign|approve|register|complete|resolve)/.test(a)) return 'bg-emerald-500';
+  if (/(update|edit|change|reassign|reset|modify)/.test(a)) return 'bg-amber-500';
+  if (/(login|logout|auth|session)/.test(a)) return 'bg-sky-500';
+  return 'bg-slate-400';
+};
+
+const ROLE_STYLES = {
+  admin: 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/20',
+  dispatcher: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/20',
+  technician: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20',
+};
+
+const inputBase =
+  'w-full rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 ' +
+  'transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ' +
+  'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:[color-scheme:dark]';
+
+/* ---------- component ---------- */
 
 export default function SystemLogs() {
-  const { t, tp } = useTerminology(); // USE HOOK
+  const { t } = useTerminology();
+
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(null);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [actionFilter, setActionFilter] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [page, setPage] = useState(1);
 
-  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
   useEffect(() => {
@@ -24,196 +102,416 @@ export default function SystemLogs() {
         const res = await axios.get(`${API_URL}/analytics/audit-logs`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        const sorted = res.data.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        const sorted = [...res.data].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
         setLogs(sorted);
+        setError('');
+        setLastUpdated(new Date());
       } catch (err) {
         console.error(err);
+        setError('Could not load the latest logs. Retrying automatically.');
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-    const interval = setInterval(fetchData, 5000);
+    const interval = setInterval(fetchData, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleExport = () => {
-    const dataToExport = filteredLogs.map(log => ({
-      'Timestamp': new Date(log.timestamp).toLocaleString(),
-      'User Name': log.user_name,
-      'User Email': log.user_email,
-      'Role': log.user_role.toUpperCase(),
-      'Action': log.action.replace(/_/g, ' ').toUpperCase(),
-      'Entity Type': log.entity_type,
-      'Entity ID': log.entity_id || 'N/A'
-    }));
+  const roleTabs = [
+    { value: 'all', label: 'All' },
+    { value: 'admin', label: 'Admin' },
+    { value: 'dispatcher', label: t('dispatcher', 'Dispatcher') },
+    { value: 'technician', label: t('engineers', 'Technician') },
+  ];
 
-    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Audit Logs");
-    XLSX.writeFile(workbook, `NOC_Audit_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
-  };
+  const roleLabel = (role) => roleTabs.find((r) => r.value === role)?.label ?? role;
 
-  const uniqueActions = [...new Set(logs.map(l => l.action))];
+  const uniqueActions = useMemo(() => [...new Set(logs.map((l) => l.action).filter(Boolean))].sort(), [logs]);
 
   const filteredLogs = useMemo(() => {
-    return logs.filter(log => {
-      const matchesSearch = 
-        log.user_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        log.user_email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        log.action?.toLowerCase().includes(searchTerm.toLowerCase());
+    const query = searchTerm.trim().toLowerCase();
+    const from = startDate ? startOfDay(startDate) : null;
+    const to = endDate ? endOfDay(endDate) : null;
+
+    return logs.filter((log) => {
+      const matchesSearch =
+        !query ||
+        log.user_name?.toLowerCase().includes(query) ||
+        log.user_email?.toLowerCase().includes(query) ||
+        formatAction(log.action).toLowerCase().includes(query) ||
+        log.entity_type?.toLowerCase().includes(query) ||
+        log.entity_id?.toLowerCase().includes(query);
 
       const matchesRole = roleFilter === 'all' || log.user_role === roleFilter;
       const matchesAction = actionFilter === 'all' || log.action === actionFilter;
 
       const logDate = new Date(log.timestamp);
-      const matchesStartDate = !startDate || logDate >= new Date(startDate);
-      const matchesEndDate = !endDate || logDate <= new Date(new Date(endDate).setDate(new Date(endDate).getDate() + 1));
+      const matchesFrom = !from || logDate >= from;
+      const matchesTo = !to || logDate <= to;
 
-      return matchesSearch && matchesRole && matchesAction && matchesStartDate && matchesEndDate;
+      return matchesSearch && matchesRole && matchesAction && matchesFrom && matchesTo;
     });
   }, [logs, searchTerm, roleFilter, actionFilter, startDate, endDate]);
 
-  if (loading) return <div className="p-8 text-gray-500 animate-pulse">Loading system logs...</div>;
+  // Back to the first page whenever the filters change
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm, roleFilter, actionFilter, startDate, endDate]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pageRows = filteredLogs.slice(pageStart, pageStart + PAGE_SIZE);
+
+  const stats = useMemo(() => {
+    const users = new Set(filteredLogs.map((l) => l.user_email || l.user_name));
+    const counts = {};
+    filteredLogs.forEach((l) => {
+      counts[l.action] = (counts[l.action] || 0) + 1;
+    });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    return {
+      events: filteredLogs.length,
+      users: users.size,
+      topAction: top ? formatAction(top[0]) : '—',
+      topCount: top ? top[1] : 0,
+      latest: filteredLogs[0]?.timestamp,
+    };
+  }, [filteredLogs]);
+
+  const hasActiveFilters =
+    searchTerm || roleFilter !== 'all' || actionFilter !== 'all' || startDate || endDate;
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setRoleFilter('all');
+    setActionFilter('all');
+    setStartDate('');
+    setEndDate('');
+  };
+
+  const applyPreset = (days) => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - (days - 1));
+    setStartDate(toInputDate(start));
+    setEndDate(toInputDate(end));
+  };
+
+  const handleExport = () => {
+    const dataToExport = filteredLogs.map((log) => ({
+      Timestamp: new Date(log.timestamp).toLocaleString(),
+      'User Name': log.user_name,
+      'User Email': log.user_email,
+      Role: (log.user_role || '').toUpperCase(),
+      Action: formatAction(log.action).toUpperCase(),
+      'Entity Type': log.entity_type,
+      'Entity ID': log.entity_id || 'N/A',
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Audit Logs');
+    XLSX.writeFile(workbook, `NOC_Audit_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  /* ---------- loading state ---------- */
+
+  if (loading) {
+    return (
+      <div className="flex h-[calc(100vh-130px)] flex-col gap-4" aria-busy="true" aria-live="polite">
+        <div className="h-16 w-72 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+        <div className="h-20 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-14 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="flex-1 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <span className="sr-only">Loading system logs…</span>
+      </div>
+    );
+  }
+
+  /* ---------- page ---------- */
 
   return (
-    <div className="flex flex-col h-[calc(100vh-130px)]">
-      
-      <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
+    <div className="flex h-[calc(100vh-130px)] flex-col">
+      {/* Header */}
+      <header className="mb-5 flex shrink-0 flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">System Logs</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Complete audit trail of all tenant activity.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white md:text-3xl">
+            System logs
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            A complete record of who did what across your organization.
+          </p>
         </div>
-        <button 
-          onClick={handleExport}
-          className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors shadow-sm"
-        >
-          <Download size={16} /> Export to Excel
-        </button>
-      </div>
 
-      <div className="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm mb-4 shrink-0">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-          
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
-            <input 
-              type="text" 
-              placeholder="Search user or action..." 
+        <div className="flex items-center gap-3">
+          <div
+            className="hidden items-center gap-2 text-xs text-slate-500 dark:text-slate-400 sm:flex"
+            title="This page refreshes every 5 seconds"
+          >
+            <span className="relative flex h-2 w-2">
+              <span
+                className={`absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping ${
+                  error ? 'bg-amber-400' : 'bg-emerald-400'
+                }`}
+              />
+              <span
+                className={`relative inline-flex h-2 w-2 rounded-full ${error ? 'bg-amber-500' : 'bg-emerald-500'}`}
+              />
+            </span>
+            {lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : 'Connecting…'}
+          </div>
+
+          <button
+            onClick={handleExport}
+            disabled={filteredLogs.length === 0}
+            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200 dark:focus-visible:ring-offset-slate-900"
+          >
+            <Download size={16} />
+            Export to Excel
+          </button>
+        </div>
+      </header>
+
+      {/* Connection warning */}
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 flex shrink-0 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+        >
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{error}</span>
+          <RefreshCw size={14} className="ml-auto shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+        </div>
+      )}
+
+      {/* Summary strip */}
+      <dl className="mb-4 grid shrink-0 grid-cols-2 divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800 md:grid-cols-4 md:divide-x">
+        <Stat label="Events" value={stats.events.toLocaleString()} hint={hasActiveFilters ? 'matching filters' : 'in total'} />
+        <Stat label="Active users" value={stats.users.toLocaleString()} hint="who performed actions" />
+        <Stat
+          label="Most common action"
+          value={stats.topAction}
+          hint={stats.topCount ? `${stats.topCount.toLocaleString()} times` : 'no activity'}
+          capitalize
+        />
+        <Stat label="Latest activity" value={stats.latest ? timeAgo(stats.latest) : '—'} hint={stats.latest ? new Date(stats.latest).toLocaleString() : 'no activity'} />
+      </dl>
+
+      {/* Filters */}
+      <section
+        aria-label="Filters"
+        className="mb-4 shrink-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800"
+      >
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+          {/* Search */}
+          <div className="relative xl:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+            <input
+              type="text"
+              placeholder="Search people, actions or entities"
+              aria-label="Search logs"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-lg border text-sm bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white outline-none focus:border-blue-500"
+              className={`${inputBase} py-2 pl-9 pr-3`}
             />
           </div>
 
-          <div className="relative flex items-center">
-            <User className="absolute left-3 text-gray-400 pointer-events-none" size={16} />
-            <select 
-              value={roleFilter} 
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-lg border text-sm bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white outline-none focus:border-blue-500 appearance-none"
-            >
-              <option value="all">All Roles</option>
-              <option value="admin">Admin</option>
-              <option value="dispatcher">{t('dispatcher', 'Dispatcher')}</option>
-              <option value="technician">{t('engineers', 'Technician')}</option>
-            </select>
+          {/* Role segmented control */}
+          <div
+            role="group"
+            aria-label="Filter by role"
+            className="inline-flex shrink-0 self-start rounded-lg bg-slate-100 p-0.5 dark:bg-slate-900"
+          >
+            {roleTabs.map((tab) => {
+              const active = roleFilter === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  onClick={() => setRoleFilter(tab.value)}
+                  aria-pressed={active}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="relative flex items-center">
-            <Filter className="absolute left-3 text-gray-400 pointer-events-none" size={16} />
-            <select 
-              value={actionFilter} 
+          {/* Action select */}
+          <div className="relative xl:w-52">
+            <select
+              value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-lg border text-sm bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white outline-none focus:border-blue-500 appearance-none"
+              aria-label="Filter by action"
+              className={`${inputBase} appearance-none py-2 pl-3 pr-9 capitalize`}
             >
-              <option value="all">All Actions</option>
-              {uniqueActions.map(action => (
+              <option value="all">All actions</option>
+              {uniqueActions.map((action) => (
                 <option key={action} value={action}>
-                  {action.replace(/_/g, ' ').toUpperCase()}
+                  {formatAction(action)}
                 </option>
               ))}
             </select>
+            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
           </div>
 
-          <div className="relative flex items-center">
-            <Calendar className="absolute left-3 text-gray-400 pointer-events-none" size={16} />
-            <input 
-              type="date" 
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-lg border text-sm bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white outline-none focus:border-blue-500"
-              title="Start Date"
-            />
+          {/* Dates */}
+          <div className="flex flex-wrap items-center gap-2 xl:ml-auto">
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <input
+                type="date"
+                value={startDate}
+                max={endDate || undefined}
+                onChange={(e) => setStartDate(e.target.value)}
+                aria-label="From date"
+                className={`${inputBase} w-44 py-2 pl-9 pr-3`}
+              />
+            </div>
+            <span className="text-sm text-slate-400">to</span>
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <input
+                type="date"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(e) => setEndDate(e.target.value)}
+                aria-label="To date"
+                className={`${inputBase} w-44 py-2 pl-9 pr-3`}
+              />
+            </div>
           </div>
-
-          <div className="relative flex items-center">
-            <Calendar className="absolute left-3 text-gray-400 pointer-events-none" size={16} />
-            <input 
-              type="date" 
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-lg border text-sm bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white outline-none focus:border-blue-500"
-              title="End Date"
-            />
-          </div>
-
-        </div>
-      </div>
-
-      <div className="rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm flex flex-col flex-1 min-h-0">
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 shrink-0 bg-gray-50 dark:bg-gray-900/50 rounded-t-xl">
-          <div className="flex items-center gap-2">
-            <Activity size={18} className="text-blue-500" />
-            <h2 className="font-bold text-gray-900 dark:text-white">Audit Trail</h2>
-          </div>
-          <span className="text-xs px-2.5 py-1 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 rounded-full font-bold">
-            {filteredLogs.length} EVENTS
-          </span>
         </div>
 
-        <div className="overflow-auto flex-1 min-h-0">
-          <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 z-10 uppercase text-xs bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+        {/* Presets + clear */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-700/60">
+          <span className="text-xs text-slate-500 dark:text-slate-400">Quick range</span>
+          {[
+            { label: 'Today', days: 1 },
+            { label: 'Last 7 days', days: 7 },
+            { label: 'Last 30 days', days: 30 },
+          ].map((preset) => (
+            <button
+              key={preset.label}
+              onClick={() => applyPreset(preset.days)}
+              className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700/50"
+            >
+              {preset.label}
+            </button>
+          ))}
+
+          {hasActiveFilters && (
+            <button
+              onClick={clearFilters}
+              className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-indigo-400 dark:hover:bg-indigo-500/10"
+            >
+              <X size={14} />
+              Clear filters
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Table */}
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+        <div className="min-h-0 flex-1 overflow-auto">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
               <tr>
-                <th className="px-6 py-3 font-semibold">Time</th>
-                <th className="px-6 py-3 font-semibold">User</th>
-                <th className="px-6 py-3 font-semibold">Role</th>
-                <th className="px-6 py-3 font-semibold">Action</th>
-                <th className="px-6 py-3 font-semibold">Entity</th>
+                <th scope="col" className="px-5 py-3 font-medium">When</th>
+                <th scope="col" className="px-5 py-3 font-medium">User</th>
+                <th scope="col" className="px-5 py-3 font-medium">Role</th>
+                <th scope="col" className="px-5 py-3 font-medium">Action</th>
+                <th scope="col" className="px-5 py-3 font-medium">Entity</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
-              {filteredLogs.length === 0 ? (
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
+              {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="px-6 py-12 text-center text-gray-500">
-                    No logs match your current filters.
+                  <td colSpan="5" className="px-6 py-20 text-center">
+                    <div className="mx-auto flex max-w-xs flex-col items-center">
+                      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-700/50">
+                        <Activity size={20} />
+                      </div>
+                      <p className="font-medium text-slate-900 dark:text-white">
+                        {logs.length === 0 ? 'No activity recorded yet' : 'No logs match these filters'}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        {logs.length === 0
+                          ? 'New events will appear here as people use the system.'
+                          : 'Try a wider date range or clear the filters.'}
+                      </p>
+                      {hasActiveFilters && (
+                        <button
+                          onClick={clearFilters}
+                          className="mt-4 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50"
+                        >
+                          Clear filters
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ) : (
-                filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                    <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">
-                      {new Date(log.timestamp).toLocaleString()}
+                pageRows.map((log) => (
+                  <tr key={log.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/30">
+                    <td className="whitespace-nowrap px-5 py-3.5">
+                      <div className="font-medium text-slate-900 dark:text-slate-100">{timeAgo(log.timestamp)}</div>
+                      <div className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                        {new Date(log.timestamp).toLocaleString()}
+                      </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="font-medium text-gray-900 dark:text-white">{log.user_name}</div>
-                      <div className="text-xs text-gray-500">{log.user_email}</div>
+
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200"
+                          aria-hidden="true"
+                        >
+                          {initialsOf(log.user_name)}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-slate-900 dark:text-white">{log.user_name}</div>
+                          <div className="truncate text-xs text-slate-500 dark:text-slate-400">{log.user_email}</div>
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
-                        log.user_role === 'admin' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                        : log.user_role === 'dispatcher' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
-                        : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                      }`}>
-                        {log.user_role}
+
+                    <td className="px-5 py-3.5">
+                      <span
+                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                          ROLE_STYLES[log.user_role] ||
+                          'bg-slate-50 text-slate-600 ring-slate-500/20 dark:bg-slate-700/40 dark:text-slate-300 dark:ring-slate-400/20'
+                        }`}
+                      >
+                        {roleLabel(log.user_role)}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-xs font-medium text-gray-700 dark:text-gray-300 capitalize">
-                      {log.action.replace(/_/g, ' ')}
+
+                    <td className="px-5 py-3.5">
+                      <span className="inline-flex items-center gap-2 font-medium capitalize text-slate-700 dark:text-slate-200">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${actionTone(log.action)}`} aria-hidden="true" />
+                        {formatAction(log.action)}
+                      </span>
                     </td>
-                    <td className="px-6 py-4 text-xs text-gray-500">
-                      <span className="font-semibold capitalize">{log.entity_type}</span> {log.entity_id ? `#${log.entity_id.slice(0, 8)}` : ''}
+
+                    <td className="px-5 py-3.5">
+                      <span className="capitalize text-slate-700 dark:text-slate-200">{log.entity_type}</span>
+                      {log.entity_id && (
+                        <code
+                          title={log.entity_id}
+                          className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                        >
+                          {log.entity_id.slice(0, 8)}
+                        </code>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -221,7 +519,61 @@ export default function SystemLogs() {
             </tbody>
           </table>
         </div>
-      </div>
+
+        {/* Pagination */}
+        <footer className="flex shrink-0 items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3 text-sm dark:border-slate-700 dark:bg-slate-900/50">
+          <p className="text-slate-500 dark:text-slate-400">
+            {filteredLogs.length === 0 ? (
+              'No events'
+            ) : (
+              <>
+                Showing <span className="font-medium text-slate-900 dark:text-white">{pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, filteredLogs.length)}</span> of{' '}
+                <span className="font-medium text-slate-900 dark:text-white">{filteredLogs.length.toLocaleString()}</span>
+              </>
+            )}
+          </p>
+
+          <div className="flex items-center gap-2">
+            <span className="hidden text-slate-500 dark:text-slate-400 sm:inline">
+              Page {currentPage} of {totalPages}
+            </span>
+            <button
+              onClick={() => setPage(currentPage - 1)}
+              disabled={currentPage <= 1}
+              aria-label="Previous page"
+              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              onClick={() => setPage(currentPage + 1)}
+              disabled={currentPage >= totalPages}
+              aria-label="Next page"
+              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+/* ---------- small pieces ---------- */
+
+function Stat({ label, value, hint, capitalize = false }) {
+  return (
+    <div className="px-5 py-4">
+      <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd
+        className={`mt-1 truncate text-xl font-semibold tabular-nums text-slate-900 dark:text-white ${
+          capitalize ? 'capitalize' : ''
+        }`}
+      >
+        {value}
+      </dd>
+      <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{hint}</p>
     </div>
   );
 }
