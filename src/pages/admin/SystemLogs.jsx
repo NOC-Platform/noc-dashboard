@@ -61,14 +61,95 @@ const initialsOf = (name = '') =>
     .join('')
     .toUpperCase() || '?';
 
+/* ------------------------------------------------------------------ */
+/* Action colors                                                       */
+/* ------------------------------------------------------------------ */
+
+// Fixed, distinct colors for known actions (Tailwind-safe bg-* classes).
+const ACTION_COLORS = {
+  // Auth
+  login_success: 'bg-emerald-500',
+  login_failed: 'bg-rose-500',
+  login_blocked: 'bg-rose-600',
+  logout: 'bg-red-500',
+
+  // Passwords / profile
+  password_changed: 'bg-amber-500',
+  password_reset_requested: 'bg-amber-400',
+  password_reset_completed: 'bg-emerald-500',
+  profile_updated: 'bg-sky-500',
+  avatar_updated: 'bg-sky-400',
+
+  // Tickets
+  assigned_ticket: 'bg-indigo-500',
+  assigned_team: 'bg-violet-500',
+  unassigned_ticket: 'bg-orange-500',
+  escalated_ticket: 'bg-orange-600',
+  cleared_sla_breach: 'bg-teal-500',
+  ticket_en_route: 'bg-sky-500',
+  ticket_on_job: 'bg-cyan-500',
+  ticket_pended: 'bg-amber-600',
+  ticket_released: 'bg-teal-600',
+  ticket_resolved: 'bg-green-600',
+
+  // Teams
+  team_created: 'bg-blue-500',
+  team_updated: 'bg-blue-400',
+  team_suspended: 'bg-red-600',
+  team_reactivated: 'bg-emerald-600',
+  team_deleted: 'bg-rose-700',
+  team_member_added: 'bg-lime-500',
+  team_member_removed: 'bg-orange-400',
+
+  // Engineers
+  engineer_created: 'bg-fuchsia-500',
+  engineer_updated: 'bg-fuchsia-400',
+  engineer_suspended: 'bg-rose-600',
+  engineer_reactivated: 'bg-emerald-600',
+  engineer_status_updated: 'bg-pink-500',
+  engineer_deleted: 'bg-rose-700',
+
+  // Admin
+  exported_audit_logs: 'bg-indigo-600',
+};
+
+// Fallback palette for any new/unknown action — deterministic hash so the
+// same action always gets the same color.
+const FALLBACK_COLORS = [
+  'bg-pink-500',
+  'bg-fuchsia-500',
+  'bg-purple-500',
+  'bg-violet-500',
+  'bg-indigo-500',
+  'bg-blue-500',
+  'bg-sky-500',
+  'bg-cyan-500',
+  'bg-teal-500',
+  'bg-emerald-500',
+  'bg-lime-500',
+  'bg-amber-500',
+  'bg-orange-500',
+  'bg-slate-500',
+];
+
+const hashString = (str = '') => {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  }
+  return h;
+};
+
 const actionTone = (action = '') => {
-  const a = action.toLowerCase();
-  if (/(delete|remove|cancel|reject|deactivate|suspend|fail)/.test(a)) return 'bg-rose-500';
-  if (/(create|add|assign|approve|register|complete|resolve|reactivate)/.test(a)) return 'bg-emerald-500';
-  if (/(update|edit|change|reassign|reset|modify|pend|release|escalat)/.test(a)) return 'bg-amber-500';
-  if (/(login|logout|auth|session)/.test(a)) return 'bg-sky-500';
-  if (/(export|download)/.test(a)) return 'bg-indigo-500';
-  return 'bg-slate-400';
+  const key = String(action).toLowerCase();
+
+  // Explicit overrides — these must always be uniform regardless of ordering
+  if (key === 'login_success') return 'bg-emerald-500';
+  if (key === 'logout') return 'bg-red-500';
+
+  if (ACTION_COLORS[key]) return ACTION_COLORS[key];
+
+  return FALLBACK_COLORS[hashString(key) % FALLBACK_COLORS.length];
 };
 
 const ROLE_STYLES = {
@@ -82,6 +163,10 @@ const inputBase =
   'w-full rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 ' +
   'transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ' +
   'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:[color-scheme:dark]';
+
+/* ------------------------------------------------------------------ */
+/* Component                                                           */
+/* ------------------------------------------------------------------ */
 
 export default function SystemLogs() {
   const { t } = useTerminology();
