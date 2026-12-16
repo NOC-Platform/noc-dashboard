@@ -2,13 +2,12 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } fr
 import axios from 'axios';
 import { Clock, Search, X, Inbox, WifiOff, AlertCircle, MapPin } from 'lucide-react';
 import { useTerminology } from './TerminologyContext';
-import TicketDetailModal from './components/TicketDetailModal';
+import DispatcherTicketModal from './components/DispatcherTicketModal';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const POLL_MS = 5000;
 const REQUEST_TIMEOUT_MS = 8000;
 
-// Fit-to-screen settings (same behaviour as the Dashboard)
 const BOTTOM_GAP = 24;
 const MIN_HEIGHT = 420;
 
@@ -19,33 +18,13 @@ const REGIONS = [
 ];
 
 const SEVERITIES = {
-  disaster: {
-    label: 'Disaster',
-    dot: 'bg-red-500',
-    badge: 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/15 dark:text-red-400 dark:ring-red-500/30',
-  },
-  high: {
-    label: 'High',
-    dot: 'bg-orange-500',
-    badge: 'bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-400 dark:ring-orange-500/30',
-  },
-  average: {
-    label: 'Average',
-    dot: 'bg-yellow-500',
-    badge: 'bg-yellow-50 text-yellow-700 ring-yellow-200 dark:bg-yellow-500/15 dark:text-yellow-400 dark:ring-yellow-500/30',
-  },
-  warning: {
-    label: 'Warning',
-    dot: 'bg-blue-500',
-    badge: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/15 dark:text-blue-400 dark:ring-blue-500/30',
-  },
+  disaster: { label: 'Disaster', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/15 dark:text-red-400 dark:ring-red-500/30' },
+  high:     { label: 'High',     dot: 'bg-orange-500', badge: 'bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-400 dark:ring-orange-500/30' },
+  average:  { label: 'Average',  dot: 'bg-yellow-500', badge: 'bg-yellow-50 text-yellow-700 ring-yellow-200 dark:bg-yellow-500/15 dark:text-yellow-400 dark:ring-yellow-500/30' },
+  warning:  { label: 'Warning',  dot: 'bg-blue-500', badge: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/15 dark:text-blue-400 dark:ring-blue-500/30' },
 };
 
-const severityKey = (s) => {
-  const k = s?.toLowerCase();
-  return SEVERITIES[k] ? k : 'warning';
-};
-
+const severityKey = (s) => { const k = s?.toLowerCase(); return SEVERITIES[k] ? k : 'warning'; };
 const isResolved = (s) => s === 'resolved' || s === 'closed';
 
 function getTimeElapsed(createdAt, now) {
@@ -59,12 +38,9 @@ function getTimeElapsed(createdAt, now) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-const controlClass =
-  'h-9 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white';
+const controlClass = 'h-9 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white';
 
-/* ------------------------------------------------------------------ */
-/* Building blocks                                                     */
-/* ------------------------------------------------------------------ */
+/* ---------- building blocks ---------- */
 
 function SeverityBadge({ severity }) {
   const sev = SEVERITIES[severityKey(severity)];
@@ -184,9 +160,7 @@ function LoadingRows() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Page                                                                */
-/* ------------------------------------------------------------------ */
+/* ---------- page ---------- */
 
 export default function ActiveJobs() {
   const { tp } = useTerminology();
@@ -215,13 +189,11 @@ export default function ActiveJobs() {
   const failures = useRef(0);
   const controllerRef = useRef(null);
 
-  /* ---------- keep "5m ago" labels fresh ---------- */
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(id);
   }, []);
 
-  /* ---------- fit the page to the visible screen ---------- */
   useLayoutEffect(() => {
     const measure = () => {
       if (!rootRef.current) return;
@@ -240,7 +212,6 @@ export default function ActiveJobs() {
     };
   }, []);
 
-  /* ---------- silent refresh: only touches state when data changed ---------- */
   const fetchData = useCallback(async (signal) => {
     const config = { ...authConfig, timeout: REQUEST_TIMEOUT_MS, signal };
     try {
@@ -305,7 +276,6 @@ export default function ActiveJobs() {
     };
   }, [fetchData]);
 
-  /* ---------- actions ---------- */
   const setBusy = (id, on) =>
     setBusyIds((prev) => {
       const next = new Set(prev);
@@ -345,7 +315,19 @@ export default function ActiveJobs() {
     }
   };
 
-  /* ---------- derived data ---------- */
+  const handleEscalate = async (ticketId) => {
+    setError('');
+    setBusy(ticketId, true);
+    try {
+      await axios.post(`${API_URL}/tickets/${ticketId}/escalate`, {}, authConfig);
+      await fetchData(controllerRef.current?.signal);
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Could not escalate. Please try again.');
+    } finally {
+      setBusy(ticketId, false);
+    }
+  };
+
   const techById = useMemo(() => new Map(technicians.map((x) => [String(x.id), x.name])), [technicians]);
   const teamById = useMemo(() => new Map(teams.map((x) => [String(x.id), x.name])), [teams]);
 
@@ -381,14 +363,17 @@ export default function ActiveJobs() {
   const techLabel = tp('engineers');
   const assignProps = { technicians, teams, techLabel, onAssign: handleAssign, onUnassign: handleUnassign };
 
-  /* ---------------------------------------------------------------- */
+  // Live ticket for the modal (kept fresh as the poll updates)
+  const selectedTicket = selectedTicketId
+    ? tickets.find((t) => String(t.id) === String(selectedTicketId)) || null
+    : null;
+
   return (
     <div
       ref={rootRef}
       style={height ? { height } : undefined}
       className="flex min-h-0 flex-col gap-3 lg:gap-4"
     >
-      {/* Toolbar: summary on the left, filters in the top right */}
       <div className="flex shrink-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <SummaryPill label="active" value={summary.total} tone="neutral" />
@@ -450,7 +435,6 @@ export default function ActiveJobs() {
         </div>
       </div>
 
-      {/* Inline error (replaces the old browser alert) */}
       {error && (
         <div
           role="alert"
@@ -464,7 +448,6 @@ export default function ActiveJobs() {
         </div>
       )}
 
-      {/* List */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
         {!loaded ? (
           <LoadingRows />
@@ -472,7 +455,6 @@ export default function ActiveJobs() {
           <EmptyState filtered={hasFilters} onClear={clearFilters} />
         ) : (
           <>
-            {/* Desktop and tablet: table */}
             <div className="hidden min-h-0 flex-1 overflow-y-auto md:block">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 z-10 bg-gray-50 text-xs font-semibold text-gray-500 shadow-[0_1px_0_0_rgba(0,0,0,0.06)] dark:bg-gray-900 dark:text-gray-400 dark:shadow-[0_1px_0_0_rgba(255,255,255,0.06)]">
@@ -486,7 +468,11 @@ export default function ActiveJobs() {
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
                   {visibleTickets.map((ticket) => (
-                    <tr key={ticket.id} className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                    <tr
+                      key={ticket.id}
+                      onClick={() => setSelectedTicketId(ticket.id)}
+                      className="cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/40"
+                    >
                       <td className="px-5 py-3.5 align-top">
                         <div className="flex flex-col items-start gap-1.5">
                           <StatusChip status={ticket.status} />
@@ -504,11 +490,8 @@ export default function ActiveJobs() {
                         <SeverityBadge severity={ticket.severity} />
                       </td>
                       <td className="max-w-md px-5 py-3.5 align-top">
-                        <button
-                          onClick={() => setSelectedTicketId(ticket.id)}
-                          className="block max-w-full text-left"
-                        >
-                          <span className="block truncate font-semibold text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400">
+                        <div className="max-w-full">
+                          <span className="block truncate font-semibold text-gray-900 dark:text-white">
                             {ticket.title}
                           </span>
                           {ticket.description && (
@@ -516,12 +499,12 @@ export default function ActiveJobs() {
                               {ticket.description}
                             </span>
                           )}
-                        </button>
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 align-top text-gray-600 dark:text-gray-300">
                         {ticket.region || <span className="text-gray-400">Unassigned</span>}
                       </td>
-                      <td className="px-5 py-3.5 align-top">
+                      <td className="px-5 py-3.5 align-top" onClick={(e) => e.stopPropagation()}>
                         <AssignControl
                           ticket={ticket}
                           assigneeName={assigneeName(ticket)}
@@ -535,17 +518,20 @@ export default function ActiveJobs() {
               </table>
             </div>
 
-            {/* Phone: stacked cards */}
             <ul className="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto md:hidden dark:divide-gray-700/60">
               {visibleTickets.map((ticket) => (
-                <li key={ticket.id} className="space-y-2.5 px-4 py-3.5">
+                <li
+                  key={ticket.id}
+                  onClick={() => setSelectedTicketId(ticket.id)}
+                  className="cursor-pointer space-y-2.5 px-4 py-3.5"
+                >
                   <div className="flex items-start justify-between gap-3">
-                    <button onClick={() => setSelectedTicketId(ticket.id)} className="min-w-0 flex-1 text-left">
+                    <div className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-gray-900 dark:text-white">{ticket.title}</span>
                       {ticket.description && (
                         <span className="mt-0.5 line-clamp-2 block text-xs text-gray-500 dark:text-gray-400">{ticket.description}</span>
                       )}
-                    </button>
+                    </div>
                     <SeverityBadge severity={ticket.severity} />
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -564,12 +550,14 @@ export default function ActiveJobs() {
                       </span>
                     )}
                   </div>
-                  <AssignControl
-                    ticket={ticket}
-                    assigneeName={assigneeName(ticket)}
-                    busy={busyIds.has(ticket.id)}
-                    {...assignProps}
-                  />
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <AssignControl
+                      ticket={ticket}
+                      assigneeName={assigneeName(ticket)}
+                      busy={busyIds.has(ticket.id)}
+                      {...assignProps}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -581,11 +569,16 @@ export default function ActiveJobs() {
         )}
       </div>
 
-      {/* Ticket detail modal */}
-      {selectedTicketId && (
-        <TicketDetailModal
-          ticketId={selectedTicketId}
+      {selectedTicket && (
+        <DispatcherTicketModal
+          ticket={selectedTicket}
+          technicians={technicians}
+          teams={teams}
+          busy={busyIds.has(selectedTicket.id)}
           onClose={() => setSelectedTicketId(null)}
+          onAssign={(id, value) => handleAssign(id, value)}
+          onUnassign={(id) => handleUnassign(id)}
+          onEscalate={(id) => handleEscalate(id)}
         />
       )}
     </div>

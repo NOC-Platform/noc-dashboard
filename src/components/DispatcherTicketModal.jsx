@@ -47,6 +47,7 @@ const fmt = (iso) => (iso ? new Date(iso).toLocaleString() : 'N/A');
 export default function DispatcherTicketModal({
   ticket,
   technicians = [],
+  teams = [],
   busy = false,
   onClose,
   onAssign,
@@ -55,14 +56,12 @@ export default function DispatcherTicketModal({
 }) {
   const [tab, setTab] = useState('overview');
 
-  // Close on Escape
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose?.();
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Lock body scroll while the drawer is open
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -72,12 +71,14 @@ export default function DispatcherTicketModal({
   if (!ticket) return null;
 
   const tech = technicians.find((x) => String(x.id) === String(ticket.assigned_technician_id));
+  const team = teams.find((x) => String(x.id) === String(ticket.assigned_team_id));
+
   const statusKey = (ticket.status || 'open').toLowerCase();
   const priorityKey = (ticket.severity || 'low').toLowerCase();
   const statusClass = STATUS_STYLES[statusKey] || STATUS_STYLES.open;
   const priorityClass = PRIORITY_STYLES[priorityKey] || PRIORITY_STYLES.low;
 
-  const isAssigned = !!ticket.assigned_technician_id;
+  const isAssigned = !!ticket.assigned_technician_id || !!ticket.assigned_team_id;
   const isClosed = statusKey === 'closed' || statusKey === 'resolved';
 
   const sortedTechs = [...technicians].sort(
@@ -88,14 +89,8 @@ export default function DispatcherTicketModal({
 
   return (
     <div className="fixed inset-0 z-[90] flex" role="dialog" aria-modal="true" aria-labelledby="ticket-modal-title">
-      {/* Backdrop */}
-      <div
-        className="flex-1 bg-slate-900/50 backdrop-blur-[1px]"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+      <div className="flex-1 bg-slate-900/50 backdrop-blur-[1px]" onClick={onClose} aria-hidden="true" />
 
-      {/* Panel */}
       <div className="flex h-full w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl dark:bg-slate-800">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5 dark:border-slate-700">
@@ -108,9 +103,7 @@ export default function DispatcherTicketModal({
                 <h2 id="ticket-modal-title" className="truncate text-lg font-bold text-slate-900 dark:text-white">
                   {ticket.title || 'Untitled job'}
                 </h2>
-                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                  ID: {ticket.id}
-                </p>
+                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">ID: {ticket.id}</p>
               </div>
             </div>
 
@@ -170,17 +163,15 @@ export default function DispatcherTicketModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
-          {tab === 'overview' && (
-            <OverviewTab ticket={ticket} tech={tech} />
-          )}
-          {tab === 'updates' && (
-            <UpdatesTab ticket={ticket} />
-          )}
+          {tab === 'overview' && <OverviewTab ticket={ticket} tech={tech} team={team} />}
+          {tab === 'updates' && <UpdatesTab ticket={ticket} />}
           {tab === 'assignment' && (
             <AssignmentTab
               ticket={ticket}
               tech={tech}
+              team={team}
               technicians={sortedTechs}
+              teams={teams}
               busy={busy}
               isAssigned={isAssigned}
               isClosed={isClosed}
@@ -188,12 +179,10 @@ export default function DispatcherTicketModal({
               onUnassign={onUnassign}
             />
           )}
-          {tab === 'timeline' && (
-            <TimelineTab ticket={ticket} tech={tech} />
-          )}
+          {tab === 'timeline' && <TimelineTab ticket={ticket} tech={tech} team={team} />}
         </div>
 
-        {/* Footer actions */}
+        {/* Footer */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-3 dark:border-slate-700 dark:bg-slate-900/40">
           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
             Created {relative(ticket.created_at)} · Updated {relative(ticket.updated_at || ticket.created_at)}
@@ -224,9 +213,11 @@ export default function DispatcherTicketModal({
   );
 }
 
-/* ---------- Tabs ---------- */
+/* ---------- tabs ---------- */
 
-function OverviewTab({ ticket, tech }) {
+function OverviewTab({ ticket, tech, team }) {
+  const assigneeDisplay = team?.name || tech?.name || (ticket.assigned_team_id ? 'Team assigned' : ticket.assigned_technician_id ? 'Assigned' : 'Unassigned');
+
   const cells = [
     { icon: Tag, label: 'Category', value: ticket.category || 'N/A' },
     { icon: MapPin, label: 'Region', value: ticket.region || 'N/A' },
@@ -234,20 +225,18 @@ function OverviewTab({ ticket, tech }) {
     { icon: Building, label: 'Tenant', value: ticket.tenant_name || 'N/A' },
     { icon: Phone, label: 'Contact Phone', value: ticket.customer_phone || 'N/A' },
     { icon: Mail, label: 'Contact Email', value: ticket.customer_email || 'N/A' },
-    { icon: User, label: 'Assigned Engineer', value: tech?.name || (ticket.assigned_technician_id ? 'Assigned' : 'Unassigned') },
+    { icon: User, label: team ? 'Assigned Team' : 'Assigned Engineer', value: assigneeDisplay },
     { icon: Calendar, label: 'Created', value: fmt(ticket.created_at) },
   ];
 
   return (
     <div className="space-y-5">
-      {/* Summary cards like the screenshot: three small cards on top */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <SummaryCard label="Status" value={pretty(ticket.status || 'open')} />
         <SummaryCard label="Priority" value={pretty(ticket.severity || 'low')} />
         <SummaryCard label="SLA" value={ticket.sla_breached ? 'Breached' : 'On track'} tone={ticket.sla_breached ? 'danger' : 'ok'} />
       </div>
 
-      {/* Details card */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800/60">
         <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
           <FileText size={16} className="text-blue-600" /> Job Details
@@ -267,7 +256,6 @@ function OverviewTab({ ticket, tech }) {
         </dl>
       </div>
 
-      {/* Description */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800/60">
         <h3 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
           <FileText size={16} className="text-blue-600" /> Description
@@ -305,7 +293,7 @@ function UpdatesTab({ ticket }) {
   );
 }
 
-function AssignmentTab({ ticket, tech, technicians, busy, isAssigned, isClosed, onAssign, onUnassign }) {
+function AssignmentTab({ ticket, tech, team, technicians, teams, busy, isAssigned, isClosed, onAssign, onUnassign }) {
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800/60">
@@ -316,12 +304,14 @@ function AssignmentTab({ ticket, tech, technicians, busy, isAssigned, isClosed, 
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
-                {(tech?.name || 'A').charAt(0).toUpperCase()}
+                {(team?.name || tech?.name || 'A').charAt(0).toUpperCase()}
               </span>
               <div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">{tech?.name || 'Assigned engineer'}</p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {team?.name || tech?.name || 'Assigned'}
+                </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {tech?.status ? pretty(tech.status) : 'Status unknown'}
+                  {team ? 'Team' : tech?.status ? pretty(tech.status) : 'Status unknown'}
                 </p>
               </div>
             </div>
@@ -337,7 +327,7 @@ function AssignmentTab({ ticket, tech, technicians, busy, isAssigned, isClosed, 
           </div>
         ) : (
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            No engineer is assigned to this job yet. Pick one below to assign.
+            No engineer or team is assigned to this job yet. Pick one below to assign.
           </p>
         )}
       </div>
@@ -345,57 +335,104 @@ function AssignmentTab({ ticket, tech, technicians, busy, isAssigned, isClosed, 
       {!isClosed && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800/60">
           <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-            <Users size={16} className="text-blue-600" /> Assign an engineer
+            <Users size={16} className="text-blue-600" /> Assign an engineer or team
           </h3>
-          {technicians.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">No engineers available.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
-              {technicians.map((x) => {
-                const isCurrent = String(x.id) === String(ticket.assigned_technician_id);
-                const available = x.status === 'available';
-                return (
-                  <li key={x.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-                        {String(x.name || 'E').charAt(0).toUpperCase()}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{x.name}</p>
-                        <p className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                          <span className={`h-1.5 w-1.5 rounded-full ${available ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                          {pretty(x.status || 'unknown')}
-                        </p>
+
+          {teams.length > 0 && (
+            <div className="mb-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Teams</p>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
+                {teams.map((tm) => {
+                  const isCurrent = String(tm.id) === String(ticket.assigned_team_id);
+                  return (
+                    <li key={tm.id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+                          {String(tm.name || 'T').charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{tm.name}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">Team</p>
+                        </div>
                       </div>
-                    </div>
-                    {isCurrent ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                        <CheckCircle2 size={12} /> Assigned
-                      </span>
-                    ) : (
-                      <button
-                        disabled={busy}
-                        onClick={() => onAssign?.(ticket.id, x.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                      >
-                        Assign <ChevronRight size={12} />
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                      {isCurrent ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                          <CheckCircle2 size={12} /> Assigned
+                        </span>
+                      ) : (
+                        <button
+                          disabled={busy}
+                          onClick={() => onAssign?.(ticket.id, `team:${tm.id}`)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                        >
+                          Assign <ChevronRight size={12} />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
+
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Engineers
+            </p>
+            {technicians.length === 0 ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">No engineers available.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
+                {technicians.map((x) => {
+                  const isCurrent = String(x.id) === String(ticket.assigned_technician_id);
+                  const available = x.status === 'available';
+                  return (
+                    <li key={x.id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+                          {String(x.name || 'E').charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{x.name}</p>
+                          <p className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                            <span className={`h-1.5 w-1.5 rounded-full ${available ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                            {pretty(x.status || 'unknown')}
+                          </p>
+                        </div>
+                      </div>
+                      {isCurrent ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                          <CheckCircle2 size={12} /> Assigned
+                        </span>
+                      ) : (
+                        <button
+                          disabled={busy}
+                          onClick={() => onAssign?.(ticket.id, `tech:${x.id}`)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                        >
+                          Assign <ChevronRight size={12} />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function TimelineTab({ ticket, tech }) {
+function TimelineTab({ ticket, tech, team }) {
   const events = [
     { label: 'Job created', at: ticket.created_at, icon: FileText },
-    ticket.assigned_at && { label: `Assigned to ${tech?.name || 'engineer'}`, at: ticket.assigned_at, icon: User },
+    ticket.assigned_at && {
+      label: `Assigned to ${team?.name || tech?.name || 'engineer'}`,
+      at: ticket.assigned_at,
+      icon: User,
+    },
     ticket.pended_at && { label: 'Moved to pending', at: ticket.pended_at, icon: Clock },
     ticket.resolved_at && { label: 'Resolved', at: ticket.resolved_at, icon: CheckCircle2 },
     ticket.updated_at && { label: 'Last updated', at: ticket.updated_at, icon: RefreshCw },
