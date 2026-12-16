@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
 import {
   Search, Users, UserCheck, Layers, Phone, Mail,
-  Crown, ChevronDown, RefreshCw, Wrench, AlertCircle, X
+  Crown, ChevronDown, RefreshCw, Wrench, AlertCircle, X, Ban
 } from 'lucide-react';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -75,6 +75,14 @@ function StatusBadge({ status }) {
   );
 }
 
+function SuspendedBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-500/10 dark:text-red-400 dark:ring-red-500/30">
+      <Ban size={11} /> Suspended
+    </span>
+  );
+}
+
 function Avatar({ name, status, size = 'h-9 w-9 text-xs' }) {
   return (
     <span className={`relative flex shrink-0 items-center justify-center rounded-full bg-slate-100 font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200 ${size}`}>
@@ -85,24 +93,42 @@ function Avatar({ name, status, size = 'h-9 w-9 text-xs' }) {
 }
 
 function TeamRows({ team, open, onToggle }) {
+  const suspended = team.suspended;
+  const leadStatus = suspended ? null : team.active_count > 0 ? 'available' : 'offline';
   return (
     <>
-      <tr onClick={onToggle} className="cursor-pointer bg-violet-50/40 transition hover:bg-violet-50 dark:bg-violet-500/5 dark:hover:bg-violet-500/10">
+      <tr
+        onClick={onToggle}
+        className={`cursor-pointer transition ${
+          suspended
+            ? 'bg-red-50/40 hover:bg-red-50/70 dark:bg-red-500/5 dark:hover:bg-red-500/10'
+            : 'bg-violet-50/40 hover:bg-violet-50 dark:bg-violet-500/5 dark:hover:bg-violet-500/10'
+        }`}
+      >
         <td className="px-4 py-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-xs font-semibold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
+              suspended
+                ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300'
+                : 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300'
+            }`}>
               {initialsOf(team.name)}
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="whitespace-nowrap font-semibold text-slate-900 dark:text-white">{team.name}</span>
-                <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                  suspended
+                    ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300'
+                    : 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300'
+                }`}>
                   Team
                 </span>
               </div>
               <div className="whitespace-nowrap text-xs text-slate-500">
                 {team.member_count} member{team.member_count === 1 ? '' : 's'}
-                {team.active_count > 0 ? ` · ${team.active_count} available` : ''}
+                {!suspended && team.active_count > 0 ? ` · ${team.active_count} available` : ''}
+                {suspended ? ' · not assignable' : ''}
               </div>
             </div>
           </div>
@@ -138,7 +164,9 @@ function TeamRows({ team, open, onToggle }) {
           </button>
         </td>
         <td className="px-4 py-3 text-right">
-          {team.active_count > 0 ? (
+          {suspended ? (
+            <SuspendedBadge />
+          ) : team.active_count > 0 ? (
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/30">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               {team.active_count} Available
@@ -189,6 +217,7 @@ export default function DispatcherEngineers() {
   const [regionFilter, setRegionFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [specialtyFilter, setSpecialtyFilter] = useState('all');
+  const [includeSuspended, setIncludeSuspended] = useState(true);
   const [expandedTeams, setExpandedTeams] = useState({});
 
   const token = localStorage.getItem('token');
@@ -243,7 +272,7 @@ export default function DispatcherEngineers() {
       const source = id != null ? techById.get(String(id)) : null;
       return {
         ...person,
-        ...(source || {}), // live status / specialty / phone / region from /technicians/
+        ...(source || {}),
         id: id ?? person.id,
         name: person.name || source?.name || 'Member',
       };
@@ -276,19 +305,20 @@ export default function DispatcherEngineers() {
       const leadIsMember =
         lead?.id && memberObjects.some((m) => String(m.id) === String(lead.id));
       const roster = lead && !leadIsMember ? [enrich(lead), ...memberObjects] : memberObjects;
+      const suspended = tm.is_active === false;
 
       return {
         ...tm,
+        suspended,
         lead,
         roster,
         member_objects: memberObjects,
         member_count: Math.max(tm.member_count ?? tm.members_count ?? 0, roster.length),
-        active_count: roster.filter((m) => statusKey(m.status) === 'available').length,
+        active_count: suspended ? 0 : roster.filter((m) => statusKey(m.status) === 'available').length,
       };
     });
   }, [teams, techById]);
 
-  // Find which team an engineer belongs to
   const teamByEngineerId = useMemo(() => {
     const map = new Map();
     normalizedTeams.forEach((tm) => {
@@ -324,6 +354,8 @@ export default function DispatcherEngineers() {
     const q = lower(searchTerm.trim());
 
     return normalizedTeams.filter((tm) => {
+      if (!includeSuspended && tm.suspended) return false;
+
       const searchable = [tm.name, tm.region, ...tm.roster.map((m) => m.name)];
 
       if (q && !searchable.some((v) => lower(v).includes(q))) return false;
@@ -335,16 +367,27 @@ export default function DispatcherEngineers() {
       ) {
         return false;
       }
-      if (statusFilter !== 'all' && !tm.roster.some((m) => statusKey(m.status) === statusFilter)) {
-        return false;
+      if (statusFilter !== 'all') {
+        if (tm.suspended) return false; // suspended teams have no live status
+        if (!tm.roster.some((m) => statusKey(m.status) === statusFilter)) return false;
       }
       return true;
     });
-  }, [normalizedTeams, searchTerm, regionFilter, specialtyFilter, statusFilter]);
+  }, [normalizedTeams, searchTerm, regionFilter, specialtyFilter, statusFilter, includeSuspended]);
 
   const availableCount = useMemo(
     () => engineers.filter((e) => statusKey(e.status) === 'available').length,
     [engineers]
+  );
+
+  const activeTeamsCount = useMemo(
+    () => normalizedTeams.filter((t) => !t.suspended).length,
+    [normalizedTeams]
+  );
+
+  const suspendedTeamsCount = useMemo(
+    () => normalizedTeams.filter((t) => t.suspended).length,
+    [normalizedTeams]
   );
 
   const hasFilters =
@@ -383,7 +426,6 @@ export default function DispatcherEngineers() {
       )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        {/* Top bar: tabs, summary pills, filters */}
         <div className="flex shrink-0 flex-col gap-3 border-b border-slate-200 p-4 dark:border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex self-start rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
@@ -414,8 +456,13 @@ export default function DispatcherEngineers() {
                 <UserCheck size={13} /> {availableCount} Available
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">
-                <Layers size={13} /> {normalizedTeams.length} Teams
+                <Layers size={13} /> {activeTeamsCount} Teams
               </span>
+              {suspendedTeamsCount > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-400">
+                  <Ban size={13} /> {suspendedTeamsCount} Suspended
+                </span>
+              )}
             </div>
           </div>
 
@@ -449,6 +496,19 @@ export default function DispatcherEngineers() {
                 <option key={s} value={s}>{specialtyLabel(s)}</option>
               ))}
             </select>
+
+            {suspendedTeamsCount > 0 && (
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={includeSuspended}
+                  onChange={(e) => setIncludeSuspended(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 dark:border-slate-600"
+                />
+                Show suspended
+              </label>
+            )}
+
             {hasFilters && (
               <button
                 type="button"
@@ -461,7 +521,6 @@ export default function DispatcherEngineers() {
           </div>
         </div>
 
-        {/* Unified table */}
         <div className="min-h-0 flex-1 overflow-auto">
           {loading ? (
             <div className="animate-pulse space-y-3 p-4" aria-label="Loading directory">
@@ -551,6 +610,11 @@ export default function DispatcherEngineers() {
                           <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200">
                             {isLead && <Crown size={12} className="text-amber-500" aria-label="Team lead" />}
                             {teamOf.name}
+                            {teamOf.suspended && (
+                              <span className="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-700 dark:bg-red-500/20 dark:text-red-300">
+                                Suspended
+                              </span>
+                            )}
                           </span>
                         ) : (
                           <span className="text-slate-400">Unassigned</span>

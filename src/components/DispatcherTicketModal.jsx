@@ -299,13 +299,17 @@ function AssignmentTab({
   const q = search.trim().toLowerCase();
 
   const filteredTeams = useMemo(() => {
-    if (!q) return teams;
-    return teams.filter((tm) =>
+    // Exclude suspended teams from the assignable list (but keep the current one visible)
+    const assignable = teams.filter(
+      (tm) => tm.is_active !== false || String(tm.id) === String(ticket.assigned_team_id)
+    );
+    if (!q) return assignable;
+    return assignable.filter((tm) =>
       [tm.name, tm.lead_name, tm.lead, tm.description, tm.region]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q))
     );
-  }, [teams, q]);
+  }, [teams, q, ticket.assigned_team_id]);
 
   const filteredTechs = useMemo(() => {
     return technicians
@@ -386,7 +390,7 @@ function AssignmentTab({
             </div>
           </div>
 
-          {/* Availability toggle (segmented pill — no checkbox appearance issues) */}
+          {/* Availability toggle */}
           <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-900">
             <button
               type="button"
@@ -426,25 +430,33 @@ function AssignmentTab({
               <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
                 {filteredTeams.map((tm) => {
                   const isCurrent = String(tm.id) === String(ticket.assigned_team_id);
+                  const isSuspended = tm.is_active === false;
                   const leadName = tm.lead_name || tm.lead || null;
                   const members = tm.member_count ?? tm.members_count ?? (Array.isArray(tm.members) ? tm.members.length : null);
                   return (
                     <li key={tm.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-xs font-bold text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          isSuspended
+                            ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300'
+                            : 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300'
+                        }`}>
                           {String(tm.name || 'T').charAt(0).toUpperCase()}
                         </span>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{tm.name}</p>
                           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                            {leadName ? `Lead: ${leadName}` : 'No lead'}
-                            {members != null ? ` · ${members} member${members === 1 ? '' : 's'}` : ''}
+                            {isSuspended ? 'Suspended · not assignable' : `${leadName ? `Lead: ${leadName}` : 'No lead'}${members != null ? ` · ${members} member${members === 1 ? '' : 's'}` : ''}`}
                           </p>
                         </div>
                       </div>
                       {isCurrent ? (
                         <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                           <CheckCircle2 size={12} /> Assigned
+                        </span>
+                      ) : isSuspended ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
+                          <X size={12} /> Unavailable
                         </span>
                       ) : (
                         <button
