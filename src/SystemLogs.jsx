@@ -292,8 +292,8 @@ export default function SystemLogs() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex h-[calc(100vh-130px)] min-h-[28rem] flex-col gap-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span className="relative flex h-2 w-2">
             <span
@@ -317,7 +317,7 @@ export default function SystemLogs() {
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+          className="flex shrink-0 items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
         >
           <AlertCircle size={16} className="shrink-0" />
           <span>{error}</span>
@@ -429,8 +429,9 @@ export default function SystemLogs() {
         </div>
       </section>
 
-      <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
-        <div className="overflow-auto">
+      {/* Table card — flex-1 so the body scrolls inside it, footer stays pinned */}
+      <section className="flex min-h-[18rem] flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+        <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full min-w-[700px] text-left text-sm">
             <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
               <tr>
