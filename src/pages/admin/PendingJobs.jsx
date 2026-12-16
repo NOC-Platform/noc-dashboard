@@ -166,14 +166,14 @@ export default function PendingJobs() {
     <div className="flex flex-col h-[calc(100vh-130px)]">
       {/* Header */}
       <div className="mb-5 shrink-0 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
+{/*         <div>
           <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-gray-900 dark:text-white">
             Pending {tp('jobs')}
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             Waiting on parts, vendor response, or customer action.
           </p>
-        </div>
+        </div> */}
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 dark:bg-gray-700/60 dark:text-gray-200">
