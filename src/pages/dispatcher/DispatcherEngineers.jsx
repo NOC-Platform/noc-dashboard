@@ -194,7 +194,6 @@ export default function DispatcherEngineers() {
   const token = localStorage.getItem('token');
 
   const fetchDirectory = useCallback(async () => {
-    // Skip if the previous request is still running (slow or cold-starting server)
     if (inFlight.current) return;
     inFlight.current = true;
     setRefreshing(true);
@@ -211,7 +210,6 @@ export default function DispatcherEngineers() {
       ]);
 
       setEngineers(Array.isArray(techRes.data) ? techRes.data : []);
-      // If only the teams request fails, keep the teams already on screen
       if (teamsRes) setTeams(Array.isArray(teamsRes.data) ? teamsRes.data : []);
       setError(teamsRes ? '' : 'Could not refresh teams. Retrying automatically.');
       setLoaded(true);
@@ -239,6 +237,18 @@ export default function DispatcherEngineers() {
   );
 
   const normalizedTeams = useMemo(() => {
+    const enrich = (person) => {
+      if (!person) return person;
+      const id = person.id ?? person.technician_id;
+      const source = id != null ? techById.get(String(id)) : null;
+      return {
+        ...person,
+        ...(source || {}), // live status / specialty / phone / region from /technicians/
+        id: id ?? person.id,
+        name: person.name || source?.name || 'Member',
+      };
+    };
+
     return teams.map((tm) => {
       const rawMembers = tm.members || tm.team_members || [];
       const memberObjects = rawMembers
@@ -246,37 +256,26 @@ export default function DispatcherEngineers() {
           if (typeof m === 'string' || typeof m === 'number') {
             return techById.get(String(m)) || { id: m, name: `Engineer ${m}` };
           }
-          if (m?.technician) {
-            return { ...m.technician, ...techById.get(String(m.technician.id)) };
-          }
-          if (m?.technician_id) {
-            const tech = techById.get(String(m.technician_id));
-            return {
-              ...tech,
-              id: m.technician_id,
-              name: m.name || m.technician_name || tech?.name || 'Member',
-            };
-          }
-          return m;
+          if (m?.technician) return enrich(m.technician);
+          return enrich(m);
         })
         .filter(Boolean);
 
       let lead = tm.lead || tm.lead_technician || null;
-      if (lead?.id) {
-        lead = { ...lead, ...techById.get(String(lead.id)) };
-      } else if (!lead && tm.lead_technician_id) {
+      if (!lead && tm.lead_technician_id) {
         lead = techById.get(String(tm.lead_technician_id)) || {
           id: tm.lead_technician_id,
           name: tm.lead_name || 'Team Lead',
         };
       } else if (!lead && tm.lead_name) {
         lead = { name: tm.lead_name };
+      } else if (lead) {
+        lead = enrich(lead);
       }
 
-      // Lead plus members, counting the lead once if also listed as a member
       const leadIsMember =
         lead?.id && memberObjects.some((m) => String(m.id) === String(lead.id));
-      const roster = lead && !leadIsMember ? [lead, ...memberObjects] : memberObjects;
+      const roster = lead && !leadIsMember ? [enrich(lead), ...memberObjects] : memberObjects;
 
       return {
         ...tm,
@@ -387,24 +386,24 @@ export default function DispatcherEngineers() {
         {/* Top bar: tabs, summary pills, filters */}
         <div className="flex shrink-0 flex-col gap-3 border-b border-slate-200 p-4 dark:border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex self-start rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              aria-pressed={tab === t.key}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                tab === t.key
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              {t.label}
-              <span className="text-xs tabular-nums text-slate-400">{t.count}</span>
-            </button>
-          ))}
-        </div>
+            <div className="inline-flex self-start rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+              {tabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTab(t.key)}
+                  aria-pressed={tab === t.key}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                    tab === t.key
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                  <span className="text-xs tabular-nums text-slate-400">{t.count}</span>
+                </button>
+              ))}
+            </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {refreshing && <RefreshCw size={14} className="animate-spin text-slate-400" />}
@@ -420,46 +419,46 @@ export default function DispatcherEngineers() {
             </div>
           </div>
 
-        <div className="flex flex-1 flex-wrap gap-2">
-          <div className="relative min-w-[14rem] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-            <input
-              type="search"
-              aria-label="Search directory"
-              placeholder="Search name, email, phone, team or region"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className={`${FIELD} w-full pl-9`}
-            />
+          <div className="flex flex-1 flex-wrap gap-2">
+            <div className="relative min-w-[14rem] flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+              <input
+                type="search"
+                aria-label="Search directory"
+                placeholder="Search name, email, phone, team or region"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className={`${FIELD} w-full pl-9`}
+              />
+            </div>
+            <select aria-label="Region" value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)} className={FIELD}>
+              <option value="all">All Regions</option>
+              {ALL_REGIONS.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+            <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={FIELD}>
+              <option value="all">All Statuses</option>
+              {Object.entries(STATUS).map(([key, s]) => (
+                <option key={key} value={key}>{s.label}</option>
+              ))}
+            </select>
+            <select aria-label="Specialty" value={specialtyFilter} onChange={(e) => setSpecialtyFilter(e.target.value)} className={FIELD}>
+              <option value="all">All Specialties</option>
+              {ALL_SPECIALTIES.map((s) => (
+                <option key={s} value={s}>{specialtyLabel(s)}</option>
+              ))}
+            </select>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center gap-1 px-2 text-sm font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white"
+              >
+                <X size={14} /> Clear
+              </button>
+            )}
           </div>
-          <select aria-label="Region" value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)} className={FIELD}>
-            <option value="all">All Regions</option>
-            {ALL_REGIONS.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
-          <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={FIELD}>
-            <option value="all">All Statuses</option>
-            {Object.entries(STATUS).map(([key, s]) => (
-              <option key={key} value={key}>{s.label}</option>
-            ))}
-          </select>
-          <select aria-label="Specialty" value={specialtyFilter} onChange={(e) => setSpecialtyFilter(e.target.value)} className={FIELD}>
-            <option value="all">All Specialties</option>
-            {ALL_SPECIALTIES.map((s) => (
-              <option key={s} value={s}>{specialtyLabel(s)}</option>
-            ))}
-          </select>
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="inline-flex items-center gap-1 px-2 text-sm font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white"
-            >
-              <X size={14} /> Clear
-            </button>
-          )}
-        </div>
         </div>
 
         {/* Unified table */}
@@ -502,67 +501,67 @@ export default function DispatcherEngineers() {
                   />
                 ))}
 
-                      {showEngineers && filteredEngineers.map((eng) => {
-                        const teamOf = teamByEngineerId.get(String(eng.id));
-                        const isLead = teamOf?.lead?.id && String(teamOf.lead.id) === String(eng.id);
-                        return (
-                          <tr key={eng.id} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-3">
-                                <Avatar name={eng.name} status={eng.status} />
-                                <div className="min-w-0">
-                                  <div className="font-medium text-slate-900 dark:text-white">{eng.name}</div>
-                                  {eng.email ? (
-                                    <a href={`mailto:${eng.email}`} className="flex items-center gap-1 text-xs text-slate-500 hover:text-blue-600">
-                                      <Mail size={11} /> {eng.email}
-                                    </a>
-                                  ) : (
-                                    <span className="text-xs text-slate-400">No email</span>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                <Wrench size={10} /> Engineer
-                              </span>
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums">
-                              {eng.primary_phone ? (
-                                <a href={`tel:${eng.primary_phone}`} className="flex items-center gap-1.5 font-medium text-slate-700 hover:text-blue-600 dark:text-slate-200">
-                                  <Phone size={12} className="text-slate-400" /> {eng.primary_phone}
-                                </a>
-                              ) : (
-                                <span className="text-slate-400">N/A</span>
-                              )}
-                              {eng.secondary_phone && (
-                                <a href={`tel:${eng.secondary_phone}`} className="mt-0.5 block pl-[18px] text-slate-500 hover:text-blue-600">
-                                  {eng.secondary_phone}
-                                </a>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">
-                              {eng.region || '—'}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">
-                              {specialtyLabel(eng.specialty || 'general')}
-                            </td>
-                            <td className="px-4 py-3">
-                              {teamOf ? (
-                                <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200">
-                                  {isLead && <Crown size={12} className="text-amber-500" aria-label="Team lead" />}
-                                  {teamOf.name}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400">Unassigned</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <StatusBadge status={eng.status} />
-                            </td>
-                          </tr>
-                        );
-                      })}
+                {showEngineers && filteredEngineers.map((eng) => {
+                  const teamOf = teamByEngineerId.get(String(eng.id));
+                  const isLead = teamOf?.lead?.id && String(teamOf.lead.id) === String(eng.id);
+                  return (
+                    <tr key={eng.id} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={eng.name} status={eng.status} />
+                          <div className="min-w-0">
+                            <div className="font-medium text-slate-900 dark:text-white">{eng.name}</div>
+                            {eng.email ? (
+                              <a href={`mailto:${eng.email}`} className="flex items-center gap-1 text-xs text-slate-500 hover:text-blue-600">
+                                <Mail size={11} /> {eng.email}
+                              </a>
+                            ) : (
+                              <span className="text-xs text-slate-400">No email</span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          <Wrench size={10} /> Engineer
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums">
+                        {eng.primary_phone ? (
+                          <a href={`tel:${eng.primary_phone}`} className="flex items-center gap-1.5 font-medium text-slate-700 hover:text-blue-600 dark:text-slate-200">
+                            <Phone size={12} className="text-slate-400" /> {eng.primary_phone}
+                          </a>
+                        ) : (
+                          <span className="text-slate-400">N/A</span>
+                        )}
+                        {eng.secondary_phone && (
+                          <a href={`tel:${eng.secondary_phone}`} className="mt-0.5 block pl-[18px] text-slate-500 hover:text-blue-600">
+                            {eng.secondary_phone}
+                          </a>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">
+                        {eng.region || '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">
+                        {specialtyLabel(eng.specialty || 'general')}
+                      </td>
+                      <td className="px-4 py-3">
+                        {teamOf ? (
+                          <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200">
+                            {isLead && <Crown size={12} className="text-amber-500" aria-label="Team lead" />}
+                            {teamOf.name}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Unassigned</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <StatusBadge status={eng.status} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
