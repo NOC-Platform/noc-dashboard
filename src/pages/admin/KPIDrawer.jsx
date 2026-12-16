@@ -1,214 +1,385 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
-import { X, Crown, MapPin, Mail, ChevronDown, Ticket, CheckCircle2, Activity, PauseCircle, AlertTriangle, Clock } from 'lucide-react';
+import {
+  X, User, Users, CheckCircle, Clock, AlertTriangle, TrendingUp,
+  History, Trophy, Crown, MapPin, Mail, ShieldCheck, ChevronRight, Activity,
+} from 'lucide-react';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
+} from 'recharts';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-const resolvedOf = (x) => x.resolved ?? x.resolved_count ?? 0;
-const slaOf = (x) => x.sla_compliance_pct ?? x.sla_compliance ?? 0;
 
-function Panel({ className = '', children }) {
-  return <div className={`rounded-2xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700/70 dark:bg-gray-800 ${className}`}>{children}</div>;
-}
+const TABS = [
+  { id: 'overview', label: 'Overview', icon: Activity },
+  { id: 'jobs', label: 'Jobs', icon: CheckCircle },
+  { id: 'history', label: 'History', icon: History },
+  { id: 'rankings', label: 'Rankings', icon: Trophy },
+];
 
-function SlaBar({ value, large }) {
-  if (value == null) return <span className="text-gray-400">—</span>;
-  const color = value >= 90 ? 'bg-emerald-500' : value >= 75 ? 'bg-amber-500' : 'bg-red-500';
-  return (
-    <div className="flex items-center gap-3">
-      <div className={`relative flex-1 rounded-full bg-gray-100 dark:bg-gray-700 ${large ? 'h-3' : 'h-2'}`}>
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(value, 100)}%` }} />
-        <div className="absolute -inset-y-1 w-0.5 bg-gray-500" style={{ left: '90%' }} />
-      </div>
-      <span className={`text-right font-semibold tabular-nums text-gray-900 dark:text-white ${large ? 'text-3xl' : 'w-11'}`}>{value}%</span>
-    </div>
-  );
-}
-
-const TABS = [['overview', 'Overview'], ['jobs', 'Jobs'], ['history', 'History'], ['rankings', 'Rankings']];
-
-const BADGE = {
-  resolved: 'bg-emerald-500/10 text-emerald-600', closed: 'bg-emerald-500/10 text-emerald-600',
-  pending: 'bg-amber-500/10 text-amber-600', in_progress: 'bg-blue-500/10 text-blue-600',
-  en_route: 'bg-purple-500/10 text-purple-600', on_job: 'bg-indigo-500/10 text-indigo-600',
-  disaster: 'bg-red-500/10 text-red-600', high: 'bg-orange-500/10 text-orange-600',
-  average: 'bg-yellow-500/10 text-yellow-600', warning: 'bg-blue-500/10 text-blue-600',
+const STATUS_COLORS = {
+  resolved: 'bg-emerald-500/10 text-emerald-600',
+  closed: 'bg-emerald-500/10 text-emerald-600',
+  pending: 'bg-orange-500/10 text-orange-600',
+  in_progress: 'bg-blue-500/10 text-blue-600',
+  en_route: 'bg-purple-500/10 text-purple-600',
+  on_job: 'bg-indigo-500/10 text-indigo-600',
+  new: 'bg-gray-500/10 text-gray-600',
 };
 
-const formatDate = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const SEVERITY_COLORS = {
+  disaster: 'bg-red-500/10 text-red-600',
+  high: 'bg-orange-500/10 text-orange-600',
+  average: 'bg-yellow-500/10 text-yellow-600',
+  warning: 'bg-blue-500/10 text-blue-600',
+};
+
+const formatDate = (iso) => {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString(undefined, {
+    month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+};
+
 const formatDuration = (mins) => {
-  if (!mins) return '—';
-  const total = Math.round(mins);
-  const h = Math.floor(total / 60);
-  return h ? `${h}h ${total % 60}m` : `${total}m`;
+  if (!mins) return '0m';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h === 0) return `${m}m`;
+  return `${h}h ${m}m`;
 };
-
-function Badge({ value }) {
-  if (!value) return null;
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${BADGE[value] || 'bg-gray-500/10 text-gray-500'}`}>{value.replace(/_/g, ' ')}</span>;
-}
-
-const Empty = ({ children }) => <p className="py-10 text-center text-sm text-gray-500">{children}</p>;
 
 export default function KPIDrawer({ type, entityId, onClose, rankingsData }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('overview');
+
   const token = localStorage.getItem('token');
   const isTeam = type === 'team';
 
   useEffect(() => {
     if (!entityId) return;
-    let stale = false;
     setLoading(true);
-    setData(null);
-    axios.get(`${API_URL}/analytics/${isTeam ? 'teams' : 'engineers'}/${entityId}/history`, { headers: { Authorization: `Bearer ${token}` } })
-      .then((res) => !stale && setData(res.data))
-      .catch((err) => console.error('History load failed:', err))
-      .finally(() => !stale && setLoading(false));
-    return () => { stale = true; };
+    const endpoint = isTeam
+      ? `${API_URL}/analytics/teams/${entityId}/history`
+      : `${API_URL}/analytics/engineers/${entityId}/history`;
+
+    axios.get(endpoint, { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => setData(res.data))
+      .catch(err => console.error('History load failed:', err))
+      .finally(() => setLoading(false));
   }, [entityId, isTeam, token]);
 
+  // Close on ESC
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const listed = (rankingsData || []).find((r) => r.id === entityId);
-  const profile = (isTeam ? data?.team : data?.engineer) || listed || {};
-  const m = data?.metrics || {};
+  const profile = isTeam ? data?.team : data?.engineer;
+  const metrics = data?.metrics;
+  const displayName = isTeam ? profile?.name : profile?.name;
 
-  const ranked = [...(rankingsData || [])].sort((a, b) => resolvedOf(b) - resolvedOf(a)).map((r, i) => ({ ...r, rank: i + 1 }));
-  const shown = ranked.filter((r) => r.rank <= 10 || r.id === entityId);
-  const max = Math.max(1, ...ranked.map(resolvedOf));
-  const position = ranked.find((r) => r.id === entityId)?.rank;
+  // Rankings data for the chart
+  const chartData = useMemo(() => {
+    if (!rankingsData) return [];
+    return rankingsData.slice(0, 10).map((item, idx) => ({
+      name: item.name,
+      resolved: item.resolved || item.resolved_count || 0,
+      sla: item.sla_compliance_pct || item.sla_compliance || 0,
+      avg: item.avg_resolution_hours || 0,
+      isCurrent: item.id === entityId,
+      rank: idx + 1,
+    }));
+  }, [rankingsData, entityId]);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-gray-900/50 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={profile.name || 'Details'} className="flex h-full w-full max-w-2xl flex-col bg-gray-50 shadow-2xl dark:bg-gray-900">
-        <header className="shrink-0 border-b border-gray-200 bg-white px-6 pt-5 dark:border-gray-700 dark:bg-gray-800">
-          <div className="flex items-start gap-4">
-            <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg font-semibold text-white">
-              {(profile.name || '?').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')}
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-xl font-semibold text-gray-900 dark:text-white">{profile.name || 'Loading...'}</h2>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500">
-                {isTeam ? (
-                  <>
-                    {profile.lead_name && <span className="flex items-center gap-1"><Crown size={13} className="text-amber-500" />{profile.lead_name}</span>}
-                    <span>{profile.member_count ?? 0} members</span>
-                  </>
-                ) : (
-                  <>
-                    {profile.email && <span className="flex items-center gap-1"><Mail size={13} />{profile.email}</span>}
-                    {profile.region && <span className="flex items-center gap-1"><MapPin size={13} />{profile.region}</span>}
-                  </>
-                )}
-                {position && <span>Ranked {position} of {ranked.length}</span>}
+    <div className="fixed inset-0 bg-black/60 z-50 flex justify-end backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="w-full max-w-3xl h-full flex flex-col bg-white dark:bg-gray-900 shadow-2xl">
+
+        {/* HEADER */}
+        <div className="shrink-0 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+          <div className="p-5 flex justify-between items-start gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-white font-bold text-lg shrink-0 ${
+                isTeam ? 'bg-gradient-to-br from-purple-500 to-indigo-600' : 'bg-gradient-to-br from-blue-500 to-indigo-600'
+              }`}>
+                {isTeam ? <Users size={26} /> : <User size={26} />}
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white truncate">{displayName || 'Loading...'}</h2>
+                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                  {isTeam ? (
+                    <>
+                      {profile?.lead_name && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-500/10 text-yellow-600">
+                          <Crown size={11} /> Lead: {profile.lead_name}
+                        </span>
+                      )}
+                      <span className="text-xs text-gray-500">{profile?.member_count || 0} members</span>
+                    </>
+                  ) : (
+                    <>
+                      {profile?.email && (
+                        <span className="inline-flex items-center gap-1 text-xs text-gray-500">
+                          <Mail size={11} /> {profile.email}
+                        </span>
+                      )}
+                      {profile?.region && (
+                        <span className="inline-flex items-center gap-1 text-xs text-gray-500">
+                          <MapPin size={11} /> {profile.region}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
             </div>
-            <button onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"><X size={20} /></button>
+            <button onClick={onClose} aria-label="Close" className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <X size={20} />
+            </button>
           </div>
-          <nav className="mt-4 flex gap-5">
-            {TABS.map(([id, label]) => (
-              <button key={id} onClick={() => setTab(id)} className={`border-b-2 pb-3 text-sm font-medium ${tab === id ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-white'}`}>{label}</button>
-            ))}
-          </nav>
-        </header>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
-          {loading ? <Empty>Loading history...</Empty> : !data ? <Empty>Couldn’t load this record. Close the panel and try again.</Empty> : (
+          {/* TABS */}
+          <div className="flex px-5 gap-1">
+            {TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className={`flex items-center gap-2 px-3 py-3 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === id
+                    ? 'border-indigo-500 text-indigo-500'
+                    : 'border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                }`}
+              >
+                <Icon size={14} /> {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* BODY */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-5">
+          {loading ? (
+            <div className="flex items-center justify-center py-20 text-gray-500">
+              <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mr-3"></div>
+              Loading history...
+            </div>
+          ) : !data ? (
+            <div className="text-center py-12 text-gray-500">Failed to load data.</div>
+          ) : (
             <>
-              {tab === 'overview' && (
-                <>
-                  <Panel className="p-5">
-                    <p className="mb-3 text-sm text-gray-500">SLA compliance, target 90%</p>
-                    <SlaBar value={m.resolved_count ? m.sla_compliance_pct : null} large />
-                  </Panel>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {[
-                      ['Total tickets', m.total_tickets, Ticket, 'bg-indigo-500/10 text-indigo-500'],
-                      ['Resolved', m.resolved_count, CheckCircle2, 'bg-emerald-500/10 text-emerald-500'],
-                      ['Active', m.active_count, Activity, 'bg-blue-500/10 text-blue-500'],
-                      ['Pended', m.pended_count, PauseCircle, 'bg-amber-500/10 text-amber-500'],
-                      ['SLA breaches', m.sla_breaches, AlertTriangle, 'bg-red-500/10 text-red-500'],
-                      ['Avg resolution', formatDuration(m.avg_resolution_minutes), Clock, 'bg-violet-500/10 text-violet-500'],
-                    ].map(([label, value, Icon, tint]) => (
-                      <Panel key={label} className="p-4">
-                        <span className={`inline-block rounded-xl p-2 ${tint}`}><Icon size={16} /></span>
-                        <p className="mt-3 text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">{value ?? 0}</p>
-                        <p className="text-sm text-gray-500">{label}</p>
-                      </Panel>
-                    ))}
+              {activeTab === 'overview' && (
+                <div className="space-y-5">
+                  {/* Stat grid */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <StatBox label="Resolved" value={metrics.resolved_count} icon={CheckCircle} color="text-emerald-500 bg-emerald-500/10" />
+                    <StatBox label="Pended" value={metrics.pended_count} icon={Clock} color="text-orange-500 bg-orange-500/10" />
+                    <StatBox label="Active" value={metrics.active_count} icon={Activity} color="text-blue-500 bg-blue-500/10" />
+                    <StatBox label="SLA Breaches" value={metrics.sla_breaches} icon={AlertTriangle} color="text-red-500 bg-red-500/10" />
                   </div>
-                </>
+
+                  {/* Detail stats */}
+                  <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-4 space-y-3">
+                    <h3 className="font-bold text-sm text-gray-900 dark:text-white">Performance</h3>
+                    <Row label="Total Tickets" value={metrics.total_tickets} />
+                    <Row
+                      label="SLA Compliance"
+                      value={`${metrics.sla_compliance_pct}%`}
+                      valueClass={
+                        metrics.sla_compliance_pct >= 90 ? 'text-emerald-500' :
+                        metrics.sla_compliance_pct >= 75 ? 'text-orange-500' : 'text-red-500'
+                      }
+                    />
+                    <Row label="Avg Resolution Time" value={formatDuration(metrics.avg_resolution_minutes)} />
+                  </div>
+                </div>
               )}
 
-              {tab === 'jobs' && [['Resolved', data.resolved_tickets], ['Pended', data.pended_tickets], ['Active', data.active_tickets]].map(([title, tickets = []]) => (
-                <Panel key={title} className="overflow-hidden">
-                  <details open className="group">
-                    <summary className="flex cursor-pointer list-none items-center justify-between p-4 text-sm font-semibold text-gray-900 dark:text-white">
-                      {title} ({tickets.length})
-                      <ChevronDown size={16} className="text-gray-400 group-open:rotate-180" />
-                    </summary>
-                    <div className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-700 dark:border-gray-700">
-                      {tickets.length === 0 && <p className="p-4 text-sm text-gray-500">No tickets here.</p>}
-                      {tickets.map((t) => (
-                        <div key={t.id} className="p-4">
-                          <div className="flex items-start justify-between gap-3">
-                            <p className="text-sm font-medium text-gray-900 dark:text-white">{t.title}</p>
-                            <Badge value={t.status} />
-                          </div>
-                          <p className="mt-1 truncate text-sm text-gray-500">{t.description}</p>
-                          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-gray-500">
-                            <Badge value={t.severity} />
-                            <span>{t.region}</span>
-                            <span>{formatDate(t.created_at)}</span>
-                            {t.sla_breached && <span className="font-semibold text-red-600">SLA breached</span>}
+              {activeTab === 'jobs' && (
+                <div className="space-y-4">
+                  <JobSection title={`Resolved (${data.resolved_tickets.length})`} tickets={data.resolved_tickets} defaultOpen />
+                  <JobSection title={`Pended (${data.pended_tickets.length})`} tickets={data.pended_tickets} defaultOpen />
+                  {data.active_tickets.length > 0 && (
+                    <JobSection title={`Active (${data.active_tickets.length})`} tickets={data.active_tickets} defaultOpen />
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'history' && (
+                <div className="space-y-3">
+                  {data.events.length === 0 ? (
+                    <div className="text-center py-12 text-gray-500">No history events yet.</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {data.events.map((e) => (
+                        <div key={e.id} className="flex items-start gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50">
+                          <span className="p-1.5 rounded-md bg-indigo-500/10 text-indigo-500 mt-0.5 shrink-0">
+                            <History size={13} />
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-gray-900 dark:text-white capitalize">
+                              {e.event_type.replace(/_/g, ' ')}
+                            </p>
+                            <p className="text-xs text-gray-500 mt-0.5">{formatDate(e.timestamp)}</p>
                           </div>
                         </div>
                       ))}
                     </div>
-                  </details>
-                </Panel>
-              ))}
+                  )}
+                </div>
+              )}
 
-              {tab === 'history' && (!data.events?.length ? <Empty>No history events yet.</Empty> : (
-                <ol className="ml-2 border-l border-gray-200 dark:border-gray-700">
-                  {data.events.map((e) => (
-                    <li key={e.id} className="relative pb-5 pl-5">
-                      <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-indigo-500" />
-                      <p className="text-sm font-medium capitalize text-gray-900 dark:text-white">{e.event_type.replace(/_/g, ' ')}</p>
-                      <p className="text-xs text-gray-500">{formatDate(e.timestamp)}</p>
-                    </li>
-                  ))}
-                </ol>
-              ))}
+              {activeTab === 'rankings' && (
+                <div className="space-y-4">
+                  <div>
+                    <h3 className="font-bold text-gray-900 dark:text-white mb-1">
+                      Top 10 {isTeam ? 'Teams' : 'Engineers'} by Resolved
+                    </h3>
+                    <p className="text-xs text-gray-500 mb-4">
+                      Your current {isTeam ? 'team' : 'engineer'} is highlighted in blue.
+                    </p>
 
-              {tab === 'rankings' && (
-                <Panel className="divide-y divide-gray-100 dark:divide-gray-700">
-                  {shown.map((r) => (
-                    <div key={r.id} className={`flex items-center gap-4 px-4 py-3 text-sm ${r.id === entityId ? 'bg-indigo-50 dark:bg-indigo-500/10' : ''}`}>
-                      <span className="w-6 tabular-nums text-gray-400">{r.rank}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex justify-between gap-2 text-gray-900 dark:text-white">
-                          <span className="truncate font-medium">{r.name}</span>
-                          <span className="tabular-nums">{resolvedOf(r)} resolved</span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700">
-                          <div className="h-full rounded-full bg-indigo-500" style={{ width: `${(resolvedOf(r) / max) * 100}%` }} />
-                        </div>
-                      </div>
-                      <div className="w-36"><SlaBar value={resolvedOf(r) ? slaOf(r) : null} /></div>
+                    <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-4">
+                      <ResponsiveContainer width="100%" height={Math.max(220, chartData.length * 40)}>
+                        <BarChart
+                          data={chartData}
+                          layout="vertical"
+                          margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e5e7eb" />
+                          <XAxis type="number" tick={{ fontSize: 11 }} />
+                          <YAxis
+                            type="category"
+                            dataKey="name"
+                            width={140}
+                            tick={{ fontSize: 11 }}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: '#1f2937',
+                              border: '1px solid #374151',
+                              color: '#fff',
+                              borderRadius: '8px',
+                              fontSize: '12px',
+                            }}
+                            formatter={(value, name) => {
+                              if (name === 'resolved') return [`${value} tickets`, 'Resolved'];
+                              return [value, name];
+                            }}
+                          />
+                          <Bar dataKey="resolved" radius={[0, 4, 4, 0]} barSize={20}>
+                            {chartData.map((entry) => (
+                              <Cell
+                                key={entry.name}
+                                fill={entry.isCurrent ? '#4f46e5' : '#c7d2fe'}
+                              />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
                     </div>
-                  ))}
-                </Panel>
+
+                    {/* SLA comparison bars */}
+                    <h3 className="font-bold text-gray-900 dark:text-white mt-8 mb-4">
+                      SLA Compliance — Top 10
+                    </h3>
+                    <div className="space-y-2">
+                      {chartData.map((item) => (
+                        <div key={item.name} className="flex items-center gap-3 text-sm">
+                          <span className="w-6 h-6 rounded-full bg-gray-100 dark:bg-gray-700 text-xs font-bold flex items-center justify-center text-gray-500 shrink-0">
+                            {item.rank}
+                          </span>
+                          <span className={`w-32 truncate ${item.isCurrent ? 'font-bold text-indigo-500' : 'text-gray-700 dark:text-gray-300'}`}>
+                            {item.name}
+                          </span>
+                          <div className="flex-1 h-2 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                item.isCurrent ? 'bg-indigo-500' :
+                                item.sla >= 90 ? 'bg-emerald-500' :
+                                item.sla >= 75 ? 'bg-orange-500' : 'bg-red-500'
+                              }`}
+                              style={{ width: `${item.sla}%` }}
+                            />
+                          </div>
+                          <span className="w-12 text-right text-xs font-bold tabular-nums">{item.sla}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               )}
             </>
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ─── Small helpers ─── */
+function StatBox({ label, value, icon: Icon, color }) {
+  return (
+    <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5">
+      <div className="flex items-center gap-2 mb-1">
+        <span className={`p-1.5 rounded-md ${color}`}><Icon size={14} /></span>
+        <p className="text-xs font-medium text-gray-500">{label}</p>
+      </div>
+      <p className="text-2xl font-bold text-gray-900 dark:text-white tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function Row({ label, value, valueClass = '' }) {
+  return (
+    <div className="flex justify-between items-center text-sm">
+      <span className="text-gray-500">{label}</span>
+      <span className={`font-bold tabular-nums ${valueClass || 'text-gray-900 dark:text-white'}`}>{value}</span>
+    </div>
+  );
+}
+
+function JobSection({ title, tickets, defaultOpen }) {
+  const [open, setOpen] = useState(!!defaultOpen);
+  return (
+    <div className="rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800"
+      >
+        <span className="font-bold text-sm text-gray-900 dark:text-white">{title}</span>
+        <ChevronRight size={16} className={`text-gray-400 transition-transform ${open ? 'rotate-90' : ''}`} />
+      </button>
+      {open && (
+        <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          {tickets.length === 0 ? (
+            <p className="text-sm text-gray-400 italic p-4">No tickets</p>
+          ) : tickets.map(t => (
+            <div key={t.id} className="p-3 hover:bg-gray-50 dark:hover:bg-gray-800/50">
+              <div className="flex justify-between items-start gap-2 mb-1">
+                <p className="font-semibold text-sm text-gray-900 dark:text-white truncate">{t.title}</p>
+                <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${STATUS_COLORS[t.status] || 'bg-gray-500/10 text-gray-600'}`}>
+                  {t.status.replace('_', ' ')}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 truncate mb-2">{t.description}</p>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${SEVERITY_COLORS[t.severity] || 'bg-gray-500/10 text-gray-600'}`}>
+                  {t.severity}
+                </span>
+                <span className="text-gray-500">{t.region}</span>
+                <span className="text-gray-400">·</span>
+                <span className="text-gray-500">{formatDate(t.created_at)}</span>
+                {t.sla_breached && (
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-600">SLA BREACH</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
