@@ -49,6 +49,53 @@ function Badge({ value }) {
 
 const Empty = ({ children }) => <p className="py-10 text-center text-sm text-gray-500">{children}</p>;
 
+// Horizontal bar chart: full bar = resolved, darker inner bar = resolved within SLA
+function RankChart({ rows, currentId, title }) {
+  const max = Math.max(1, ...rows.map(resolvedOf));
+  const rough = max / 5;
+  const unit = 10 ** Math.floor(Math.log10(rough));
+  const step = Math.max(1, [1, 2, 5, 10].find((n) => n * unit >= rough) * unit);
+  const top = Math.ceil((max * 1.1) / step) * step;
+  const ticks = Array.from({ length: top / step + 1 }, (_, i) => i * step);
+  const pct = (n) => `${(n / top) * 100}%`;
+
+  return (
+    <Panel className="p-5">
+      <h3 className="mb-4 font-semibold text-gray-900 dark:text-white">{title}</h3>
+      {rows.map((r) => {
+        const total = resolvedOf(r);
+        const met = Math.round((total * slaOf(r)) / 100);
+        const me = r.id === currentId;
+        return (
+          <div key={r.id} className="flex items-center gap-3 text-xs">
+            <span title={r.name} className={`w-32 shrink-0 truncate text-right ${me ? 'font-bold text-rose-600' : 'font-medium text-gray-700 dark:text-gray-300'}`}>{r.name}</span>
+            <div className="relative h-8 flex-1">
+              {ticks.map((t) => <span key={t} className="absolute inset-y-0 border-l border-gray-200 dark:border-gray-700" style={{ left: pct(t) }} />)}
+              <div className={`absolute inset-y-1.5 left-0 ${me ? 'bg-rose-300' : 'bg-indigo-300'}`} style={{ width: pct(total) }} title={`${total} resolved`} />
+              <div className={`absolute inset-y-1.5 left-0 flex items-center justify-end overflow-hidden pr-1.5 font-semibold text-white ${me ? 'bg-rose-600' : 'bg-indigo-600'}`} style={{ width: pct(met) }} title={`${met} within SLA`}>
+                {met > 0 && met}
+              </div>
+              <span className="absolute top-1/2 -translate-y-1/2 pl-1.5 font-bold tabular-nums text-gray-900 dark:text-white" style={{ left: pct(total) }}>{total}</span>
+            </div>
+          </div>
+        );
+      })}
+      <div className="flex gap-3 text-xs text-gray-500">
+        <span className="w-32 shrink-0" />
+        <div className="relative h-5 flex-1">
+          {ticks.map((t) => <span key={t} className="absolute -translate-x-1/2 pt-1" style={{ left: pct(t) }}>{t}</span>)}
+        </div>
+      </div>
+      <div className="mt-3 flex justify-center gap-5 text-xs text-gray-500">
+        {[['bg-indigo-300', 'Resolved'], ['bg-indigo-600', 'Within SLA']].map(([color, label]) => (
+          <span key={label} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 ${color}`} />{label}</span>
+        ))}
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 bg-rose-600" />Selected</span>
+      </div>
+    </Panel>
+  );
+}
+
 export default function KPIDrawer({ type, entityId, onClose, rankingsData }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -80,7 +127,6 @@ export default function KPIDrawer({ type, entityId, onClose, rankingsData }) {
 
   const ranked = [...(rankingsData || [])].sort((a, b) => resolvedOf(b) - resolvedOf(a)).map((r, i) => ({ ...r, rank: i + 1 }));
   const shown = ranked.filter((r) => r.rank <= 10 || r.id === entityId);
-  const max = Math.max(1, ...ranked.map(resolvedOf));
   const position = ranked.find((r) => r.id === entityId)?.rank;
 
   return (
@@ -186,25 +232,7 @@ export default function KPIDrawer({ type, entityId, onClose, rankingsData }) {
                 </ol>
               ))}
 
-              {tab === 'rankings' && (
-                <Panel className="divide-y divide-gray-100 dark:divide-gray-700">
-                  {shown.map((r) => (
-                    <div key={r.id} className={`flex items-center gap-4 px-4 py-3 text-sm ${r.id === entityId ? 'bg-indigo-50 dark:bg-indigo-500/10' : ''}`}>
-                      <span className="w-6 tabular-nums text-gray-400">{r.rank}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex justify-between gap-2 text-gray-900 dark:text-white">
-                          <span className="truncate font-medium">{r.name}</span>
-                          <span className="tabular-nums">{resolvedOf(r)} resolved</span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700">
-                          <div className="h-full rounded-full bg-indigo-500" style={{ width: `${(resolvedOf(r) / max) * 100}%` }} />
-                        </div>
-                      </div>
-                      <div className="w-36"><SlaBar value={resolvedOf(r) ? slaOf(r) : null} /></div>
-                    </div>
-                  ))}
-                </Panel>
-              )}
+              {tab === 'rankings' && <RankChart rows={shown} currentId={entityId} title={`${isTeam ? 'Teams' : 'Engineers'} by tickets resolved`} />}
             </>
           )}
         </div>

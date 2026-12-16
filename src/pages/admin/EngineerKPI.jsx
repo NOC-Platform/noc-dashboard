@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Users, CheckCircle2, ShieldCheck, Clock, Search, ChevronRight, Trophy } from 'lucide-react';
+import { Users, CheckCircle2, ShieldCheck, Clock, Search, Trophy } from 'lucide-react';
 import { useTerminology } from '../../TerminologyContext';
 import KPIDrawer from './KPIDrawer';
 
@@ -15,18 +15,6 @@ const slaOf = (e) => e.sla_compliance_pct ?? e.sla_compliance ?? 0;
 const timeOf = (e) => (resolvedOf(e) ? `${e.avg_resolution_hours ?? '—'}h` : '—');
 const initials = (name) => (name || '?').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 const slaBadge = (e) => (!resolvedOf(e) ? 'bg-gray-500/10 text-gray-500' : slaOf(e) >= 90 ? 'bg-emerald-500/10 text-emerald-600' : slaOf(e) >= 75 ? 'bg-amber-500/10 text-amber-600' : 'bg-red-500/10 text-red-600');
-
-function Person({ e }) {
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-xs font-semibold text-indigo-500">{initials(e.name)}</span>
-      <div className="min-w-0">
-        <p className="truncate font-semibold text-gray-900 dark:text-white">{e.name}</p>
-        <p className="truncate text-xs text-gray-500">{e.email}</p>
-      </div>
-    </div>
-  );
-}
 
 export default function EngineerKPI() {
   const { tp } = useTerminology();
@@ -87,7 +75,6 @@ export default function EngineerKPI() {
     ['SLA compliance', total ? `${Math.round(weighted(slaOf))}%` : '—', ShieldCheck, 'bg-emerald-500/10 text-emerald-500'],
     ['Avg resolution', total ? `${weighted((e) => e.avg_resolution_hours || 0).toFixed(1)}h` : '—', Clock, 'bg-amber-500/10 text-amber-500'],
   ];
-  const podium = rows.filter((e) => resolvedOf(e) > 0).slice(0, 3);
   const medals = ['text-amber-500', 'text-slate-400', 'text-orange-600'];
 
   return (
@@ -100,14 +87,12 @@ export default function EngineerKPI() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cards.map(([label, value, Icon, tint]) => (
-          <div key={label} className={`${CARD} p-5`}>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
-              <span className={`rounded-xl p-2 ${tint}`}><Icon size={18} /></span>
-            </div>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{value}</p>
+          <div key={label} className={`${CARD} flex items-center gap-3 px-4 py-3`}>
+            <span className={`rounded-xl p-2 ${tint}`}><Icon size={16} /></span>
+            <p className="flex-1 text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
+            <p className="text-xl font-bold tabular-nums text-gray-900 dark:text-white">{value}</p>
           </div>
         ))}
       </div>
@@ -128,44 +113,32 @@ export default function EngineerKPI() {
         </select>
       </div>
 
-      {podium.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-3">
-          {podium.map((e, i) => (
-            <button key={e.id} onClick={() => setSelectedId(e.id)} className={`${CARD} p-5 text-left hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500`}>
-              <div className="flex items-start justify-between gap-2">
-                <Person e={e} />
-                <span className={`flex items-center gap-1 text-sm font-semibold ${medals[i]}`}><Trophy size={16} />{i + 1}</span>
+      {rows.length === 0 ? (
+        <div className={`${CARD} p-12 text-center text-gray-500`}>No matches. Clear the search or choose another region.</div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          {rows.map((e, i) => (
+            <button key={e.id} onClick={() => setSelectedId(e.id)} className={`${CARD} flex min-w-0 flex-col items-center p-4 text-center hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500`}>
+              <span className={`flex items-center gap-1 self-start text-sm font-semibold ${resolvedOf(e) ? medals[i] || 'text-gray-400' : 'text-gray-400'}`}>
+                {i < 3 && resolvedOf(e) > 0 && <Trophy size={14} />}#{i + 1}
+              </span>
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-500/10 text-sm font-semibold text-indigo-500">{initials(e.name)}</span>
+              <p className="mt-2 w-full truncate font-semibold text-gray-900 dark:text-white" title={e.name}>{e.name}</p>
+              <p className="w-full truncate text-xs text-gray-500" title={e.email}>{e.email}</p>
+              <p className="mt-1 text-xs text-gray-500">{e.region || 'No region'}</p>
+              <div className="mt-3 grid w-full grid-cols-2 border-t border-gray-100 pt-3 dark:border-gray-700">
+                {[['Resolved', resolvedOf(e)], ['Avg time', timeOf(e)]].map(([label, value]) => (
+                  <div key={label}>
+                    <p className="text-lg font-bold tabular-nums text-gray-900 dark:text-white">{value}</p>
+                    <p className="text-xs text-gray-500">{label}</p>
+                  </div>
+                ))}
               </div>
-              <div className="mt-4 flex items-end justify-between">
-                <p className="text-sm text-gray-500"><span className="text-2xl font-bold text-gray-900 dark:text-white">{resolvedOf(e)}</span> resolved</p>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${slaBadge(e)}`}>{slaOf(e)}% SLA</span>
-              </div>
+              <span className={`mt-3 rounded-full px-2.5 py-1 text-xs font-semibold ${slaBadge(e)}`}>{resolvedOf(e) ? `${slaOf(e)}% SLA` : 'No SLA data'}</span>
             </button>
           ))}
         </div>
       )}
-
-      <div className={`${CARD} overflow-x-auto`}>
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="border-b border-gray-200 text-xs uppercase text-gray-500 dark:border-gray-700">
-            <tr>{['#', 'Name', 'Region', 'Resolved', 'Avg time', 'SLA', ''].map((h, i) => <th key={i} className="px-5 py-3.5 font-semibold">{h}</th>)}</tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100 text-gray-600 dark:divide-gray-700 dark:text-gray-300">
-            {rows.length === 0 && <tr><td colSpan={7} className="py-12 text-center text-gray-500">No matches. Clear the search or choose another region.</td></tr>}
-            {rows.map((e, i) => (
-              <tr key={e.id} tabIndex={0} onClick={() => setSelectedId(e.id)} onKeyDown={(ev) => ev.key === 'Enter' && setSelectedId(e.id)} className="cursor-pointer hover:bg-indigo-50/60 focus:bg-indigo-50 focus:outline-none dark:hover:bg-gray-700/50 dark:focus:bg-gray-700">
-                <td className="px-5 py-3.5 tabular-nums text-gray-400">{i + 1}</td>
-                <td className="px-5 py-3.5"><Person e={e} /></td>
-                <td className="px-5 py-3.5">{e.region || '—'}</td>
-                <td className="px-5 py-3.5 font-semibold tabular-nums">{resolvedOf(e)}</td>
-                <td className="px-5 py-3.5 tabular-nums">{timeOf(e)}</td>
-                <td className="px-5 py-3.5"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${slaBadge(e)}`}>{resolvedOf(e) ? `${slaOf(e)}%` : '—'}</span></td>
-                <td className="pr-4"><ChevronRight size={16} className="text-gray-400" /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
 
       {selectedId && <KPIDrawer type="engineer" entityId={selectedId} onClose={() => setSelectedId(null)} rankingsData={engineers} />}
     </div>
