@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { Search, Clock, AlertTriangle, ArrowUpRight, UserMinus, Users, X } from 'lucide-react';
 import DispatcherTicketModal from '../../components/DispatcherTicketModal';
+import { assignTicket } from '../../lib/ticketActions';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const REFRESH_MS = 5000;
@@ -34,13 +35,11 @@ const timeElapsed = (createdAt) => {
   return `${Math.floor(mins / 1440)}d ago`;
 };
 
-const parseAssignValue = (value) => {
-  if (!value) return {};
-  const sep = value.indexOf(':');
-  if (sep === -1) return { technician_id: value };
-  const type = value.slice(0, sep);
-  const id = value.slice(sep + 1);
-  return type === 'team' ? { team_id: id } : { technician_id: id };
+const extractError = (err, fallback) => {
+  const detail = err?.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
+  return fallback;
 };
 
 const CONTROL = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white';
@@ -104,8 +103,24 @@ export default function DispatcherJobs() {
         await fetchData();
       } catch (err) {
         console.error(err);
-        const detail = err.response?.data?.detail;
-        setError(typeof detail === 'string' ? detail : `Couldn’t ${action} the ticket. Try again.`);
+        setError(extractError(err, `Couldn’t ${action} the ticket. Try again.`));
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fetchData]
+  );
+
+  const handleAssign = useCallback(
+    async (ticketId, value) => {
+      setBusyId(ticketId);
+      setError('');
+      try {
+        await assignTicket(ticketId, value);
+        await fetchData();
+      } catch (err) {
+        console.error(err);
+        setError(extractError(err, 'Couldn’t assign the ticket. Try again.'));
       } finally {
         setBusyId(null);
       }
@@ -242,18 +257,20 @@ export default function DispatcherJobs() {
                       <select
                         value=""
                         disabled={busy}
-                        onChange={(e) => e.target.value && runAction(t.id, 'assign', parseAssignValue(e.target.value))}
+                        onChange={(e) => e.target.value && handleAssign(t.id, e.target.value)}
                         aria-label={`Assign engineer to ${t.title}`}
                         className="w-40 rounded-md bg-blue-600 px-2 py-1.5 text-xs font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-blue-300 disabled:opacity-50"
                       >
                         <option value="" disabled>{busy ? 'Working…' : 'Assign…'}</option>
-                        {teams.length > 0 && (
+                        {teams.filter((tm) => tm.is_active !== false).length > 0 && (
                           <optgroup label="Teams">
-                            {teams.map((tm) => (
-                              <option key={tm.id} value={`team:${tm.id}`} className="bg-white text-slate-900">
-                                {tm.name}
-                              </option>
-                            ))}
+                            {teams
+                              .filter((tm) => tm.is_active !== false)
+                              .map((tm) => (
+                                <option key={tm.id} value={`team:${tm.id}`} className="bg-white text-slate-900">
+                                  {tm.name}
+                                </option>
+                              ))}
                           </optgroup>
                         )}
                         <optgroup label="Engineers">
@@ -300,7 +317,7 @@ export default function DispatcherJobs() {
           teams={teams}
           busy={busyId === selectedTicket.id}
           onClose={() => setSelectedTicketId(null)}
-          onAssign={(id, value) => runAction(id, 'assign', parseAssignValue(value))}
+          onAssign={(id, value) => handleAssign(id, value)}
           onUnassign={(id) => runAction(id, 'unassign')}
           onEscalate={(id) => runAction(id, 'escalate')}
         />

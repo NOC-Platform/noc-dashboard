@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Clock, Search, X, Inbox, WifiOff, AlertCircle, MapPin } from 'lucide-react';
 import { useTerminology } from './TerminologyContext';
 import DispatcherTicketModal from './components/DispatcherTicketModal';
+import { assignTicket } from './lib/ticketActions';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const POLL_MS = 5000;
@@ -19,9 +20,9 @@ const REGIONS = [
 
 const SEVERITIES = {
   disaster: { label: 'Disaster', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/15 dark:text-red-400 dark:ring-red-500/30' },
-  high:     { label: 'High',     dot: 'bg-orange-500', badge: 'bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-400 dark:ring-orange-500/30' },
-  average:  { label: 'Average',  dot: 'bg-yellow-500', badge: 'bg-yellow-50 text-yellow-700 ring-yellow-200 dark:bg-yellow-500/15 dark:text-yellow-400 dark:ring-yellow-500/30' },
-  warning:  { label: 'Warning',  dot: 'bg-blue-500', badge: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/15 dark:text-blue-400 dark:ring-blue-500/30' },
+  high: { label: 'High', dot: 'bg-orange-500', badge: 'bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-400 dark:ring-orange-500/30' },
+  average: { label: 'Average', dot: 'bg-yellow-500', badge: 'bg-yellow-50 text-yellow-700 ring-yellow-200 dark:bg-yellow-500/15 dark:text-yellow-400 dark:ring-yellow-500/30' },
+  warning: { label: 'Warning', dot: 'bg-blue-500', badge: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/15 dark:text-blue-400 dark:ring-blue-500/30' },
 };
 
 const severityKey = (s) => { const k = s?.toLowerCase(); return SEVERITIES[k] ? k : 'warning'; };
@@ -285,18 +286,20 @@ export default function ActiveJobs() {
 
   const handleAssign = async (ticketId, value) => {
     if (!value) return;
-    const sep = value.indexOf(':');
-    const type = value.slice(0, sep);
-    const id = value.slice(sep + 1);
-    const body = type === 'team' ? { team_id: id } : { technician_id: id };
-
     setError('');
     setBusy(ticketId, true);
     try {
-      await axios.post(`${API_URL}/tickets/${ticketId}/assign`, body, authConfig);
+      await assignTicket(ticketId, value);
       await fetchData(controllerRef.current?.signal);
     } catch (err) {
-      setError(err.response?.data?.detail || 'Assignment failed. Please try again.');
+      const detail = err.response?.data?.detail;
+      setError(
+        typeof detail === 'string'
+          ? detail
+          : Array.isArray(detail)
+            ? detail[0]?.msg || 'Assignment failed. Please try again.'
+            : 'Assignment failed. Please try again.'
+      );
     } finally {
       setBusy(ticketId, false);
     }

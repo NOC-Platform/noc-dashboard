@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { Search, CheckCircle } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useTerminology } from './TerminologyContext';
 import DispatcherTicketModal from './components/DispatcherTicketModal';
+import { assignTicket } from './lib/ticketActions';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
@@ -11,6 +12,13 @@ const ALL_REGIONS = [
   'Greater Accra', 'North East', 'Northern', 'Oti', 'Savannah',
   'Upper East', 'Upper West', 'Volta', 'Western', 'Western North'
 ];
+
+const extractError = (err, fallback) => {
+  const detail = err?.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
+  return fallback;
+};
 
 export default function ClosedJobs() {
   const { t, tp } = useTerminology();
@@ -65,7 +73,6 @@ export default function ClosedJobs() {
     ? tickets.find((t) => String(t.id) === String(selectedTicketId)) || null
     : null;
 
-  // Reopen actions are unusual for closed jobs; keep the modal read-only
   const runAction = async (ticketId, action, body = {}) => {
     setBusyId(ticketId);
     setError('');
@@ -77,7 +84,20 @@ export default function ClosedJobs() {
       );
       await fetchData();
     } catch (err) {
-      setError(err.response?.data?.detail || 'Action failed. Try again.');
+      setError(extractError(err, 'Action failed. Try again.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAssign = async (ticketId, value) => {
+    setBusyId(ticketId);
+    setError('');
+    try {
+      await assignTicket(ticketId, value);
+      await fetchData();
+    } catch (err) {
+      setError(extractError(err, 'Assignment failed. Try again.'));
     } finally {
       setBusyId(null);
     }
@@ -185,21 +205,11 @@ export default function ClosedJobs() {
           teams={teams}
           busy={busyId === selectedTicket.id}
           onClose={() => setSelectedTicketId(null)}
-          onAssign={(id, value) => runAction(id, 'assign', parseAssignValue(value))}
+          onAssign={(id, value) => handleAssign(id, value)}
           onUnassign={(id) => runAction(id, 'unassign')}
           onEscalate={(id) => runAction(id, 'escalate')}
         />
       )}
     </div>
   );
-}
-
-// Turns 'team:123' / 'tech:456' into the proper request body for /assign
-function parseAssignValue(value) {
-  if (!value) return {};
-  const sep = value.indexOf(':');
-  if (sep === -1) return { technician_id: value };
-  const type = value.slice(0, sep);
-  const id = value.slice(sep + 1);
-  return type === 'team' ? { team_id: id } : { technician_id: id };
 }
