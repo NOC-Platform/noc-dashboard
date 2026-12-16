@@ -63,10 +63,11 @@ const initialsOf = (name = '') =>
 
 const actionTone = (action = '') => {
   const a = action.toLowerCase();
-  if (/(delete|remove|cancel|reject|deactivate|fail)/.test(a)) return 'bg-rose-500';
-  if (/(create|add|assign|approve|register|complete|resolve)/.test(a)) return 'bg-emerald-500';
-  if (/(update|edit|change|reassign|reset|modify)/.test(a)) return 'bg-amber-500';
+  if (/(delete|remove|cancel|reject|deactivate|suspend|fail)/.test(a)) return 'bg-rose-500';
+  if (/(create|add|assign|approve|register|complete|resolve|reactivate)/.test(a)) return 'bg-emerald-500';
+  if (/(update|edit|change|reassign|reset|modify|pend|release|escalat)/.test(a)) return 'bg-amber-500';
   if (/(login|logout|auth|session)/.test(a)) return 'bg-sky-500';
+  if (/(export|download)/.test(a)) return 'bg-indigo-500';
   return 'bg-slate-400';
 };
 
@@ -219,7 +220,7 @@ export default function SystemLogs() {
     setEndDate(toInputDate(end));
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     const dataToExport = filteredLogs.map((log) => ({
       Timestamp: new Date(log.timestamp).toLocaleString(),
       'User Name': log.user_name,
@@ -234,6 +235,16 @@ export default function SystemLogs() {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Audit Logs');
     XLSX.writeFile(workbook, `NOC_Audit_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
+
+    try {
+      await axios.post(
+        `${API_URL}/analytics/audit-logs/export`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+    } catch (err) {
+      console.error('Failed to record export audit:', err);
+    }
   };
 
   if (loading) {
