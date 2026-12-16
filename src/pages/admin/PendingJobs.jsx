@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
 import {
   Clock,
@@ -60,6 +60,17 @@ const formatTime = (iso) => {
   });
 };
 
+// "Overdue by 3h" / "Due in 2d"
+const slaText = (iso) => {
+  if (!iso) return null;
+  const diff = new Date(iso).getTime() - Date.now();
+  if (Number.isNaN(diff)) return null;
+  const mins = Math.floor(Math.abs(diff) / 60000);
+  const span =
+    mins < 60 ? `${mins}m` : mins < 1440 ? `${Math.floor(mins / 60)}h` : `${Math.floor(mins / 1440)}d`;
+  return diff < 0 ? `Overdue by ${span}` : `Due in ${span}`;
+};
+
 function LoadingSkeleton() {
   return (
     <div className="divide-y divide-gray-100 dark:divide-gray-700/60" aria-hidden="true">
@@ -92,7 +103,7 @@ function DetailItem({ icon: Icon, label, children, tone = '' }) {
 }
 
 export default function PendingJobs() {
-  const { t, tp } = useTerminology();
+  const { t } = useTerminology();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -105,28 +116,39 @@ export default function PendingJobs() {
 
   const token = localStorage.getItem('token');
 
-  const fetchData = async () => {
+  const inFlight = useRef(false);
+  const dataVersion = useRef(0);
+
+  const fetchData = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const version = dataVersion.current;
     try {
       const res = await axios.get(`${API_URL}/analytics/pending-tickets`, {
         headers: { Authorization: `Bearer ${token}` },
+        timeout: 30000,
       });
-      setTickets(res.data);
+      // Ignore a response requested before a job was released
+      if (version !== dataVersion.current) return;
+      setTickets(Array.isArray(res.data) ? res.data : []);
       setError('');
       setLastUpdated(new Date());
     } catch (err) {
       console.error(err);
       setError('Could not refresh pending jobs. Retrying automatically.');
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, REFRESH_MS); // Auto-refresh
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') fetchData();
+    }, REFRESH_MS); // Auto-refresh
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fetchData]);
 
   const handleRelease = async (ticketId) => {
     setReleasing(ticketId);
@@ -138,6 +160,8 @@ export default function PendingJobs() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setConfirmingId(null);
+      dataVersion.current += 1;
+      setTickets((prev) => prev.filter((ticket) => ticket.id !== ticketId));
       fetchData();
     } catch (err) {
       setReleaseError((prev) => ({
@@ -163,54 +187,29 @@ export default function PendingJobs() {
   const ticketWord = t('tickets', 'ticket').toLowerCase();
 
   return (
-    <div className="flex flex-col h-[calc(100vh-130px)]">
-      {/* Header */}
-      <div className="mb-5 shrink-0 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-{/*         <div>
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-gray-900 dark:text-white">
-            Pending {tp('jobs')}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Waiting on parts, vendor response, or customer action.
-          </p>
-        </div> */}
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 dark:bg-gray-700/60 dark:text-gray-200">
-            {tickets.length} {ticketWord}
-            {tickets.length === 1 ? '' : 's'}
-          </span>
-          {breachedCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 ring-1 ring-inset ring-red-600/20 dark:bg-red-500/10 dark:text-red-400 dark:ring-red-400/20">
-              <TriangleAlert size={14} />
-              {breachedCount} past SLA
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Toolbar */}
-      <div className="mb-4 shrink-0 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${ticketWord}s, regions, technicians`}
-            aria-label={`Search pending ${ticketWord}s`}
-            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
-          />
-        </div>
-
+    <div className="flex h-[calc(100vh-130px)] min-h-[28rem] flex-col">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        {/* Top bar: counts, live status, search */}
+        <div className="flex shrink-0 flex-col gap-3 border-b border-gray-200 p-4 dark:border-gray-700">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700 dark:bg-gray-700/60 dark:text-gray-200">
+                <Inbox size={13} />
+                {tickets.length} pending {ticketWord}
+                {tickets.length === 1 ? '' : 's'}
+              </span>
+              {breachedCount > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 dark:bg-red-500/10 dark:text-red-400">
+                  <TriangleAlert size={13} />
+                  {breachedCount} past SLA
+                </span>
+              )}
+            </div>
         <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
           <span className="relative flex h-2 w-2">
             <span
               className={`absolute inline-flex h-full w-full rounded-full opacity-60 ${
-                error ? 'bg-amber-400' : 'bg-emerald-400 animate-ping'
+                error ? 'bg-amber-400' : 'bg-emerald-400 animate-ping motion-reduce:animate-none'
               }`}
             />
             <span
@@ -227,11 +226,26 @@ export default function PendingJobs() {
             <span>Connecting…</span>
           )}
         </div>
-      </div>
+          </div>
+        <div className="relative w-full">
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${ticketWord}s, regions, technicians`}
+            aria-label={`Search pending ${ticketWord}s`}
+            className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
+          />
+        </div>
 
-      {/* List */}
-      <div className="flex-1 min-h-0 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        <div className="h-full overflow-auto">
+        </div>
+
+        {/* List */}
+        <div className="min-h-0 flex-1 overflow-auto">
           {loading ? (
             <LoadingSkeleton />
           ) : filtered.length === 0 ? (
@@ -308,14 +322,26 @@ export default function PendingJobs() {
                               {ticket.assigned_technician}
                             </span>
                           )}
+                          {slaText(ticket.sla_deadline) && (
+                            <span
+                              className={`inline-flex items-center gap-1 ${
+                                ticket.sla_breached ? 'font-medium text-red-600 dark:text-red-400' : ''
+                              }`}
+                            >
+                              <Timer size={12} />
+                              {slaText(ticket.sla_deadline)}
+                            </span>
+                          )}
                         </div>
                       </div>
 
+                      {ticket.severity && (
                       <span
-                        className={`hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ring-inset sm:inline-flex ${sev.badge}`}
+                        className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ring-inset ${sev.badge}`}
                       >
                         {ticket.severity}
                       </span>
+                      )}
                       <ChevronRight
                         size={18}
                         className={`shrink-0 text-gray-400 transition-transform duration-200 ${
@@ -326,8 +352,8 @@ export default function PendingJobs() {
 
                     {/* Expandable details */}
                     <div
-                      className={`grid transition-[grid-template-rows] duration-200 ease-out ${
-                        open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                      className={`grid transition-[grid-template-rows,visibility] duration-200 ease-out ${
+                        open ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'
                       }`}
                     >
                       <div className="min-h-0 overflow-hidden">
@@ -350,7 +376,7 @@ export default function PendingJobs() {
                           </div>
 
                           {/* Meta */}
-                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-4 rounded-lg border border-gray-200 bg-white p-3.5 dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-2">
                             <DetailItem icon={CalendarPlus} label="Created">
                               {formatTime(ticket.created_at)}
                             </DetailItem>
