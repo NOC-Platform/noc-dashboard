@@ -20,14 +20,6 @@ const PAGE_SIZE = 20;
 
 const formatAction = (action = '') => action.replace(/_/g, ' ');
 
-const normalizeRole = (role = '') => {
-  const r = String(role).toLowerCase();
-  if (['admin', 'super_admin', 'superadmin', 'tenant_admin'].includes(r)) return 'admin';
-  if (['dispatcher', 'dispatch', 'noc_dispatcher'].includes(r)) return 'dispatcher';
-  if (['engineer', 'technician', 'field_engineer', 'field engineer', 'tech'].includes(r)) return 'engineer';
-  return r || 'unknown';
-};
-
 const toInputDate = (date) => {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -118,13 +110,6 @@ const actionTone = (action = '') => {
   return ACTION_COLORS[key] || FALLBACK_COLORS[hashString(key) % FALLBACK_COLORS.length];
 };
 
-const ROLE_STYLES = {
-  admin: 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/20',
-  dispatcher: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/20',
-  engineer: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20',
-  unknown: 'bg-slate-50 text-slate-600 ring-slate-500/20 dark:bg-slate-700/40 dark:text-slate-300 dark:ring-slate-400/20',
-};
-
 const inputBase =
   'w-full rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 ' +
   'transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ' +
@@ -140,7 +125,6 @@ export default function SystemLogs() {
   const [source, setSource] = useState('audit');
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState('all');
   const [actionFilter, setActionFilter] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -156,12 +140,12 @@ export default function SystemLogs() {
         const res = await axios.get(`${API_URL}/analytics/audit-logs`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (!active) return;
+        if (!active) return true;
         const normalized = (res.data || []).map((l) => ({
           id: l.id,
           user_name: l.user_name || 'User',
           user_email: l.user_email || '',
-          user_role: normalizeRole(l.user_role),
+          user_role: l.user_role || 'dispatcher',
           action: l.action || 'unknown',
           entity_type: l.entity_type || '—',
           entity_id: l.entity_id || null,
@@ -186,12 +170,11 @@ export default function SystemLogs() {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!active) return;
-        // Build synthetic activity rows from tickets so the page still shows something.
         const rows = (res.data || []).slice(0, 100).map((t) => ({
           id: t.id,
           user_name: 'System',
           user_email: '',
-          user_role: 'unknown',
+          user_role: 'dispatcher',
           action: t.status ? `ticket_${String(t.status).toLowerCase()}` : 'ticket',
           entity_type: 'ticket',
           entity_id: t.id,
@@ -227,18 +210,6 @@ export default function SystemLogs() {
     };
   }, [token]);
 
-  const roleTabs = [
-    { value: 'all', label: 'All' },
-    { value: 'admin', label: 'Admin' },
-    { value: 'dispatcher', label: 'Dispatcher' },
-    { value: 'engineer', label: 'Engineers' },
-  ];
-
-  const roleLabel = (role) => {
-    const key = normalizeRole(role);
-    return roleTabs.find((r) => r.value === key)?.label ?? 'Unknown';
-  };
-
   const uniqueActions = useMemo(
     () => [...new Set(logs.map((l) => l.action).filter(Boolean))].sort(),
     [logs]
@@ -250,31 +221,28 @@ export default function SystemLogs() {
     const to = endDate ? endOfDay(endDate) : null;
 
     return logs.filter((log) => {
-      const role = normalizeRole(log.user_role);
       const matchesSearch =
         !query ||
         log.user_name?.toLowerCase().includes(query) ||
         log.user_email?.toLowerCase().includes(query) ||
-        role.toLowerCase().includes(query) ||
         formatAction(log.action).toLowerCase().includes(query) ||
         log.entity_type?.toLowerCase().includes(query) ||
         log.entity_id?.toLowerCase().includes(query) ||
         log.ticket_title?.toLowerCase().includes(query);
 
-      const matchesRole = roleFilter === 'all' || role === roleFilter;
       const matchesAction = actionFilter === 'all' || log.action === actionFilter;
 
       const logDate = new Date(log.timestamp);
       const matchesFrom = !from || logDate >= from;
       const matchesTo = !to || logDate <= to;
 
-      return matchesSearch && matchesRole && matchesAction && matchesFrom && matchesTo;
+      return matchesSearch && matchesAction && matchesFrom && matchesTo;
     });
-  }, [logs, searchTerm, roleFilter, actionFilter, startDate, endDate]);
+  }, [logs, searchTerm, actionFilter, startDate, endDate]);
 
   useEffect(() => {
     setPage(1);
-  }, [searchTerm, roleFilter, actionFilter, startDate, endDate]);
+  }, [searchTerm, actionFilter, startDate, endDate]);
 
   const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -282,7 +250,6 @@ export default function SystemLogs() {
   const pageRows = filteredLogs.slice(pageStart, pageStart + PAGE_SIZE);
 
   const stats = useMemo(() => {
-    const users = new Set(filteredLogs.map((l) => l.user_email || l.user_name));
     const counts = {};
     filteredLogs.forEach((l) => {
       counts[l.action] = (counts[l.action] || 0) + 1;
@@ -290,19 +257,16 @@ export default function SystemLogs() {
     const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
     return {
       events: filteredLogs.length,
-      users: users.size,
       topAction: top ? formatAction(top[0]) : '—',
       topCount: top ? top[1] : 0,
       latest: filteredLogs[0]?.timestamp,
     };
   }, [filteredLogs]);
 
-  const hasActiveFilters =
-    searchTerm || roleFilter !== 'all' || actionFilter !== 'all' || startDate || endDate;
+  const hasActiveFilters = searchTerm || actionFilter !== 'all' || startDate || endDate;
 
   const clearFilters = () => {
     setSearchTerm('');
-    setRoleFilter('all');
     setActionFilter('all');
     setStartDate('');
     setEndDate('');
@@ -329,7 +293,6 @@ export default function SystemLogs() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Top strip: live indicator + export source */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span className="relative flex h-2 w-2">
@@ -362,10 +325,8 @@ export default function SystemLogs() {
         </div>
       )}
 
-      {/* Summary strip */}
-      <dl className="grid shrink-0 grid-cols-2 divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800 md:grid-cols-4 md:divide-x">
-        <Stat label="Events" value={stats.events.toLocaleString()} hint={hasActiveFilters ? 'matching filters' : 'in total'} />
-        <Stat label="Active users" value={stats.users.toLocaleString()} hint="who performed actions" />
+      <dl className="grid shrink-0 grid-cols-2 divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800 md:grid-cols-3 md:divide-x">
+        <Stat label="My events" value={stats.events.toLocaleString()} hint={hasActiveFilters ? 'matching filters' : 'in total'} />
         <Stat
           label="Most common action"
           value={stats.topAction}
@@ -379,7 +340,6 @@ export default function SystemLogs() {
         />
       </dl>
 
-      {/* Filters */}
       <section
         aria-label="Filters"
         className="shrink-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800"
@@ -389,36 +349,12 @@ export default function SystemLogs() {
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input
               type="text"
-              placeholder="Search people, roles, actions or entities"
+              placeholder="Search actions or entities"
               aria-label="Search activity"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className={`${inputBase} py-2 pl-9 pr-3`}
             />
-          </div>
-
-          <div
-            role="group"
-            aria-label="Filter by role"
-            className="inline-flex shrink-0 self-start rounded-lg bg-slate-100 p-0.5 dark:bg-slate-900"
-          >
-            {roleTabs.map((tab) => {
-              const active = roleFilter === tab.value;
-              return (
-                <button
-                  key={tab.value}
-                  onClick={() => setRoleFilter(tab.value)}
-                  aria-pressed={active}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                    active
-                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
           </div>
 
           <div className="relative xl:w-52">
@@ -493,15 +429,13 @@ export default function SystemLogs() {
         </div>
       </section>
 
-      {/* Table */}
       <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
         <div className="overflow-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[700px] text-left text-sm">
             <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
               <tr>
                 <th scope="col" className="px-5 py-3 font-medium">When</th>
-                <th scope="col" className="px-5 py-3 font-medium">User</th>
-                <th scope="col" className="px-5 py-3 font-medium">Role</th>
+                <th scope="col" className="px-5 py-3 font-medium">Who</th>
                 <th scope="col" className="px-5 py-3 font-medium">Action</th>
                 <th scope="col" className="px-5 py-3 font-medium">Entity</th>
               </tr>
@@ -509,7 +443,7 @@ export default function SystemLogs() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="px-6 py-20 text-center">
+                  <td colSpan="4" className="px-6 py-20 text-center">
                     <div className="mx-auto flex max-w-xs flex-col items-center">
                       <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-700/50">
                         <Activity size={20} />
@@ -519,7 +453,7 @@ export default function SystemLogs() {
                       </p>
                       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                         {logs.length === 0
-                          ? 'New events will appear here as people use the system.'
+                          ? 'Your dispatcher actions will appear here as you work.'
                           : 'Try a wider date range or clear the filters.'}
                       </p>
                       {hasActiveFilters && (
@@ -534,68 +468,55 @@ export default function SystemLogs() {
                   </td>
                 </tr>
               ) : (
-                pageRows.map((log) => {
-                  const role = normalizeRole(log.user_role);
-                  return (
-                    <tr key={log.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                      <td className="whitespace-nowrap px-5 py-3.5">
-                        <div className="font-medium text-slate-900 dark:text-slate-100">{timeAgo(log.timestamp)}</div>
-                        <div className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                          {new Date(log.timestamp).toLocaleString()}
-                        </div>
-                      </td>
+                pageRows.map((log) => (
+                  <tr key={log.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/30">
+                    <td className="whitespace-nowrap px-5 py-3.5">
+                      <div className="font-medium text-slate-900 dark:text-slate-100">{timeAgo(log.timestamp)}</div>
+                      <div className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                        {new Date(log.timestamp).toLocaleString()}
+                      </div>
+                    </td>
 
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200"
-                            aria-hidden="true"
-                          >
-                            {initialsOf(log.user_name)}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="truncate font-medium text-slate-900 dark:text-white">{log.user_name}</div>
-                            <div className="truncate text-xs text-slate-500 dark:text-slate-400">{log.user_email}</div>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                            ROLE_STYLES[role] || ROLE_STYLES.unknown
-                          }`}
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200"
+                          aria-hidden="true"
                         >
-                          {roleLabel(log.user_role)}
-                        </span>
-                      </td>
+                          {initialsOf(log.user_name)}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-slate-900 dark:text-white">{log.user_name}</div>
+                          <div className="truncate text-xs text-slate-500 dark:text-slate-400">{log.user_email}</div>
+                        </div>
+                      </div>
+                    </td>
 
-                      <td className="px-5 py-3.5">
-                        <span className="inline-flex items-center gap-2 font-medium capitalize text-slate-700 dark:text-slate-200">
-                          <span className={`h-2 w-2 shrink-0 rounded-full ${actionTone(log.action)}`} aria-hidden="true" />
-                          {formatAction(log.action)}
-                        </span>
-                      </td>
+                    <td className="px-5 py-3.5">
+                      <span className="inline-flex items-center gap-2 font-medium capitalize text-slate-700 dark:text-slate-200">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${actionTone(log.action)}`} aria-hidden="true" />
+                        {formatAction(log.action)}
+                      </span>
+                    </td>
 
-                      <td className="px-5 py-3.5">
-                        <span className="capitalize text-slate-700 dark:text-slate-200">{log.entity_type || '—'}</span>
-                        {log.entity_id && (
-                          <code
-                            title={log.entity_id}
-                            className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-                          >
-                            {log.entity_id.slice(0, 8)}
-                          </code>
-                        )}
-                        {log.ticket_title && (
-                          <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                            {log.ticket_title}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
+                    <td className="px-5 py-3.5">
+                      <span className="capitalize text-slate-700 dark:text-slate-200">{log.entity_type || '—'}</span>
+                      {log.entity_id && (
+                        <code
+                          title={log.entity_id}
+                          className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                        >
+                          {log.entity_id.slice(0, 8)}
+                        </code>
+                      )}
+                      {log.ticket_title && (
+                        <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                          {log.ticket_title}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
