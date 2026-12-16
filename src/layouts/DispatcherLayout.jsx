@@ -1,12 +1,71 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Wrench, Users, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
   FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown
 } from 'lucide-react';
-import { ThemeContext } from '../ThemeContext';
+import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
+
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+
+// Page metadata used to fill the header title + description.
+// Add new dispatcher routes here as you add them.
+const ROUTE_META = {
+  '/dispatcher': {
+    title: 'Dashboard',
+    description: 'Live overview of dispatch workload, engineer availability, and SLA risk.',
+  },
+  '/dispatcher/jobs': {
+    title: 'Active Jobs',
+    description: 'Open tickets across all regions, ready to assign or track.',
+  },
+  '/dispatcher/pending-jobs': {
+    title: 'Pending Site Jobs',
+    description: 'Incidents awaiting parts, vendor response, or customer action.',
+  },
+  '/dispatcher/engineers': {
+    title: 'Engineers',
+    description: 'Manage field engineers, availability, and assignments.',
+  },
+  '/dispatcher/closed-jobs': {
+    title: 'Closed Jobs',
+    description: 'Resolved and archived tickets.',
+  },
+  '/dispatcher/analytics': {
+    title: 'Analytics',
+    description: 'Dispatch performance and ticket trends.',
+  },
+  '/dispatcher/performance': {
+    title: 'Performance',
+    description: 'Engineer and team performance metrics.',
+  },
+  '/dispatcher/sla-breaches': {
+    title: 'SLA Breaches',
+    description: 'Tickets that have breached or are at risk of breaching SLA.',
+  },
+  '/dispatcher/customers': {
+    title: 'Customers',
+    description: 'Customer accounts and contact details.',
+  },
+  '/dispatcher/logs': {
+    title: 'System Logs',
+    description: 'Audit trail of dispatcher and system activity.',
+  },
+  '/dispatcher/profile': {
+    title: 'Profile',
+    description: 'Your personal details and account preferences.',
+  },
+  '/dispatcher/settings/profile': {
+    title: 'Profile & Branding',
+    description: 'Manage your personal details.',
+  },
+  '/dispatcher/settings/security': {
+    title: 'Security & MFA',
+    description: 'Manage security settings and multi-factor authentication.',
+  },
+};
 
 export default function DispatcherLayout({ children }) {
   const navigate = useNavigate();
@@ -24,9 +83,10 @@ export default function DispatcherLayout({ children }) {
     } catch (e) {}
     return { company_name: 'NOC Platform', logo_url: null };
   });
-  const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
 
-  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+  // Shared theme context from main.jsx — no local theme state.
+  const { isDark, toggleTheme } = useTheme();
+
   const token = localStorage.getItem('token');
 
   useEffect(() => {
@@ -98,29 +158,21 @@ export default function DispatcherLayout({ children }) {
       } catch (err) {}
     };
     if (token) fetchProfile();
-  }, [location.pathname, token]);
+  }, [token]);
 
   useEffect(() => {
     const handler = () => setAvatar(localStorage.getItem('avatar'));
     window.addEventListener('storage', handler);
-    const interval = setInterval(() => setAvatar(localStorage.getItem('avatar')), 500);
-    return () => {
-      window.removeEventListener('storage', handler);
-      clearInterval(interval);
-    };
+    return () => window.removeEventListener('storage', handler);
   }, []);
 
+  // Auto-expand the Settings group when navigating into a settings route.
   useEffect(() => {
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
+    if (location.pathname.startsWith('/dispatcher/settings')) {
+      setSettingsMenuOpen(true);
     }
-  }, [isDark]);
+  }, [location.pathname]);
 
-  // FIX: Redirect to the branded login page on logout
   const handleLogout = useCallback(() => {
     const lastTenant = localStorage.getItem('last_tenant_id');
     localStorage.removeItem('token');
@@ -131,7 +183,7 @@ export default function DispatcherLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  const allDispatcherNav = [
+  const allDispatcherNav = useMemo(() => [
     { name: 'Dashboard', path: '/dispatcher', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
     { name: 'Active Jobs', path: '/dispatcher/jobs', icon: <Wrench size={20} />, module: 'jobs' },
     { name: 'Pending Jobs', path: '/dispatcher/pending-jobs', icon: <Clock size={20} />, module: 'pending-jobs' },
@@ -146,141 +198,178 @@ export default function DispatcherLayout({ children }) {
       name: 'Settings',
       icon: <Settings size={20} />,
       isSettingsDropdown: true,
-      isOpen: settingsMenuOpen,
-      toggle: () => setSettingsMenuOpen(!settingsMenuOpen),
       module: 'settings',
       subItems: [
         { name: 'Profile', path: '/dispatcher/settings/profile' },
         { name: 'Security & MFA', path: '/dispatcher/settings/security' }
       ]
     },
-  ];
+  ], []);
 
   const dispatcherNav = enabledModules.length > 0
     ? allDispatcherNav.filter(item => enabledModules.includes(item.module) || item.module === 'settings')
     : allDispatcherNav;
 
+  // Current page title + description for the header
+  const currentPage = useMemo(() => {
+    const meta = ROUTE_META[location.pathname];
+    if (meta) return meta;
+
+    // Fallback: find the nav item that matches this path (sub-items included)
+    for (const item of dispatcherNav) {
+      if (item.path === location.pathname) {
+        return { title: item.name, description: '' };
+      }
+      if (item.subItems) {
+        const sub = item.subItems.find(s => s.path === location.pathname);
+        if (sub) return { title: sub.name, description: '' };
+      }
+    }
+    return { title: 'Dispatcher Workspace', description: 'Network Operations Platform' };
+  }, [location.pathname, dispatcherNav]);
+
   return (
-    <ThemeContext.Provider value={{ isDark }}>
-      <div className="h-screen flex overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white">
-        {sidebarOpen && (
-          <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
-        )}
+    <div className="h-screen flex overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white">
+      {sidebarOpen && (
+        <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
 
-        <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700`}>
-          <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
-            <div className="flex items-center gap-3 min-w-0">
-              {tenant.logo_url ? (
-                <img src={tenant.logo_url} alt={tenant.company_name} className="w-9 h-9 rounded-lg object-contain flex-shrink-0" />
-              ) : (
-                <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'var(--tenant-primary)' }}>
-                  <span className="text-white font-bold text-sm">
-                    {(tenant.company_name || 'N').charAt(0).toUpperCase()}
-                  </span>
-                </div>
-              )}
-              <h1 className="text-sm font-black tracking-wider truncate" style={{ color: 'var(--tenant-primary)' }}>
-                {(tenant.company_name || 'NOC PLATFORM').toUpperCase()}
-              </h1>
-            </div>
-            <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(false)}>
-              <X size={20} />
-            </button>
+      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700`}>
+        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+          <div className="flex items-center gap-3 min-w-0">
+            {tenant.logo_url ? (
+              <img src={tenant.logo_url} alt={tenant.company_name} className="w-9 h-9 rounded-lg object-contain flex-shrink-0" />
+            ) : (
+              <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'var(--tenant-primary)' }}>
+                <span className="text-white font-bold text-sm">
+                  {(tenant.company_name || 'N').charAt(0).toUpperCase()}
+                </span>
+              </div>
+            )}
+            <h1 className="text-sm font-black tracking-wider truncate" style={{ color: 'var(--tenant-primary)' }}>
+              {(tenant.company_name || 'NOC PLATFORM').toUpperCase()}
+            </h1>
           </div>
+          <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(false)}>
+            <X size={20} />
+          </button>
+        </div>
 
-          <nav className="p-4 space-y-1">
-            {dispatcherNav.map((item) => {
-              if (item.isSettingsDropdown) {
-                return (
-                  <div key={item.name} className="pt-1">
-                    <button onClick={item.toggle} className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/dispatcher/settings') ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`} style={location.pathname.startsWith('/dispatcher/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}>
-                      <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
-                      <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    {item.isOpen && (
-                      <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
-                        {item.subItems.map(sub => (
-                          <button key={sub.name} onClick={() => { navigate(sub.path); setSidebarOpen(false); }} className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`} style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}><span>{sub.name}</span></button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              }
+        <nav className="p-4 space-y-1">
+          {dispatcherNav.map((item) => {
+            if (item.isSettingsDropdown) {
               return (
-                <button
-                  key={item.name}
-                  onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
-                  style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
-                >
-                  {item.icon}
-                  <span>{item.name}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
-        <div className="flex-1 flex flex-col min-w-0 h-full">
-          <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
-            <div className="flex items-center gap-4">
-              <button className="md:hidden" onClick={() => setSidebarOpen(true)}>
-                <Menu size={24} />
-              </button>
-              <div className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden md:block">
-                Dispatcher Workspace · Network Operations Platform
-              </div>
-              <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden">
-                Dispatcher
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 md:gap-4">
-              <button
-                onClick={() => setIsDark(!isDark)}
-                className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200'}`}
-                style={!isDark ? { color: 'var(--tenant-primary)' } : {}}
-              >
-                {isDark ? <Sun size={20} /> : <Moon size={20} />}
-              </button>
-
-              <div className="relative">
-                <button
-                  onClick={() => setShowProfileMenu(!showProfileMenu)}
-                  className="flex items-center gap-2 focus:outline-none"
-                >
-                  {avatar ? (
-                    <img src={avatar} alt="Profile" className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover shadow-lg border-2" style={{ borderColor: 'var(--tenant-primary)' }} />
-                  ) : (
-                    <div className="w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center text-white font-bold shadow-lg" style={{ backgroundColor: 'var(--tenant-primary)' }}>
-                      D
+                <div key={item.name} className="pt-1">
+                  <button
+                    onClick={() => setSettingsMenuOpen(v => !v)}
+                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/dispatcher/settings') ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                    style={location.pathname.startsWith('/dispatcher/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                  >
+                    <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
+                    <ChevronDown size={16} className={`transition-transform duration-200 ${settingsMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {settingsMenuOpen && (
+                    <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
+                      {item.subItems.map(sub => (
+                        <button
+                          key={sub.name}
+                          onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
+                          className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                          style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
+                        >
+                          <span>{sub.name}</span>
+                        </button>
+                      ))}
                     </div>
                   )}
-                </button>
+                </div>
+              );
+            }
+            return (
+              <button
+                key={item.name}
+                onClick={() => { navigate(item.path); setSidebarOpen(false); }}
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+              >
+                {item.icon}
+                <span>{item.name}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
 
-                {showProfileMenu && (
-                  <div className="absolute right-0 mt-2 w-56 rounded-lg shadow-xl z-50 overflow-hidden border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
-                    <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-                      <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{userInfo.name}</p>
-                      <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
-                    </div>
-                    <button onClick={() => navigate('/dispatcher/settings/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
-                      <UserCircle size={16} /> Profile
-                    </button>
-                    <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
-                      <LogOut size={16} /> Logout
-                    </button>
+      <div className="flex-1 flex flex-col min-w-0 h-full">
+        <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
+          <div className="flex items-center gap-4 min-w-0">
+            <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(true)}>
+              <Menu size={24} />
+            </button>
+
+            {/* Page title + description on desktop */}
+            <div className="hidden md:block min-w-0">
+              <h1 className="text-base md:text-lg font-bold text-gray-900 dark:text-white leading-tight truncate">
+                {currentPage.title}
+              </h1>
+              {currentPage.description && (
+                <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                  {currentPage.description}
+                </p>
+              )}
+            </div>
+
+            {/* Compact title on mobile */}
+            <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden truncate">
+              {currentPage.title}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 md:gap-4 shrink-0">
+            <button
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200'}`}
+              style={!isDark ? { color: 'var(--tenant-primary)' } : {}}
+            >
+              {isDark ? <Sun size={20} /> : <Moon size={20} />}
+            </button>
+
+            <div className="relative">
+              <button
+                onClick={() => setShowProfileMenu(!showProfileMenu)}
+                className="flex items-center gap-2 focus:outline-none"
+              >
+                {avatar ? (
+                  <img src={avatar} alt="Profile" className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover shadow-lg border-2" style={{ borderColor: 'var(--tenant-primary)' }} />
+                ) : (
+                  <div className="w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center text-white font-bold shadow-lg" style={{ backgroundColor: 'var(--tenant-primary)' }}>
+                    D
                   </div>
                 )}
-              </div>
-            </div>
-          </header>
+              </button>
 
-          <main className="flex-1 p-4 md:p-6 overflow-y-auto bg-gray-100 dark:bg-gray-900">
-            {children}
-          </main>
-        </div>
+              {showProfileMenu && (
+                <div className="absolute right-0 mt-2 w-56 rounded-lg shadow-xl z-50 overflow-hidden border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+                  <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{userInfo.name}</p>
+                    <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
+                  </div>
+                  <button onClick={() => navigate('/dispatcher/settings/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                    <UserCircle size={16} /> Profile
+                  </button>
+                  <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
+                    <LogOut size={16} /> Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 md:p-6 overflow-y-auto bg-gray-100 dark:bg-gray-900">
+          {children}
+        </main>
       </div>
 
       {showWarning && (
@@ -308,6 +397,6 @@ export default function DispatcherLayout({ children }) {
           </div>
         </div>
       )}
-    </ThemeContext.Provider>
+    </div>
   );
 }
