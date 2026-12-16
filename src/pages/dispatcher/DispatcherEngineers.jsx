@@ -1,8 +1,8 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-  Search, Users, UserCheck, UserX, Layers, MapPin, Phone, Mail,
-  Crown, ChevronDown, RefreshCw, Wrench, AlertCircle, X
+  Search, Users, UserCheck, Layers, MapPin, Phone, Mail,
+  Crown, ChevronDown, ChevronRight, RefreshCw, Wrench, AlertCircle
 } from 'lucide-react';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -19,37 +19,14 @@ const ALL_SPECIALTIES = [
   'datacenter', 'power', 'transmission', 'customer_premises', 'noc'
 ];
 
-const STATUS = {
-  available: {
-    label: 'Available',
-    dot: 'bg-emerald-500',
-    badge: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/30',
-  },
-  on_job: {
-    label: 'On Job',
-    dot: 'bg-amber-500',
-    badge: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-500/30',
-  },
-  offline: {
-    label: 'Offline',
-    dot: 'bg-slate-400',
-    badge: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-500/10 dark:text-slate-400 dark:ring-slate-500/30',
-  },
-};
+const pretty = (s = '') => String(s).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-const STATUS_ORDER = { available: 0, on_job: 1, offline: 2 };
-
-const statusKey = (status) => {
+const statusBadgeClass = (status) => {
   const s = String(status || '').toLowerCase();
-  if (s === 'available') return 'available';
-  if (s === 'on_job' || s === 'busy') return 'on_job';
-  return 'offline';
+  if (s === 'available') return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400';
+  if (s === 'on_job' || s === 'busy') return 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400';
+  return 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400';
 };
-
-const lower = (v) => String(v || '').toLowerCase();
-
-const pretty = (s = '') =>
-  String(s).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 const initialsOf = (name = '') =>
   String(name)
@@ -60,153 +37,14 @@ const initialsOf = (name = '') =>
     .join('')
     .toUpperCase() || '?';
 
-const FIELD =
-  'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200';
-
-function StatusBadge({ status }) {
-  const s = STATUS[statusKey(status)];
-  return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${s.badge}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
-      {s.label}
-    </span>
-  );
-}
-
-function Avatar({ name, status, size = 'h-9 w-9 text-xs' }) {
-  return (
-    <span className={`relative flex shrink-0 items-center justify-center rounded-full bg-slate-100 font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200 ${size}`}>
-      {initialsOf(name)}
-      <span className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${STATUS[statusKey(status)].dot}`} />
-    </span>
-  );
-}
-
-function StatCard({ icon: Icon, label, value, tone, active, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`flex items-center gap-3 rounded-xl border bg-white p-3 text-left shadow-sm transition hover:border-blue-300 hover:shadow dark:bg-slate-900 dark:hover:border-blue-500/50 ${
-        active
-          ? 'border-blue-500 ring-2 ring-blue-500/20'
-          : 'border-slate-200 dark:border-slate-800'
-      }`}
-    >
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tone}`}>
-        <Icon size={18} />
-      </span>
-      <span>
-        <span className="block text-2xl font-semibold leading-tight tabular-nums text-slate-900 dark:text-white">
-          {value}
-        </span>
-        <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">{label}</span>
-      </span>
-    </button>
-  );
-}
-
-function SectionTitle({ children, count }) {
-  return (
-    <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-      {children}
-      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-        {count}
-      </span>
-    </h2>
-  );
-}
-
-function TeamCard({ team, open, onToggle }) {
-  const total = Math.max(team.roster.length, 1);
-  const percent = Math.round((team.active_count / total) * 100);
-  const membersId = `team-members-${team.id}`;
-
-  return (
-    <article className="rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="truncate font-semibold text-slate-900 dark:text-white">{team.name}</h3>
-            <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-              <MapPin size={12} /> {team.region || 'No region'}
-            </p>
-          </div>
-          {team.specialty && (
-            <span className="shrink-0 rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
-              {pretty(team.specialty)}
-            </span>
-          )}
-        </div>
-
-        <div className="mt-3 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-          <Crown size={13} className="shrink-0 text-amber-500" />
-          <span className="truncate">{team.lead?.name || 'No lead assigned'}</span>
-          {team.lead?.primary_phone && (
-            <a
-              href={`tel:${team.lead.primary_phone}`}
-              className="ml-auto inline-flex shrink-0 items-center gap-1 font-medium text-blue-600 hover:underline dark:text-blue-400"
-            >
-              <Phone size={12} /> Call lead
-            </a>
-          )}
-        </div>
-
-        <div className="mt-3">
-          <div className="mb-1 flex justify-between text-xs text-slate-500">
-            <span>
-              {team.member_count} member{team.member_count === 1 ? '' : 's'}
-            </span>
-            <span className="tabular-nums">{team.active_count} available</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${percent}%` }} />
-          </div>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={membersId}
-        className="flex w-full items-center justify-center gap-1 border-t border-slate-100 py-2 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:hover:bg-slate-800/50 dark:hover:text-white"
-      >
-        {open ? 'Hide members' : 'View members'}
-        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-
-      {open && (
-        <ul id={membersId} className="divide-y divide-slate-100 border-t border-slate-100 px-4 dark:divide-slate-800 dark:border-slate-800">
-          {team.member_objects.length === 0 && (
-            <li className="py-3 text-xs text-slate-500">No members assigned to this team yet.</li>
-          )}
-          {team.member_objects.map((m, i) => (
-            <li key={m.id ?? `${m.name}-${i}`} className="flex items-center justify-between gap-2 py-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <Avatar name={m.name} status={m.status} size="h-7 w-7 text-[10px]" />
-                <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">{m.name}</span>
-              </div>
-              <StatusBadge status={m.status} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </article>
-  );
-}
-
 export default function DispatcherEngineers() {
   const [engineers, setEngineers] = useState([]);
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [lastUpdated, setLastUpdated] = useState(null);
-  const inFlight = useRef(false);
 
-  const [tab, setTab] = useState('all'); // 'all' | 'teams' | 'engineers'
+  const [tab, setTab] = useState('all'); // 'all' | 'engineers' | 'teams'
   const [searchTerm, setSearchTerm] = useState('');
   const [regionFilter, setRegionFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -215,42 +53,43 @@ export default function DispatcherEngineers() {
 
   const token = localStorage.getItem('token');
 
-  const fetchDirectory = useCallback(async () => {
-    // Skip if the previous request is still running (slow or cold-starting server)
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setRefreshing(true);
-
-    const config = {
+  const authConfig = useMemo(
+    () => ({
       headers: { Authorization: `Bearer ${token}` },
       timeout: 30000,
-    };
+    }),
+    [token]
+  );
+
+  const fetchDirectory = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    else setRefreshing(true);
+    setError('');
 
     try {
       const [techRes, teamsRes] = await Promise.all([
-        axios.get(`${API_URL}/technicians/`, config),
-        axios.get(`${API_URL}/teams/`, config).catch(() => null),
+        axios.get(`${API_URL}/technicians/`, authConfig),
+        axios.get(`${API_URL}/teams/`, authConfig).catch(() => ({ data: [] })),
       ]);
 
-      setEngineers(Array.isArray(techRes.data) ? techRes.data : []);
-      // If only the teams request fails, keep the teams already on screen
-      if (teamsRes) setTeams(Array.isArray(teamsRes.data) ? teamsRes.data : []);
-      setError(teamsRes ? '' : 'Could not refresh teams. Retrying automatically.');
-      setLastUpdated(new Date());
+      const techList = Array.isArray(techRes.data) ? techRes.data : [];
+      const teamList = Array.isArray(teamsRes.data) ? teamsRes.data : [];
+
+      setEngineers(techList);
+      setTeams(teamList);
     } catch (err) {
       console.error('Failed to load directory:', err);
       setError('Could not refresh directory. Retrying automatically.');
     } finally {
-      inFlight.current = false;
       setLoading(false);
       setRefreshing(false);
     }
-  }, [token]);
+  }, [authConfig]);
 
   useEffect(() => {
-    fetchDirectory();
+    fetchDirectory(false);
     const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchDirectory();
+      if (document.visibilityState === 'visible') fetchDirectory(true);
     }, REFRESH_MS);
     return () => clearInterval(interval);
   }, [fetchDirectory]);
@@ -268,45 +107,43 @@ export default function DispatcherEngineers() {
           if (typeof m === 'string' || typeof m === 'number') {
             return techById.get(String(m)) || { id: m, name: `Engineer ${m}` };
           }
-          if (m?.technician) {
-            return { ...m.technician, ...techById.get(String(m.technician.id)) };
-          }
+          if (m?.technician) return m.technician;
           if (m?.technician_id) {
-            const tech = techById.get(String(m.technician_id));
             return {
-              ...tech,
+              ...(techById.get(String(m.technician_id)) || {}),
               id: m.technician_id,
-              name: m.name || m.technician_name || tech?.name || 'Member',
+              name: m.name || m.technician_name || techById.get(String(m.technician_id))?.name || 'Member',
             };
           }
           return m;
         })
         .filter(Boolean);
 
+      const memberCount =
+        tm.member_count ??
+        tm.members_count ??
+        (memberObjects.length > 0 ? memberObjects.length : 0);
+
       let lead = tm.lead || tm.lead_technician || null;
-      if (lead?.id) {
-        lead = { ...lead, ...techById.get(String(lead.id)) };
-      } else if (!lead && tm.lead_technician_id) {
-        lead = techById.get(String(tm.lead_technician_id)) || {
-          id: tm.lead_technician_id,
-          name: tm.lead_name || 'Team Lead',
-        };
+      if (!lead && tm.lead_technician_id) {
+        lead =
+          techById.get(String(tm.lead_technician_id)) || {
+            id: tm.lead_technician_id,
+            name: tm.lead_name || 'Team Lead',
+          };
       } else if (!lead && tm.lead_name) {
         lead = { name: tm.lead_name };
       }
 
-      // Lead plus members, counting the lead once if also listed as a member
-      const leadIsMember =
-        lead?.id && memberObjects.some((m) => String(m.id) === String(lead.id));
-      const roster = lead && !leadIsMember ? [lead, ...memberObjects] : memberObjects;
+      const activeMembers = memberObjects.filter((m) => m.status === 'available').length;
+      const leadAvailable = lead?.status === 'available';
 
       return {
         ...tm,
-        lead,
-        roster,
+        member_count: memberCount,
         member_objects: memberObjects,
-        member_count: tm.member_count ?? tm.members_count ?? memberObjects.length,
-        active_count: roster.filter((m) => statusKey(m.status) === 'available').length,
+        lead,
+        active_count: activeMembers + (leadAvailable ? 1 : 0),
       };
     });
   }, [teams, techById]);
@@ -315,7 +152,8 @@ export default function DispatcherEngineers() {
   const teamByEngineerId = useMemo(() => {
     const map = new Map();
     normalizedTeams.forEach((tm) => {
-      tm.roster.forEach((m) => {
+      if (tm.lead?.id) map.set(String(tm.lead.id), tm);
+      tm.member_objects.forEach((m) => {
         if (m.id) map.set(String(m.id), tm);
       });
     });
@@ -323,331 +161,403 @@ export default function DispatcherEngineers() {
   }, [normalizedTeams]);
 
   const filteredEngineers = useMemo(() => {
-    const q = lower(searchTerm.trim());
+    const q = searchTerm.trim().toLowerCase();
 
-    return engineers
-      .filter((eng) => {
-        const teamName = teamByEngineerId.get(String(eng.id))?.name;
-        const searchable = [eng.name, eng.email, eng.region, eng.primary_phone, teamName];
+    return engineers.filter((eng) => {
+      const name = String(eng.name || '').toLowerCase();
+      const email = String(eng.email || '').toLowerCase();
+      const region = String(eng.region || '').toLowerCase();
 
-        if (q && !searchable.some((v) => lower(v).includes(q))) return false;
-        if (regionFilter !== 'all' && eng.region !== regionFilter) return false;
-        if (statusFilter !== 'all' && statusKey(eng.status) !== statusFilter) return false;
-        if (specialtyFilter !== 'all' && lower(eng.specialty || 'general') !== specialtyFilter) return false;
-        return true;
-      })
-      .sort(
-        (a, b) =>
-          STATUS_ORDER[statusKey(a.status)] - STATUS_ORDER[statusKey(b.status)] ||
-          String(a.name || '').localeCompare(String(b.name || ''))
-      );
-  }, [engineers, teamByEngineerId, searchTerm, regionFilter, statusFilter, specialtyFilter]);
-
-  const filteredTeams = useMemo(() => {
-    const q = lower(searchTerm.trim());
-
-    return normalizedTeams.filter((tm) => {
-      const searchable = [tm.name, tm.region, ...tm.roster.map((m) => m.name)];
-
-      if (q && !searchable.some((v) => lower(v).includes(q))) return false;
-      if (regionFilter !== 'all' && tm.region !== regionFilter) return false;
-      if (
-        specialtyFilter !== 'all' &&
-        lower(tm.specialty) !== specialtyFilter &&
-        !tm.roster.some((m) => lower(m.specialty) === specialtyFilter)
-      ) {
+      if (q && !name.includes(q) && !email.includes(q) && !region.includes(q)) {
         return false;
       }
-      if (statusFilter !== 'all' && !tm.roster.some((m) => statusKey(m.status) === statusFilter)) {
+      if (regionFilter !== 'all' && eng.region !== regionFilter) return false;
+      if (statusFilter !== 'all' && String(eng.status || '').toLowerCase() !== statusFilter) {
+        return false;
+      }
+      if (
+        specialtyFilter !== 'all' &&
+        String(eng.specialty || '').toLowerCase() !== specialtyFilter
+      ) {
         return false;
       }
       return true;
     });
+  }, [engineers, searchTerm, regionFilter, statusFilter, specialtyFilter]);
+
+  const filteredTeams = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+
+    return normalizedTeams.filter((tm) => {
+      const teamName = String(tm.name || '').toLowerCase();
+      const teamRegion = String(tm.region || '').toLowerCase();
+      const teamSpec = String(tm.specialty || '').toLowerCase();
+      const leadName = String(tm.lead?.name || '').toLowerCase();
+      const memberMatches = tm.member_objects.some((m) =>
+        String(m.name || '').toLowerCase().includes(q)
+      );
+
+      if (
+        q &&
+        !teamName.includes(q) &&
+        !teamRegion.includes(q) &&
+        !leadName.includes(q) &&
+        !memberMatches
+      ) {
+        return false;
+      }
+
+      if (regionFilter !== 'all' && tm.region !== regionFilter) return false;
+
+      if (specialtyFilter !== 'all') {
+        const teamMatchesSpec = teamSpec === specialtyFilter;
+        const memberMatchesSpec = tm.member_objects.some(
+          (m) => String(m.specialty || '').toLowerCase() === specialtyFilter
+        );
+        if (!teamMatchesSpec && !memberMatchesSpec) return false;
+      }
+
+      if (statusFilter !== 'all') {
+        const leadStatus = String(tm.lead?.status || '').toLowerCase();
+        const memberStatus = tm.member_objects.some(
+          (m) => String(m.status || '').toLowerCase() === statusFilter
+        );
+        if (leadStatus !== statusFilter && !memberStatus) return false;
+      }
+
+      return true;
+    });
   }, [normalizedTeams, searchTerm, regionFilter, specialtyFilter, statusFilter]);
 
-  const counts = useMemo(() => {
-    const result = { available: 0, on_job: 0, offline: 0 };
-    engineers.forEach((e) => {
-      result[statusKey(e.status)] += 1;
-    });
-    return result;
-  }, [engineers]);
-
-  const hasFilters =
-    searchTerm || regionFilter !== 'all' || statusFilter !== 'all' || specialtyFilter !== 'all';
-
-  const clearFilters = () => {
-    setSearchTerm('');
-    setRegionFilter('all');
-    setStatusFilter('all');
-    setSpecialtyFilter('all');
-  };
+  const availableCount = useMemo(
+    () => engineers.filter((e) => String(e.status || '').toLowerCase() === 'available').length,
+    [engineers]
+  );
 
   const toggleTeam = (teamId) => {
     setExpandedTeams((prev) => ({ ...prev, [teamId]: !prev[teamId] }));
   };
 
-  const toggleStatus = (key) => setStatusFilter((prev) => (prev === key ? 'all' : key));
+  const showEngineers = tab === 'all' || tab === 'engineers';
+  const showTeams = tab === 'all' || tab === 'teams';
 
-  const showTeams = tab !== 'engineers' && filteredTeams.length > 0;
-  const showEngineers = tab !== 'teams' && filteredEngineers.length > 0;
+  // Build unified rows for "All" tab: teams first, then standalone or all engineers
+  const unifiedRows = useMemo(() => {
+    if (tab === 'teams') {
+      return filteredTeams.map((tm) => ({ type: 'team', item: tm }));
+    }
+    if (tab === 'engineers') {
+      return filteredEngineers.map((eng) => ({ type: 'engineer', item: eng }));
+    }
 
-  const tabs = [
-    { key: 'all', label: 'All', count: filteredTeams.length + filteredEngineers.length },
-    { key: 'teams', label: 'Teams', count: filteredTeams.length },
-    { key: 'engineers', label: 'Engineers', count: filteredEngineers.length },
-  ];
+    // tab === 'all': show teams first, then engineers
+    return [
+      ...filteredTeams.map((tm) => ({ type: 'team', item: tm })),
+      ...filteredEngineers.map((eng) => ({ type: 'engineer', item: eng })),
+    ];
+  }, [tab, filteredTeams, filteredEngineers]);
 
   return (
-    <div className="flex h-[calc(100vh-130px)] min-h-[28rem] flex-col gap-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
-            Field Directory
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Engineers and teams across all regions
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {lastUpdated && (
-            <span className="text-xs tabular-nums text-slate-500">
-              Updated {lastUpdated.toLocaleTimeString()}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={fetchDirectory}
-            disabled={refreshing}
-            className={`${FIELD} inline-flex items-center gap-2 font-medium disabled:opacity-60`}
-          >
-            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /> Refresh
-          </button>
-        </div>
-      </div>
-
+    <div className="flex flex-col h-[calc(100vh-130px)] min-h-[28rem]">
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+          className="mb-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
         >
-          <AlertCircle size={16} className="shrink-0" />
+          <AlertCircle size={14} />
           {error}
         </div>
       )}
 
-      {/* Summary cards (click a status to filter) */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          icon={Users} label="Total engineers" value={engineers.length}
-          tone="bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
-          active={false} onClick={() => setStatusFilter('all')}
-        />
-        <StatCard
-          icon={UserCheck} label="Available" value={counts.available}
-          tone="bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
-          active={statusFilter === 'available'} onClick={() => toggleStatus('available')}
-        />
-        <StatCard
-          icon={Wrench} label="On job" value={counts.on_job}
-          tone="bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
-          active={statusFilter === 'on_job'} onClick={() => toggleStatus('on_job')}
-        />
-        <StatCard
-          icon={UserX} label="Offline" value={counts.offline}
-          tone="bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-          active={statusFilter === 'offline'} onClick={() => toggleStatus('offline')}
-        />
-      </div>
+      {/* Main Card */}
+      <div className="rounded-xl border overflow-hidden bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex flex-col flex-1 min-h-0">
+        {/* Top Bar: Tabs + Summary Pills + Filters */}
+        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex flex-col gap-3 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-lg bg-gray-100 p-1 dark:bg-gray-900">
+              {[
+                { key: 'all', label: 'All', count: filteredTeams.length + filteredEngineers.length },
+                { key: 'teams', label: 'Teams', count: filteredTeams.length },
+                { key: 'engineers', label: 'Engineers', count: filteredEngineers.length },
+              ].map((t) => (
+                <button
+                  key={t.key}
+                  onClick={() => setTab(t.key)}
+                  aria-pressed={tab === t.key}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    tab === t.key
+                      ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-white'
+                      : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                  <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-[10px] tabular-nums dark:bg-white/10">
+                    {t.count}
+                  </span>
+                </button>
+              ))}
+            </div>
 
-      {/* Toolbar */}
-      <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
-        <div className="inline-flex self-start rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              aria-pressed={tab === t.key}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                tab === t.key
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700 dark:bg-gray-700/60 dark:text-gray-200">
+                <Users size={13} /> {engineers.length} Engineers
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                <UserCheck size={13} /> {availableCount} Available
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-2.5 py-1 text-xs font-medium text-purple-700 dark:bg-purple-500/10 dark:text-purple-300">
+                <Layers size={13} /> {normalizedTeams.length} Teams
+              </span>
+              {refreshing && <RefreshCw size={14} className="animate-spin text-gray-400" />}
+            </div>
+          </div>
+
+          <div className="flex flex-col md:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
+              <input
+                type="text"
+                placeholder="Search by name, email, team, or region..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full border rounded-lg pl-9 pr-4 py-2 text-sm outline-none bg-gray-50 border-gray-300 text-gray-900 focus:ring-2 focus:ring-blue-500/30 dark:bg-gray-900 dark:border-gray-600 dark:text-white"
+              />
+            </div>
+            <select
+              value={regionFilter}
+              onChange={(e) => setRegionFilter(e.target.value)}
+              className="px-3 py-2 rounded-lg border text-sm bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white"
             >
-              {t.label}
-              <span className="text-xs tabular-nums text-slate-400">{t.count}</span>
-            </button>
-          ))}
+              <option value="all">All Regions</option>
+              {ALL_REGIONS.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 rounded-lg border text-sm bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white"
+            >
+              <option value="all">All Statuses</option>
+              <option value="available">Available</option>
+              <option value="on_job">On Job</option>
+              <option value="offline">Offline</option>
+            </select>
+            <select
+              value={specialtyFilter}
+              onChange={(e) => setSpecialtyFilter(e.target.value)}
+              className="px-3 py-2 rounded-lg border text-sm bg-gray-50 border-gray-300 text-gray-900 dark:bg-gray-900 dark:border-gray-600 dark:text-white"
+            >
+              <option value="all">All Specialties</option>
+              {ALL_SPECIALTIES.map((s) => (
+                <option key={s} value={s}>{pretty(s)}</option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        <div className="flex flex-1 flex-wrap gap-2">
-          <div className="relative min-w-[14rem] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-            <input
-              type="search"
-              aria-label="Search directory"
-              placeholder="Search name, email, phone, team or region"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className={`${FIELD} w-full pl-9`}
-            />
-          </div>
-          <select aria-label="Region" value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)} className={FIELD}>
-            <option value="all">All Regions</option>
-            {ALL_REGIONS.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
-          <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={FIELD}>
-            <option value="all">All Statuses</option>
-            {Object.entries(STATUS).map(([key, s]) => (
-              <option key={key} value={key}>{s.label}</option>
-            ))}
-          </select>
-          <select aria-label="Specialty" value={specialtyFilter} onChange={(e) => setSpecialtyFilter(e.target.value)} className={FIELD}>
-            <option value="all">All Specialties</option>
-            {ALL_SPECIALTIES.map((s) => (
-              <option key={s} value={s}>{s === 'noc' ? 'NOC' : pretty(s)}</option>
-            ))}
-          </select>
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="inline-flex items-center gap-1 px-2 text-sm font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white"
-            >
-              <X size={14} /> Clear
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Results */}
-      <div className="min-h-0 flex-1 space-y-5 overflow-auto pb-1">
-        {loading ? (
-          <div className="animate-pulse space-y-3" aria-label="Loading directory">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-16 rounded-xl bg-slate-100 dark:bg-slate-800" />
-            ))}
-          </div>
-        ) : (
-          <>
-            {!showTeams && !showEngineers && (
-              <div className="rounded-xl border border-dashed border-slate-300 py-16 text-center dark:border-slate-700">
-                <Users size={28} className="mx-auto mb-2 text-slate-400" />
-                <p className="text-sm text-slate-500">
-                  {hasFilters
-                    ? 'No results match the current filters.'
-                    : !lastUpdated
-                      ? 'The directory has not loaded yet.'
-                      : 'Nothing to show here yet.'}
-                </p>
-                {hasFilters && (
-                  <button type="button" onClick={clearFilters} className="mt-2 text-sm font-medium text-blue-600 hover:underline">
-                    Clear filters
-                  </button>
+        {/* Unified Table */}
+        <div className="overflow-auto flex-1 min-h-0">
+          {loading ? (
+            <div className="p-4 space-y-3 animate-pulse">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-14 rounded-lg bg-gray-100 dark:bg-gray-700/50" />
+              ))}
+            </div>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 z-10 bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-900 dark:text-gray-400">
+                <tr>
+                  <th className="px-4 py-3">Name</th>
+                  <th className="px-4 py-3">Type / Lead</th>
+                  <th className="px-4 py-3">Contact</th>
+                  <th className="px-4 py-3">Region</th>
+                  <th className="px-4 py-3">Specialty</th>
+                  <th className="px-4 py-3">Members / Team</th>
+                  <th className="px-4 py-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
+                {unifiedRows.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="text-center py-16 text-gray-500">
+                      {engineers.length === 0 && normalizedTeams.length === 0
+                        ? 'No engineers or teams found.'
+                        : 'No results match the current filters.'}
+                    </td>
+                  </tr>
                 )}
-              </div>
-            )}
 
-            {showTeams && (
-              <section className="space-y-3">
-                <SectionTitle count={filteredTeams.length}>
-                  <Layers size={15} className="text-slate-400" /> Teams
-                </SectionTitle>
-                <div className="grid items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
-                  {filteredTeams.map((tm) => (
-                    <TeamCard
-                      key={tm.id}
-                      team={tm}
-                      open={!!expandedTeams[tm.id]}
-                      onToggle={() => toggleTeam(tm.id)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {showEngineers && (
-              <section className="space-y-3">
-                <SectionTitle count={filteredEngineers.length}>
-                  <Wrench size={15} className="text-slate-400" /> Engineers
-                </SectionTitle>
-                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                  <table className="w-full min-w-[48rem] text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
-                      <tr>
-                        {['Engineer', 'Phone', 'Region', 'Specialty', 'Team', 'Status'].map((h) => (
-                          <th key={h} scope="col" className="px-4 py-2.5 font-medium">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {filteredEngineers.map((eng) => {
-                        const teamOf = teamByEngineerId.get(String(eng.id));
-                        const isLead = teamOf?.lead?.id && String(teamOf.lead.id) === String(eng.id);
-                        return (
-                          <tr key={eng.id} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-3">
-                                <Avatar name={eng.name} status={eng.status} />
-                                <div className="min-w-0">
-                                  <div className="font-medium text-slate-900 dark:text-white">{eng.name}</div>
-                                  {eng.email ? (
-                                    <a href={`mailto:${eng.email}`} className="flex items-center gap-1 text-xs text-slate-500 hover:text-blue-600">
-                                      <Mail size={11} /> {eng.email}
-                                    </a>
-                                  ) : (
-                                    <span className="text-xs text-slate-400">No email</span>
-                                  )}
+                {unifiedRows.map((row) => {
+                  if (row.type === 'team') {
+                    const tm = row.item;
+                    const isOpen = !!expandedTeams[tm.id];
+                    return (
+                      <>
+                        <tr
+                          key={`team-${tm.id}`}
+                          onClick={() => toggleTeam(tm.id)}
+                          className="cursor-pointer bg-purple-50/30 hover:bg-purple-50/70 dark:bg-purple-500/5 dark:hover:bg-purple-500/10 transition-colors"
+                        >
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-purple-100 text-sm font-bold text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+                                {initialsOf(tm.name)}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-gray-900 dark:text-white truncate">
+                                    {tm.name}
+                                  </span>
+                                  <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+                                    Team
+                                  </span>
+                                </div>
+                                <div className="text-xs text-gray-500 truncate">
+                                  {tm.member_count} member{tm.member_count === 1 ? '' : 's'}
+                                  {tm.active_count > 0 ? ` · ${tm.active_count} available` : ''}
                                 </div>
                               </div>
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums">
-                              {eng.primary_phone ? (
-                                <a href={`tel:${eng.primary_phone}`} className="flex items-center gap-1.5 font-medium text-slate-700 hover:text-blue-600 dark:text-slate-200">
-                                  <Phone size={12} className="text-slate-400" /> {eng.primary_phone}
-                                </a>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300">
+                              <Crown size={13} className="text-amber-500 shrink-0" />
+                              <span className="font-medium">{tm.lead?.name || 'No lead'}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5 text-xs text-gray-500">—</td>
+                          <td className="px-4 py-3.5 text-xs text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                            {tm.region || '—'}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            {tm.specialty ? (
+                              <span className="px-2 py-1 rounded text-xs font-bold uppercase bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                                {tm.specialty}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-gray-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); toggleTeam(tm.id); }}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                            >
+                              {isOpen ? 'Hide' : 'View'}
+                              {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            </button>
+                          </td>
+                          <td className="px-4 py-3.5 text-right">
+                            {tm.active_count > 0 ? (
+                              <span className="px-2 py-1 rounded text-xs font-bold uppercase bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                                {tm.active_count} Available
+                              </span>
+                            ) : (
+                              <span className="px-2 py-1 rounded text-xs font-bold uppercase bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                                Standby
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                        {isOpen && (
+                          <tr key={`team-members-${tm.id}`} className="bg-gray-50/70 dark:bg-gray-900/40">
+                            <td colSpan={7} className="px-4 py-3 pl-16">
+                              {tm.member_objects.length === 0 ? (
+                                <p className="text-xs text-gray-500 italic">No members assigned to this team yet.</p>
                               ) : (
-                                <span className="text-slate-400">N/A</span>
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                  {tm.member_objects.map((m) => (
+                                    <div
+                                      key={m.id || m.name}
+                                      className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs dark:border-gray-700 dark:bg-gray-800"
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[10px] font-bold text-gray-600 dark:bg-gray-700 dark:text-gray-200">
+                                          {initialsOf(m.name)}
+                                        </span>
+                                        <span className="truncate font-medium text-gray-800 dark:text-gray-200">
+                                          {m.name}
+                                        </span>
+                                      </div>
+                                      <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${statusBadgeClass(m.status)}`}>
+                                        {pretty(m.status || 'offline')}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
                               )}
-                              {eng.secondary_phone && (
-                                <a href={`tel:${eng.secondary_phone}`} className="mt-0.5 block pl-[18px] text-slate-500 hover:text-blue-600">
-                                  {eng.secondary_phone}
-                                </a>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">
-                              {eng.region || '—'}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">
-                              {eng.specialty === 'noc' ? 'NOC' : pretty(eng.specialty || 'general')}
-                            </td>
-                            <td className="px-4 py-3">
-                              {teamOf ? (
-                                <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200">
-                                  {isLead && <Crown size={12} className="text-amber-500" aria-label="Team lead" />}
-                                  {teamOf.name}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400">Unassigned</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              <StatusBadge status={eng.status} />
                             </td>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
-          </>
-        )}
+                        )}
+                      </>
+                    );
+                  }
+
+                  // Engineer row
+                  const eng = row.item;
+                  const teamOf = teamByEngineerId.get(String(eng.id)) || null;
+                  return (
+                    <tr key={`eng-${eng.id}`} className="hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                            {initialsOf(eng.name)}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-gray-900 dark:text-white truncate">
+                              {eng.name}
+                            </div>
+                            <div className="text-xs text-gray-500 flex items-center gap-1">
+                              <Mail size={11} /> {eng.email || 'No email'}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className="inline-flex items-center gap-1 rounded bg-gray-100 px-2 py-0.5 text-[10px] font-bold uppercase text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                          <Wrench size={10} /> Engineer
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-gray-700 dark:text-gray-300">
+                        <div className="flex items-center gap-1.5">
+                          <Phone size={12} className="text-gray-400" />
+                          <span>{eng.primary_phone || 'N/A'}</span>
+                        </div>
+                        {eng.secondary_phone && (
+                          <div className="text-gray-400 mt-0.5">/ {eng.secondary_phone}</div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                        {eng.region || '—'}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className="px-2 py-1 rounded text-xs font-bold uppercase bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                          {eng.specialty || 'general'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        {teamOf ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-500/15 dark:text-purple-300">
+                            <Layers size={11} /> {teamOf.name}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-gray-400">Unassigned</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${statusBadgeClass(eng.status)}`}>
+                          {pretty(eng.status || 'offline')}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
     </div>
   );
