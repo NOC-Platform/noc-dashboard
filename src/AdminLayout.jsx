@@ -6,6 +6,9 @@ import { useAutoLogout } from './useAutoLogout';
 import { getRoutesForModule, isKnownPath } from './config/knownRoutes';
 import { useTerminology } from './TerminologyContext';
 
+// Paths that require Enterprise tier
+const ENTERPRISE_PATHS = new Set(['/performance/engineers', '/performance/teams']);
+
 const getModuleMeta = (t) => ({
   dashboard: { name: t('dashboard', 'Dashboard'), icon: <LayoutDashboard size={20} />, defaultDesc: 'Real-time snapshot of your network operations.' },
   jobs: { name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, defaultDesc: `Manage ${t('tickets', 'tickets')}, alerts, and assignments.` },
@@ -32,6 +35,9 @@ const getRouteMeta = (t) => ({
   '/teams': { title: 'Teams', desc: 'Group Field Technicians into teams for dispatch.' },
   '/analytics': { title: 'Analytics', desc: 'View platform analytics.' },
   '/performance': { title: 'Performance', desc: `Track ${t('engineers', 'engineer')} performance.` },
+  '/performance/general': { title: 'Performance — General', desc: 'Platform analytics at a glance.' },
+  '/performance/engineers': { title: 'Engineers KPI', desc: 'Individual engineer performance metrics.' },
+  '/performance/teams': { title: 'Team KPI', desc: 'Team performance metrics.' },
   '/sla': { title: 'SLA Reports', desc: 'View SLA breaches.' },
   '/customers': { title: t('customers', 'Customers'), desc: `Manage ${t('customers', 'customer')} accounts.` },
   '/logs': { title: 'System Logs', desc: 'View audit logs.' },
@@ -233,7 +239,13 @@ export default function AdminLayout({ children }) {
           ]
         },
         { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics', title: 'Analytics', description: 'View platform analytics and metrics.' },
-        { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, module: 'performance', title: 'Performance', description: `Track ${t('engineers', 'engineer')} and platform performance.` },
+        {
+          name: 'Performance', icon: <TrendingUp size={20} />, module: 'performance', subModules: [
+            { name: 'General', path: '/performance/general', description: 'Platform analytics at a glance.' },
+            { name: 'Engineers KPI', path: '/performance/engineers', description: 'Individual engineer performance metrics.' },
+            { name: 'Team KPI', path: '/performance/teams', description: 'Team performance metrics.' },
+          ]
+        },
         { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla', title: 'SLA Reports', description: 'View SLA breaches and reports.' },
         { name: t('customers', 'Customers'), path: '/customers', icon: <Building size={20} />, module: 'customers', title: t('customers', 'Customers'), description: `Manage ${t('customers', 'customer')} accounts and billing.` },
         { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs', title: 'System Logs', description: 'View system audit logs and events.' },
@@ -248,6 +260,7 @@ export default function AdminLayout({ children }) {
       ];
     }
 
+    // Nest Teams under Engineers if enabled
     if (enabledModules.includes('teams')) {
       navItems = navItems.filter(item => item.module !== 'teams');
       const engIndex = navItems.findIndex(item => item.module === 'engineers');
@@ -270,6 +283,21 @@ export default function AdminLayout({ children }) {
       }
     }
 
+    // Hide Enterprise-only submenus for non-Enterprise tenants
+    const currentTier = (planInfo?.key || 'starter').toLowerCase();
+    const isEnterprise = currentTier === 'enterprise';
+
+    if (!isEnterprise) {
+      navItems = navItems
+        .map(item => {
+          if (!item.subModules) return item;
+          const filtered = item.subModules.filter(sub => !ENTERPRISE_PATHS.has(sub.path));
+          if (filtered.length === 0) return null;
+          return { ...item, subModules: filtered };
+        })
+        .filter(Boolean);
+    }
+
     return navItems;
   };
 
@@ -279,11 +307,10 @@ export default function AdminLayout({ children }) {
     .filter(item => enabledModules.length === 0 || enabledModules.includes(item.module))
     .filter(item => !planModules || planModules.includes(item.module));
 
-  // ─── NEW: Compute current page title & description from active nav ───
+  // ─── Compute current page title & description from active nav ───
   const currentPage = useMemo(() => {
     const path = location.pathname;
 
-    // Check module-level items (with their own path + title/description)
     for (const item of adminNav) {
       if (item.path === path) {
         return {
@@ -291,7 +318,6 @@ export default function AdminLayout({ children }) {
           description: item.description || item.subModules?.[0]?.description || '',
         };
       }
-      // Check submodule items
       if (item.subModules) {
         const sub = item.subModules.find(s => s.path === path);
         if (sub) {
@@ -303,13 +329,11 @@ export default function AdminLayout({ children }) {
       }
     }
 
-    // Fallback: try route metadata
     const routeMeta = getRouteMeta(t)[path];
     if (routeMeta) {
       return { title: routeMeta.title, description: routeMeta.desc };
     }
 
-    // Ultimate fallback
     return { title: 'Dashboard', description: 'Network Operations Platform' };
   }, [location.pathname, adminNav, t]);
 
@@ -383,8 +407,6 @@ export default function AdminLayout({ children }) {
           <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
             <div className="flex items-center gap-4 min-w-0">
               <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(true)}><Menu size={24} /></button>
-
-              {/* ─── Dynamic page header ─── */}
               <div className="min-w-0 hidden md:block">
                 <h1 className="text-base md:text-lg font-bold text-gray-900 dark:text-white leading-tight truncate">
                   {currentPage.title}
@@ -395,7 +417,6 @@ export default function AdminLayout({ children }) {
                   </p>
                 )}
               </div>
-              {/* Mobile compact version */}
               <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden truncate">
                 {currentPage.title}
               </div>

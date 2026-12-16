@@ -38,6 +38,8 @@ import PlanGuard from './PlanGuard';
 import SetNewPassword from './SetNewPassword';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import EngineerKPI from './pages/admin/EngineerKPI';
+import TeamKPI from './pages/admin/TeamKPI';
 
 import IndustryProfiles from './pages/super-admin/IndustryProfiles';
 import CustomIndustryProfiles from './pages/super-admin/CustomIndustryProfiles';
@@ -154,6 +156,13 @@ function App() {
             <Route path="/super-admin/email/tenants" element={<SuperAdminProtectedRoute><SuperAdminLayout><TenantEmail /></SuperAdminLayout></SuperAdminProtectedRoute>} />
 
             <Route path="/set-new-password" element={<ProtectedRoute><SetNewPassword /></ProtectedRoute>} />
+
+            <Route path="/performance/general" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><EngineerPerformanceAdmin /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+            <Route path="/performance/engineers" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><EngineerKPI /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+            <Route path="/performance/teams" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><TeamKPI /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+
+            {/* Keep the old /performance route as an alias for the general page */}
+            <Route path="/performance" element={<Navigate to="/performance/general" replace />} />
 
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />

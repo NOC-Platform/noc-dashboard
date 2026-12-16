@@ -16,6 +16,9 @@ export const KNOWN_ROUTES = [
   { path: '/settings/profile', label: 'Profile & Branding', module: 'settings' },
   { path: '/settings/subscription', label: 'Subscription', module: 'settings' },
   { path: '/settings/security', label: 'Security & MFA', module: 'settings' },
+  { path: '/performance/general', label: 'General', module: 'performance' },
+  { path: '/performance/engineers', label: 'Engineers KPI', module: 'performance' },
+  { path: '/performance/teams', label: 'Team KPI', module: 'performance' },
 ];
 
 export function getRoutesForModule(moduleKey) {
