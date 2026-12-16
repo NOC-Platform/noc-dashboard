@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
-import { Inbox, Hourglass, CheckCircle2, Timer, LifeBuoy, Plus, Search, X, AlertCircle, Loader2 } from 'lucide-react';
+import {
+  Inbox, Hourglass, CheckCircle2, Timer, LifeBuoy, Plus, Search, X, AlertCircle,
+  Loader2, ArrowUpRight, Flag, MessageSquare, Clock,
+} from 'lucide-react';
 import TicketModal from './super-admin/TicketModal';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -8,6 +11,7 @@ const POLL_MS = 5000;
 
 const CARD = 'rounded-2xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700/70 dark:bg-gray-800';
 const FIELD = 'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-700 shadow-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200';
+const CLAMP_2 = '[display:-webkit-box] [-webkit-line-clamp:2] [-webkit-box-orient:vertical] overflow-hidden';
 
 const SUBJECT_OPTIONS = [
   'Zabbix Integration Issue', 'Login or Authentication Issue', 'Billing or Subscription Inquiry',
@@ -15,16 +19,19 @@ const SUBJECT_OPTIONS = [
   'Performance or Latency Issue', 'Feature Request', 'Custom',
 ];
 const PRIORITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']];
-const PRIORITY_PILL = {
-  urgent: 'bg-red-500/10 text-red-600',
-  high: 'bg-orange-500/10 text-orange-600',
-  normal: 'bg-blue-500/10 text-blue-600',
-  low: 'bg-gray-500/10 text-gray-500',
+const PRIORITY_RANK = { urgent: 0, high: 1, normal: 2, low: 3 };
+const PRIORITY_CHIP = {
+  urgent: 'bg-red-500/10 text-red-600 dark:text-red-400',
+  high: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
+  normal: 'bg-blue-500/10 text-blue-600 dark:text-blue-300',
+  low: 'bg-gray-500/10 text-gray-600 dark:text-gray-400',
 };
+
+// Each status has its own colour family: top bar, icon tile and chip
 const STATUS = {
-  open: { label: 'Open', pill: 'bg-blue-500/10 text-blue-600', border: 'border-blue-500' },
-  pending: { label: 'Pending', pill: 'bg-amber-500/10 text-amber-600', border: 'border-amber-500' },
-  resolved: { label: 'Resolved', pill: 'bg-emerald-500/10 text-emerald-600', border: 'border-gray-300 dark:border-gray-600' },
+  open: { label: 'Open', icon: Inbox, bar: 'from-blue-500 to-indigo-500', tile: 'from-blue-500 to-indigo-600', chip: 'bg-blue-500/10 text-blue-600 dark:text-blue-300', dot: 'bg-blue-500' },
+  pending: { label: 'Pending', icon: Hourglass, bar: 'from-amber-400 to-orange-500', tile: 'from-amber-400 to-orange-500', chip: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', dot: 'bg-amber-500' },
+  resolved: { label: 'Resolved', icon: CheckCircle2, bar: 'from-emerald-400 to-emerald-600', tile: 'from-emerald-400 to-emerald-600', chip: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500' },
 };
 
 // Tenants see "closed" as resolved
@@ -40,7 +47,8 @@ const span = (ms) => {
   return `${minutes}m`;
 };
 const between = (start, end) => (start ? span((end ? new Date(end) : new Date()) - new Date(start)) : '—');
-const formatDate = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const formatShort = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const ago = (iso) => (iso ? `${between(iso, null)} ago` : '—');
 
 export default function TenantSupport() {
   const [tickets, setTickets] = useState([]);
@@ -49,6 +57,7 @@ export default function TenantSupport() {
   const [updatedAt, setUpdatedAt] = useState(null);
   const [selected, setSelected] = useState(null);
   const [view, setView] = useState('all');
+  const [sort, setSort] = useState('newest');
   const [search, setSearch] = useState('');
 
   const [showCreate, setShowCreate] = useState(false);
@@ -130,10 +139,15 @@ export default function TenantSupport() {
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const byDate = (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0);
     return tickets
       .filter((tk) => (view === 'all' || statusOf(tk) === view) && (!q || `${tk.subject || ''} ${tk.description || ''}`.toLowerCase().includes(q)))
-      .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-  }, [tickets, view, search]);
+      .sort((a, b) => {
+        if (sort === 'oldest') return -byDate(a, b);
+        if (sort === 'priority') return (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9) || byDate(a, b);
+        return byDate(a, b);
+      });
+  }, [tickets, view, sort, search]);
 
   if (loading) {
     return (
@@ -141,12 +155,14 @@ export default function TenantSupport() {
         <div className="grid animate-pulse gap-4 md:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-2xl bg-gray-200 dark:bg-gray-800" />)}
         </div>
-        <div className="h-80 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-800" />
+        <div className="grid animate-pulse gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => <div key={i} className="h-80 rounded-2xl bg-gray-200 dark:bg-gray-800" />)}
+        </div>
       </div>
     );
   }
 
-  const cards = [
+  const stats = [
     ['Open', counts.open, Inbox, 'bg-blue-500/10 text-blue-500'],
     ['Pending', counts.pending, Hourglass, 'bg-amber-500/10 text-amber-500'],
     ['Resolved', counts.resolved, CheckCircle2, 'bg-emerald-500/10 text-emerald-500'],
@@ -167,7 +183,7 @@ export default function TenantSupport() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {cards.map(([label, value, Icon, tint]) => (
+        {stats.map(([label, value, Icon, tint]) => (
           <div key={label} className={`${CARD} p-5`}>
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
@@ -178,84 +194,136 @@ export default function TenantSupport() {
         ))}
       </div>
 
-      <div className={`${CARD} overflow-hidden`}>
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">Your tickets</h2>
-          <div className="flex flex-wrap gap-2">
-            <div className="flex rounded-xl bg-gray-100 p-1 dark:bg-gray-900">
-              {tabs.map(([id, label]) => (
-                <button key={id} onClick={() => setView(id)} aria-pressed={view === id} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${view === id ? 'bg-white text-indigo-600 shadow-sm dark:bg-gray-700 dark:text-indigo-300' : 'text-gray-500'}`}>
-                  {label} ({counts[id]})
-                </button>
-              ))}
-            </div>
-            <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input aria-label="Search tickets" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tickets" className={`${FIELD} !w-60 pl-9`} />
-            </div>
-          </div>
-        </div>
-
-        {rows.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 border-t border-gray-100 py-14 text-center text-gray-500 dark:border-gray-700">
-            <LifeBuoy size={36} className="text-gray-300 dark:text-gray-600" />
-            <p>{tickets.length === 0 ? 'You have no support tickets yet.' : 'No tickets match these filters.'}</p>
-            {tickets.length === 0 && (
-              <button onClick={() => setShowCreate(true)} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-700/40">
-                Create your first ticket
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white">Your tickets</h2>
+        <div className="flex flex-wrap gap-2">
+          <div className="flex rounded-xl bg-gray-100 p-1 dark:bg-gray-900">
+            {tabs.map(([id, label]) => (
+              <button key={id} onClick={() => setView(id)} aria-pressed={view === id} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${view === id ? 'bg-white text-indigo-600 shadow-sm dark:bg-gray-700 dark:text-indigo-300' : 'text-gray-500'}`}>
+                {label} ({counts[id]})
               </button>
-            )}
+            ))}
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-sm">
-              <thead className="border-y border-gray-100 bg-gray-50/80 text-xs uppercase text-gray-500 dark:border-gray-700 dark:bg-gray-900/40">
-                <tr>{['Subject', 'Priority', 'Status', 'Timeline', 'Time'].map((h) => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-gray-600 dark:divide-gray-700 dark:text-gray-300">
-                {rows.map((tk) => {
-                  const status = statusOf(tk);
-                  const meta = STATUS[status] || STATUS.open;
-                  const done = status === 'resolved';
-                  return (
-                    <tr
-                      key={tk.id}
-                      tabIndex={0}
-                      onClick={() => setSelected(tk)}
-                      onKeyDown={(e) => e.key === 'Enter' && setSelected(tk)}
-                      className="cursor-pointer hover:bg-gray-50 focus:outline-none focus-visible:bg-indigo-500/5 dark:hover:bg-gray-700/40"
-                    >
-                      <td className={`border-l-4 px-5 py-4 font-semibold text-gray-900 dark:text-white ${meta.border}`}>{tk.subject}</td>
-                      <td className="px-5 py-4">
-                        {tk.priority ? <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${PRIORITY_PILL[tk.priority] || PRIORITY_PILL.low}`}>{tk.priority}</span> : '—'}
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${meta.pill}`}>{meta.label}</span>
-                      </td>
-                      <td className="space-y-0.5 px-5 py-4 text-xs tabular-nums">
-                        <p>Created {formatDate(tk.created_at)}</p>
-                        {tk.pended_at && <p className="font-medium text-amber-600">Pended {formatDate(tk.pended_at)}</p>}
-                        {tk.resolved_at && <p className="font-medium text-emerald-600">Resolved {formatDate(tk.resolved_at)}</p>}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-4">
-                        <p className="font-semibold tabular-nums text-gray-900 dark:text-white">{between(tk.created_at, done ? tk.resolved_at : null)}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {done ? 'to resolve' : 'open so far'}
-                          {status === 'pending' && tk.pended_at && <span className="text-amber-600"> · pending {between(tk.pended_at, null)}</span>}
-                        </p>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="relative">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input aria-label="Search tickets" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tickets" className={`${FIELD} !w-56 pl-9`} />
           </div>
-        )}
+          <select aria-label="Sort tickets" value={sort} onChange={(e) => setSort(e.target.value)} className={`${FIELD} !w-auto`}>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="priority">Highest priority</option>
+          </select>
+        </div>
       </div>
 
+      {/* Ticket cards */}
+      {rows.length === 0 ? (
+        <div className={`${CARD} flex flex-col items-center gap-3 py-16 text-center text-gray-500`}>
+          <LifeBuoy size={36} className="text-gray-300 dark:text-gray-600" />
+          <p>{tickets.length === 0 ? 'You have no support tickets yet.' : 'No tickets match these filters.'}</p>
+          {tickets.length === 0 && (
+            <button onClick={() => setShowCreate(true)} className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-700/40">
+              Create your first ticket
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {rows.map((tk) => {
+            const status = statusOf(tk);
+            const tone = STATUS[status] || STATUS.open;
+            const StatusIcon = tone.icon;
+            const done = status === 'resolved';
+
+            return (
+              <article
+                key={tk.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`${tk.subject}, ${tone.label}`}
+                onClick={() => setSelected(tk)}
+                onKeyDown={(e) => e.key === 'Enter' && setSelected(tk)}
+                className={`${CARD} group flex cursor-pointer flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500`}
+              >
+                <div className={`h-1.5 bg-gradient-to-r ${tone.bar}`} />
+
+                <div className="flex flex-1 flex-col p-5">
+                  {/* Header */}
+                  <div className="flex items-start gap-3">
+                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${tone.tile}`}>
+                      <StatusIcon size={22} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate font-bold text-gray-900 dark:text-white" title={tk.subject}>{tk.subject}</h3>
+                      <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">Opened {ago(tk.created_at)}</p>
+                    </div>
+                    <span className="rounded-lg p-1.5 text-gray-400 transition-colors group-hover:bg-indigo-500/10 group-hover:text-indigo-500" aria-hidden="true">
+                      <ArrowUpRight size={16} />
+                    </span>
+                  </div>
+
+                  {/* Description */}
+                  <p className={`mt-4 min-h-[2.5rem] text-sm text-gray-600 dark:text-gray-300 ${CLAMP_2}`}>
+                    {tk.description || 'No description provided.'}
+                  </p>
+
+                  {/* Chips */}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${tone.chip}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} /> {tone.label}
+                    </span>
+                    {tk.priority && (
+                      <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold capitalize ${PRIORITY_CHIP[tk.priority] || PRIORITY_CHIP.low}`}>
+                        <Flag size={12} /> {tk.priority}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Timeline */}
+                  <div className="mt-auto pt-5">
+                    <div className="border-t border-gray-100 pt-4 dark:border-gray-700">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Timeline</p>
+                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 dark:text-indigo-300">
+                          <MessageSquare size={15} /> View details
+                        </span>
+                      </div>
+
+                      <div className="mt-3 space-y-2 rounded-xl border border-dashed border-gray-200 px-4 py-3 text-sm dark:border-gray-600">
+                        <TimelineRow dot="bg-blue-500" label="Created" value={formatShort(tk.created_at)} />
+                        {tk.pended_at && <TimelineRow dot="bg-amber-500" label="Pended" value={formatShort(tk.pended_at)} />}
+                        {tk.resolved_at && <TimelineRow dot="bg-emerald-500" label="Resolved" value={formatShort(tk.resolved_at)} />}
+
+                        <div className="flex items-center justify-between border-t border-dashed border-gray-200 pt-2 dark:border-gray-600">
+                          <span className="inline-flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+                            <Clock size={14} /> {done ? 'Resolved in' : 'Open for'}
+                          </span>
+                          <span className="font-bold tabular-nums text-gray-900 dark:text-white">
+                            {between(tk.created_at, done ? tk.resolved_at : null)}
+                          </span>
+                        </div>
+                        {status === 'pending' && tk.pended_at && (
+                          <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
+                            <span className="inline-flex items-center gap-1.5"><Hourglass size={14} /> Pending for</span>
+                            <span className="font-bold tabular-nums">{between(tk.pended_at, null)}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Create dialog */}
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && !submitting && closeCreate()}>
           <div role="dialog" aria-modal="true" aria-labelledby="new-ticket-title" className={`${CARD} w-full max-w-lg overflow-hidden shadow-2xl`}>
+            <div className="h-1.5 bg-gradient-to-r from-indigo-500 to-violet-500" />
             <div className="flex items-start justify-between border-b border-gray-100 p-5 dark:border-gray-700">
               <div>
                 <h2 id="new-ticket-title" className="text-xl font-bold text-gray-900 dark:text-white">New support ticket</h2>
@@ -316,6 +384,17 @@ export default function TenantSupport() {
       )}
 
       <TicketModal ticket={selected} isOpen={!!selected} onClose={() => setSelected(null)} onRefresh={() => fetchTickets(true)} isTenant={true} />
+    </div>
+  );
+}
+
+function TimelineRow({ dot, label, value }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="inline-flex items-center gap-2 text-gray-500 dark:text-gray-400">
+        <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden="true" /> {label}
+      </span>
+      <span className="font-medium tabular-nums text-gray-700 dark:text-gray-200">{value}</span>
     </div>
   );
 }
