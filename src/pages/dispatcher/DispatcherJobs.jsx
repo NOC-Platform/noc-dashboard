@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { Search, Clock, AlertTriangle, ArrowUpRight, UserMinus, X } from 'lucide-react';
-import TicketDetailModal from '../../components/TicketDetailModal';
+import DispatcherTicketModal from '../../components/DispatcherTicketModal';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const REFRESH_MS = 5000;
@@ -57,7 +57,6 @@ export default function DispatcherJobs() {
         axios.get(`${API_URL}/tickets/`, authConfig()),
         axios.get(`${API_URL}/technicians/`, authConfig()),
       ]);
-      // Ignore older responses so they can't undo a newer update
       if (request !== latestRequest.current) return;
       setTickets((ticketsRes.data || []).filter((t) => t.status !== 'resolved' && t.status !== 'closed'));
       setTechnicians(techRes.data || []);
@@ -84,20 +83,28 @@ export default function DispatcherJobs() {
     };
   }, [fetchData]);
 
-  const runAction = async (ticketId, action, body = {}) => {
-    setBusyId(ticketId);
-    setError('');
-    try {
-      await axios.post(`${API_URL}/tickets/${ticketId}/${action}`, body, authConfig());
-      await fetchData();
-    } catch (err) {
-      console.error(err);
-      const detail = err.response?.data?.detail;
-      setError(typeof detail === 'string' ? detail : `Couldn’t ${action} the ticket. Try again.`);
-    } finally {
-      setBusyId(null);
-    }
-  };
+  const runAction = useCallback(
+    async (ticketId, action, body = {}) => {
+      setBusyId(ticketId);
+      setError('');
+      try {
+        await axios.post(`${API_URL}/tickets/${ticketId}/${action}`, body, authConfig());
+        await fetchData();
+      } catch (err) {
+        console.error(err);
+        const detail = err.response?.data?.detail;
+        setError(typeof detail === 'string' ? detail : `Couldn’t ${action} the ticket. Try again.`);
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [fetchData]
+  );
+
+  // Keep the open modal in sync with the latest ticket data from polling
+  const selectedTicket = selectedTicketId
+    ? tickets.find((t) => String(t.id) === String(selectedTicketId)) || null
+    : null;
 
   if (loading) {
     return <p className="p-8 text-center text-sm text-slate-500">Loading jobs…</p>;
@@ -111,7 +118,9 @@ export default function DispatcherJobs() {
   );
   const rows = scoped.filter(VIEWS.find((v) => v.key === view).match);
   const sortedTechs = [...technicians].sort(
-    (a, b) => Number(b.status === 'available') - Number(a.status === 'available') || String(a.name).localeCompare(String(b.name))
+    (a, b) =>
+      Number(b.status === 'available') - Number(a.status === 'available') ||
+      String(a.name).localeCompare(String(b.name))
   );
 
   return (
@@ -177,16 +186,20 @@ export default function DispatcherJobs() {
               const tech = technicians.find((x) => String(x.id) === String(t.assigned_technician_id));
               const busy = busyId === t.id;
               return (
-                <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                <tr
+                  key={t.id}
+                  onClick={() => setSelectedTicketId(t.id)}
+                  className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/40"
+                >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <span className="h-10 w-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-                      <button onClick={() => setSelectedTicketId(t.id)} className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                        <span className="block max-w-sm truncate font-medium text-slate-900 hover:text-blue-600 dark:text-white">{t.title}</span>
+                      <div className="min-w-0 text-left">
+                        <span className="block max-w-sm truncate font-medium text-slate-900 dark:text-white">{t.title}</span>
                         <span className="block max-w-sm truncate text-xs text-slate-500">
                           <span className="font-medium text-slate-700 dark:text-slate-300">{t.severity || 'Unknown'}</span> {t.description}
                         </span>
-                      </button>
+                      </div>
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">{t.region || 'No region'}</td>
@@ -197,7 +210,7 @@ export default function DispatcherJobs() {
                       <span className="flex items-center gap-1 text-xs font-medium text-red-500"><AlertTriangle size={11} /> SLA breached</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                     {t.assigned_technician_id ? (
                       <span className="font-medium text-slate-900 dark:text-white">{tech?.name || 'Assigned'}</span>
                     ) : (
@@ -217,14 +230,22 @@ export default function DispatcherJobs() {
                       </select>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                     <div className="flex justify-end gap-2">
                       {t.assigned_technician_id && (
-                        <button disabled={busy} onClick={() => runAction(t.id, 'unassign')} className={`${ACTION} text-slate-600 hover:border-red-400 hover:text-red-500 dark:text-slate-300`}>
+                        <button
+                          disabled={busy}
+                          onClick={() => runAction(t.id, 'unassign')}
+                          className={`${ACTION} text-slate-600 hover:border-red-400 hover:text-red-500 dark:text-slate-300`}
+                        >
                           <UserMinus size={13} /> Unassign
                         </button>
                       )}
-                      <button disabled={busy} onClick={() => runAction(t.id, 'escalate')} className={`${ACTION} text-amber-600 hover:border-amber-400 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/10`}>
+                      <button
+                        disabled={busy}
+                        onClick={() => runAction(t.id, 'escalate')}
+                        className={`${ACTION} text-amber-600 hover:border-amber-400 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-500/10`}
+                      >
                         <ArrowUpRight size={13} /> Escalate
                       </button>
                     </div>
@@ -236,8 +257,16 @@ export default function DispatcherJobs() {
         </table>
       </div>
 
-      {selectedTicketId && (
-        <TicketDetailModal ticketId={selectedTicketId} onClose={() => setSelectedTicketId(null)} />
+      {selectedTicket && (
+        <DispatcherTicketModal
+          ticket={selectedTicket}
+          technicians={technicians}
+          busy={busyId === selectedTicket.id}
+          onClose={() => setSelectedTicketId(null)}
+          onAssign={(id, techId) => runAction(id, 'assign', { technician_id: techId })}
+          onUnassign={(id) => runAction(id, 'unassign')}
+          onEscalate={(id) => runAction(id, 'escalate')}
+        />
       )}
     </div>
   );
