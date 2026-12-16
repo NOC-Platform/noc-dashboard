@@ -1,184 +1,139 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Clock, ShieldCheck, TrendingUp, Search, Crown, Users2, ChevronRight } from 'lucide-react';
+import { Users, CheckCircle2, ShieldCheck, Clock, Search, Crown } from 'lucide-react';
 import KPIDrawer from './KPIDrawer';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const CARD = 'rounded-2xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700/70 dark:bg-gray-800';
+const FIELD = 'rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200';
+
+const resolvedOf = (e) => e.resolved ?? e.resolved_count ?? 0;
+const slaOf = (e) => e.sla_compliance_pct ?? e.sla_compliance ?? 0;
+const timeOf = (e) => (resolvedOf(e) ? `${e.avg_resolution_hours ?? '—'}h` : '—');
+const initials = (name) => (name || '?').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+const slaBadge = (e) => (!resolvedOf(e) ? 'bg-gray-500/10 text-gray-500' : slaOf(e) >= 90 ? 'bg-emerald-500/10 text-emerald-600' : slaOf(e) >= 75 ? 'bg-amber-500/10 text-amber-600' : 'bg-red-500/10 text-red-600');
 
 export default function TeamKPI() {
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState(null);
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('resolved');
   const [selectedId, setSelectedId] = useState(null);
-
   const token = localStorage.getItem('token');
 
   useEffect(() => {
-    const fetch = async () => {
+    const load = async () => {
       try {
-        const res = await axios.get(`${API_URL}/analytics/team-performance`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await axios.get(`${API_URL}/analytics/team-performance`, { headers: { Authorization: `Bearer ${token}` } });
         setTeams(res.data || []);
+        setFailed(false);
+        setUpdatedAt(new Date());
       } catch (err) {
         console.error(err);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     };
-    fetch();
-    const interval = setInterval(fetch, 15000);
+    load();
+    const interval = setInterval(load, 15000);
     return () => clearInterval(interval);
   }, [token]);
 
-  const stats = useMemo(() => {
-    const resolved = teams.reduce((s, t) => s + (t.resolved || t.resolved_count || 0), 0);
-    const sla_met = teams.reduce((s, t) => s + Math.round((t.resolved || t.resolved_count || 0) * (t.sla_compliance_pct ?? t.sla_compliance ?? 0) / 100), 0);
-    const avg_time = teams.length
-      ? teams.reduce((s, t) => s + (t.avg_resolution_hours || 0), 0) / teams.length
-      : 0;
-    return {
-      total: teams.length,
-      resolved,
-      sla_compliance: resolved ? Math.round((sla_met / resolved) * 100) : 0,
-      avg_resolution_hours: avg_time.toFixed(1),
-    };
-  }, [teams]);
+  if (loading) {
+    return (
+      <div className="grid animate-pulse gap-4 md:grid-cols-4" aria-label="Loading">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 rounded-2xl bg-gray-200 dark:bg-gray-800" />)}
+      </div>
+    );
+  }
 
-  const filtered = useMemo(() => {
-    let list = [...teams];
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter(t => (t.name || '').toLowerCase().includes(q) || (t.lead_name || '').toLowerCase().includes(q));
-    }
-    list.sort((a, b) => {
-      if (sortBy === 'resolved') return (b.resolved || b.resolved_count || 0) - (a.resolved || a.resolved_count || 0);
-      if (sortBy === 'sla') return (b.sla_compliance_pct ?? b.sla_compliance ?? 0) - (a.sla_compliance_pct ?? a.sla_compliance ?? 0);
-      return (a.avg_resolution_hours || 0) - (b.avg_resolution_hours || 0);
+  const q = search.trim().toLowerCase();
+  const rows = teams
+    .filter((t) => !q || `${t.name || ''} ${t.lead_name || ''}`.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const idle = (resolvedOf(a) === 0) - (resolvedOf(b) === 0);
+      if (idle) return idle;
+      if (sortBy === 'sla') return slaOf(b) - slaOf(a);
+      if (sortBy === 'time') return (a.avg_resolution_hours || 0) - (b.avg_resolution_hours || 0);
+      return resolvedOf(b) - resolvedOf(a);
     });
-    return list;
-  }, [teams, search, sortBy]);
 
-  if (loading) return <div className="p-8 text-center text-gray-500">Loading...</div>;
+  const total = rows.reduce((s, e) => s + resolvedOf(e), 0);
+  const weighted = (get) => rows.reduce((s, e) => s + resolvedOf(e) * get(e), 0) / total;
+  const cards = [
+    ['Teams', rows.length, Users, 'bg-indigo-500/10 text-indigo-500'],
+    ['Tickets resolved', total, CheckCircle2, 'bg-blue-500/10 text-blue-500'],
+    ['SLA compliance', total ? `${Math.round(weighted(slaOf))}%` : '—', ShieldCheck, 'bg-emerald-500/10 text-emerald-500'],
+    ['Avg resolution', total ? `${weighted((e) => e.avg_resolution_hours || 0).toFixed(1)}h` : '—', Clock, 'bg-amber-500/10 text-amber-500'],
+  ];
+  const medals = ['text-amber-500', 'text-slate-400', 'text-orange-600'];
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="h-[calc(100vh-130px)] space-y-5 overflow-y-auto pb-8 pr-2">
       <div>
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Team KPI</h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-1">Team performance metrics — resolved tickets, SLA compliance, and resolution time per team.</p>
+        <p className="mt-1 flex items-center gap-2 text-gray-500 dark:text-gray-400">
+          <span className={`h-2 w-2 rounded-full ${failed ? 'bg-red-500' : 'bg-emerald-500'}`} />
+          {failed ? 'Couldn’t refresh. Retrying every 15 seconds.' : `Updated ${updatedAt?.toLocaleTimeString('en-GB')}`}
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 p-4 flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-500"><Users2 size={18} /></div>
-          <div><p className="text-sm text-gray-500">Teams</p><p className="text-2xl font-bold">{stats.total}</p></div>
-        </div>
-        <div className="rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 p-4 flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-500"><TrendingUp size={18} /></div>
-          <div><p className="text-sm text-gray-500">Total Resolved</p><p className="text-2xl font-bold">{stats.resolved}</p></div>
-        </div>
-        <div className="rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 p-4 flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-green-500/10 text-green-500"><ShieldCheck size={18} /></div>
-          <div><p className="text-sm text-gray-500">SLA Compliance</p><p className="text-2xl font-bold text-green-500">{stats.sla_compliance}%</p></div>
-        </div>
-        <div className="rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 p-4 flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-orange-500/10 text-orange-500"><Clock size={18} /></div>
-          <div><p className="text-sm text-gray-500">Avg Resolution</p><p className="text-2xl font-bold">{stats.avg_resolution_hours}h</p></div>
-        </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {cards.map(([label, value, Icon, tint]) => (
+          <div key={label} className={`${CARD} p-5`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{label}</p>
+              <span className={`rounded-xl p-2 ${tint}`}><Icon size={18} /></span>
+            </div>
+            <p className="mt-2 text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{value}</p>
+          </div>
+        ))}
       </div>
 
-      <div className="flex flex-wrap gap-3 items-center">
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
+      <div className="flex flex-wrap gap-3">
+        <div className="relative min-w-[200px] flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search teams or leads..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm"
-          />
+          <input aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search teams or leads" className={`${FIELD} w-full pl-9`} />
         </div>
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm">
-          <option value="resolved">Sort by Resolved</option>
-          <option value="sla">Sort by SLA Compliance</option>
-          <option value="time">Sort by Fastest Resolution</option>
+        <select aria-label="Sort by" value={sortBy} onChange={(e) => setSortBy(e.target.value)} className={FIELD}>
+          <option value="resolved">Most resolved</option>
+          <option value="sla">Best SLA</option>
+          <option value="time">Fastest resolution</option>
         </select>
       </div>
 
-      <div className="rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 overflow-hidden">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50 dark:bg-gray-900 text-xs uppercase text-gray-500">
-            <tr>
-              <th className="px-6 py-3">Rank</th>
-              <th className="px-6 py-3">Team</th>
-              <th className="px-6 py-3">Lead</th>
-              <th className="px-6 py-3 text-center">Members</th>
-              <th className="px-6 py-3 text-center">Resolved</th>
-              <th className="px-6 py-3 text-center">Avg Time</th>
-              <th className="px-6 py-3 text-right">SLA</th>
-              <th className="w-8"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-            {filtered.length === 0 ? (
-              <tr><td colSpan={8} className="text-center py-12 text-gray-500">No teams match the filters.</td></tr>
-            ) : filtered.map((tm, idx) => {
-              const resolved = tm.resolved ?? tm.resolved_count ?? 0;
-              const sla = tm.sla_compliance_pct ?? tm.sla_compliance ?? 0;
-              return (
-                <tr
-                  key={tm.id}
-                  onClick={() => setSelectedId(tm.id)}
-                  className="hover:bg-indigo-50/40 dark:hover:bg-gray-700/50 cursor-pointer group transition-colors"
-                >
-                  <td className="px-6 py-4">
-                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
-                      idx === 0 ? 'bg-amber-500/20 text-amber-600' :
-                      idx === 1 ? 'bg-slate-400/20 text-slate-500' :
-                      idx === 2 ? 'bg-orange-500/20 text-orange-600' :
-                      'bg-gray-100 dark:bg-gray-700 text-gray-500'
-                    }`}>{idx + 1}</span>
-                  </td>
-                  <td className="px-6 py-4 font-bold text-gray-900 dark:text-white">{tm.name}</td>
-                  <td className="px-6 py-4">
-                    {tm.lead_name ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-yellow-600 dark:text-yellow-400">
-                        <Crown size={12} /> {tm.lead_name}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-gray-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 text-center tabular-nums">{tm.member_count}</td>
-                  <td className="px-6 py-4 text-center font-bold tabular-nums">{resolved}</td>
-                  <td className="px-6 py-4 text-center tabular-nums">{tm.avg_resolution_hours}h</td>
-                  <td className="px-6 py-4 text-right">
-                    <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold ${
-                      sla >= 90 ? 'bg-green-500/10 text-green-600' :
-                      sla >= 75 ? 'bg-orange-500/10 text-orange-600' :
-                      'bg-red-500/10 text-red-600'
-                    }`}>{sla}%</span>
-                  </td>
-                  <td className="px-3 py-4 text-gray-400 group-hover:text-indigo-500 transition-colors">
-                    <ChevronRight size={16} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {/* KPI Drawer */}
-      {selectedId && (
-        <KPIDrawer
-          type="team"
-          entityId={selectedId}
-          onClose={() => setSelectedId(null)}
-          rankingsData={teams}
-        />
+      {rows.length === 0 ? (
+        <div className={`${CARD} p-12 text-center text-gray-500`}>No teams match your search.</div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          {rows.map((e, i) => (
+            <button key={e.id} onClick={() => setSelectedId(e.id)} className={`${CARD} min-w-0 p-3 text-left hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500`}>
+              <div className="flex items-center gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-xs font-semibold text-indigo-500">{initials(e.name)}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-gray-900 dark:text-white" title={e.name}>{e.name}</p>
+                  <p className="flex items-center gap-1 text-xs text-gray-500">
+                    <Crown size={11} className="shrink-0 text-amber-500" />
+                    <span className="truncate">{e.lead_name || 'No lead'}</span>
+                  </p>
+                </div>
+                <span className={`self-start text-xs font-semibold ${resolvedOf(e) ? medals[i] || 'text-gray-400' : 'text-gray-400'}`}>#{i + 1}</span>
+              </div>
+              <p className="mt-2 text-xs text-gray-500">{e.member_count ?? 0} {e.member_count === 1 ? 'member' : 'members'}</p>
+              <div className="mt-2 flex items-center justify-between gap-1 border-t border-gray-100 pt-2 text-xs text-gray-500 dark:border-gray-700">
+                <span><b className="text-sm text-gray-900 dark:text-white">{resolvedOf(e)}</b> resolved</span>
+                <span>{timeOf(e)}</span>
+                <span className={`rounded-full px-2 py-0.5 font-semibold ${slaBadge(e)}`}>{resolvedOf(e) ? `${slaOf(e)}%` : '—'}</span>
+              </div>
+            </button>
+          ))}
+        </div>
       )}
+
+      {selectedId && <KPIDrawer type="team" entityId={selectedId} onClose={() => setSelectedId(null)} rankingsData={teams} />}
     </div>
   );
 }
