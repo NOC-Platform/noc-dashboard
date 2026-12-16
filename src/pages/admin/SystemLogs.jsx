@@ -23,6 +23,14 @@ const PAGE_SIZE = 25;
 
 const formatAction = (action = '') => action.replace(/_/g, ' ');
 
+const normalizeRole = (role = '') => {
+  const r = String(role).toLowerCase();
+  if (['admin', 'super_admin', 'superadmin'].includes(r)) return 'admin';
+  if (r === 'dispatcher') return 'dispatcher';
+  if (['engineer', 'technician', 'field_engineer', 'field engineer'].includes(r)) return 'engineer';
+  return r || 'unknown';
+};
+
 const toInputDate = (date) => {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -30,7 +38,6 @@ const toInputDate = (date) => {
   return `${y}-${m}-${d}`;
 };
 
-// Parse yyyy-mm-dd as local time so the day boundaries match what the user picked
 const startOfDay = (value) => new Date(`${value}T00:00:00`);
 const endOfDay = (value) => new Date(`${value}T23:59:59.999`);
 
@@ -56,7 +63,6 @@ const initialsOf = (name = '') =>
     .join('')
     .toUpperCase() || '?';
 
-// Colour the action by what it does, so a quick scan of the column tells you what happened
 const actionTone = (action = '') => {
   const a = action.toLowerCase();
   if (/(delete|remove|cancel|reject|deactivate|fail)/.test(a)) return 'bg-rose-500';
@@ -69,7 +75,8 @@ const actionTone = (action = '') => {
 const ROLE_STYLES = {
   admin: 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/20',
   dispatcher: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/20',
-  technician: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20',
+  engineer: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20',
+  unknown: 'bg-slate-50 text-slate-600 ring-slate-500/20 dark:bg-slate-700/40 dark:text-slate-300 dark:ring-slate-400/20',
 };
 
 const inputBase =
@@ -102,7 +109,9 @@ export default function SystemLogs() {
         const res = await axios.get(`${API_URL}/analytics/audit-logs`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        const sorted = [...res.data].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        const sorted = [...res.data]
+          .map((l) => ({ ...l, user_role: normalizeRole(l.user_role) }))
+          .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
         setLogs(sorted);
         setError('');
         setLastUpdated(new Date());
@@ -123,12 +132,19 @@ export default function SystemLogs() {
     { value: 'all', label: 'All' },
     { value: 'admin', label: 'Admin' },
     { value: 'dispatcher', label: t('dispatcher', 'Dispatcher') },
-    { value: 'technician', label: t('engineers', 'Technician') },
+    { value: 'engineer', label: t('engineers', 'Engineer') },
   ];
 
-  const roleLabel = (role) => roleTabs.find((r) => r.value === role)?.label ?? role;
+  const roleLabel = (role) => {
+    const key = normalizeRole(role);
+    if (key === 'engineer') return t('engineers', 'Engineer');
+    return roleTabs.find((r) => r.value === key)?.label ?? key;
+  };
 
-  const uniqueActions = useMemo(() => [...new Set(logs.map((l) => l.action).filter(Boolean))].sort(), [logs]);
+  const uniqueActions = useMemo(
+    () => [...new Set(logs.map((l) => l.action).filter(Boolean))].sort(),
+    [logs]
+  );
 
   const filteredLogs = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -136,15 +152,17 @@ export default function SystemLogs() {
     const to = endDate ? endOfDay(endDate) : null;
 
     return logs.filter((log) => {
+      const role = normalizeRole(log.user_role);
       const matchesSearch =
         !query ||
         log.user_name?.toLowerCase().includes(query) ||
         log.user_email?.toLowerCase().includes(query) ||
+        role.toLowerCase().includes(query) ||
         formatAction(log.action).toLowerCase().includes(query) ||
         log.entity_type?.toLowerCase().includes(query) ||
         log.entity_id?.toLowerCase().includes(query);
 
-      const matchesRole = roleFilter === 'all' || log.user_role === roleFilter;
+      const matchesRole = roleFilter === 'all' || role === roleFilter;
       const matchesAction = actionFilter === 'all' || log.action === actionFilter;
 
       const logDate = new Date(log.timestamp);
@@ -155,7 +173,6 @@ export default function SystemLogs() {
     });
   }, [logs, searchTerm, roleFilter, actionFilter, startDate, endDate]);
 
-  // Back to the first page whenever the filters change
   useEffect(() => {
     setPage(1);
   }, [searchTerm, roleFilter, actionFilter, startDate, endDate]);
@@ -205,7 +222,7 @@ export default function SystemLogs() {
       Timestamp: new Date(log.timestamp).toLocaleString(),
       'User Name': log.user_name,
       'User Email': log.user_email,
-      Role: (log.user_role || '').toUpperCase(),
+      Role: roleLabel(log.user_role).toUpperCase(),
       Action: formatAction(log.action).toUpperCase(),
       'Entity Type': log.entity_type,
       'Entity ID': log.entity_id || 'N/A',
@@ -216,8 +233,6 @@ export default function SystemLogs() {
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Audit Logs');
     XLSX.writeFile(workbook, `NOC_Audit_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
-
-  /* ---------- loading state ---------- */
 
   if (loading) {
     return (
@@ -231,11 +246,8 @@ export default function SystemLogs() {
     );
   }
 
-  /* ---------- page ---------- */
-
   return (
     <div className="flex h-[calc(100vh-130px)] flex-col">
-      {/* Header */}
       <header className="mb-5 flex shrink-0 flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="flex items-center gap-3">
           <div
@@ -266,7 +278,6 @@ export default function SystemLogs() {
         </div>
       </header>
 
-      {/* Connection warning */}
       {error && (
         <div
           role="alert"
@@ -278,7 +289,6 @@ export default function SystemLogs() {
         </div>
       )}
 
-      {/* Summary strip */}
       <dl className="mb-4 grid shrink-0 grid-cols-2 divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800 md:grid-cols-4 md:divide-x">
         <Stat label="Events" value={stats.events.toLocaleString()} hint={hasActiveFilters ? 'matching filters' : 'in total'} />
         <Stat label="Active users" value={stats.users.toLocaleString()} hint="who performed actions" />
@@ -288,21 +298,23 @@ export default function SystemLogs() {
           hint={stats.topCount ? `${stats.topCount.toLocaleString()} times` : 'no activity'}
           capitalize
         />
-        <Stat label="Latest activity" value={stats.latest ? timeAgo(stats.latest) : '—'} hint={stats.latest ? new Date(stats.latest).toLocaleString() : 'no activity'} />
+        <Stat
+          label="Latest activity"
+          value={stats.latest ? timeAgo(stats.latest) : '—'}
+          hint={stats.latest ? new Date(stats.latest).toLocaleString() : 'no activity'}
+        />
       </dl>
 
-      {/* Filters */}
       <section
         aria-label="Filters"
         className="mb-4 shrink-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800"
       >
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          {/* Search */}
           <div className="relative xl:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <input
               type="text"
-              placeholder="Search people, actions or entities"
+              placeholder="Search people, roles, actions or entities"
               aria-label="Search logs"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -310,7 +322,6 @@ export default function SystemLogs() {
             />
           </div>
 
-          {/* Role segmented control */}
           <div
             role="group"
             aria-label="Filter by role"
@@ -335,7 +346,6 @@ export default function SystemLogs() {
             })}
           </div>
 
-          {/* Action select */}
           <div className="relative xl:w-52">
             <select
               value={actionFilter}
@@ -353,7 +363,6 @@ export default function SystemLogs() {
             <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
           </div>
 
-          {/* Dates */}
           <div className="flex flex-wrap items-center gap-2 xl:ml-auto">
             <div className="relative">
               <Calendar className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
@@ -381,7 +390,6 @@ export default function SystemLogs() {
           </div>
         </div>
 
-        {/* Presets + clear */}
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-700/60">
           <span className="text-xs text-slate-500 dark:text-slate-400">Quick range</span>
           {[
@@ -410,7 +418,6 @@ export default function SystemLogs() {
         </div>
       </section>
 
-      {/* Table */}
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
         <div className="min-h-0 flex-1 overflow-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
@@ -451,67 +458,68 @@ export default function SystemLogs() {
                   </td>
                 </tr>
               ) : (
-                pageRows.map((log) => (
-                  <tr key={log.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                    <td className="whitespace-nowrap px-5 py-3.5">
-                      <div className="font-medium text-slate-900 dark:text-slate-100">{timeAgo(log.timestamp)}</div>
-                      <div className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                        {new Date(log.timestamp).toLocaleString()}
-                      </div>
-                    </td>
-
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200"
-                          aria-hidden="true"
-                        >
-                          {initialsOf(log.user_name)}
+                pageRows.map((log) => {
+                  const role = normalizeRole(log.user_role);
+                  return (
+                    <tr key={log.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/30">
+                      <td className="whitespace-nowrap px-5 py-3.5">
+                        <div className="font-medium text-slate-900 dark:text-slate-100">{timeAgo(log.timestamp)}</div>
+                        <div className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                          {new Date(log.timestamp).toLocaleString()}
                         </div>
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-slate-900 dark:text-white">{log.user_name}</div>
-                          <div className="truncate text-xs text-slate-500 dark:text-slate-400">{log.user_email}</div>
+                      </td>
+
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200"
+                            aria-hidden="true"
+                          >
+                            {initialsOf(log.user_name)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-slate-900 dark:text-white">{log.user_name}</div>
+                            <div className="truncate text-xs text-slate-500 dark:text-slate-400">{log.user_email}</div>
+                          </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="px-5 py-3.5">
-                      <span
-                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                          ROLE_STYLES[log.user_role] ||
-                          'bg-slate-50 text-slate-600 ring-slate-500/20 dark:bg-slate-700/40 dark:text-slate-300 dark:ring-slate-400/20'
-                        }`}
-                      >
-                        {roleLabel(log.user_role)}
-                      </span>
-                    </td>
-
-                    <td className="px-5 py-3.5">
-                      <span className="inline-flex items-center gap-2 font-medium capitalize text-slate-700 dark:text-slate-200">
-                        <span className={`h-2 w-2 shrink-0 rounded-full ${actionTone(log.action)}`} aria-hidden="true" />
-                        {formatAction(log.action)}
-                      </span>
-                    </td>
-
-                    <td className="px-5 py-3.5">
-                      <span className="capitalize text-slate-700 dark:text-slate-200">{log.entity_type}</span>
-                      {log.entity_id && (
-                        <code
-                          title={log.entity_id}
-                          className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                      <td className="px-5 py-3.5">
+                        <span
+                          className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                            ROLE_STYLES[role] || ROLE_STYLES.unknown
+                          }`}
                         >
-                          {log.entity_id.slice(0, 8)}
-                        </code>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                          {roleLabel(log.user_role)}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-3.5">
+                        <span className="inline-flex items-center gap-2 font-medium capitalize text-slate-700 dark:text-slate-200">
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${actionTone(log.action)}`} aria-hidden="true" />
+                          {formatAction(log.action)}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-3.5">
+                        <span className="capitalize text-slate-700 dark:text-slate-200">{log.entity_type || '—'}</span>
+                        {log.entity_id && (
+                          <code
+                            title={log.entity_id}
+                            className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                          >
+                            {log.entity_id.slice(0, 8)}
+                          </code>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        {/* Pagination */}
         <footer className="flex shrink-0 items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3 text-sm dark:border-slate-700 dark:bg-slate-900/50">
           <p className="text-slate-500 dark:text-slate-400">
             {filteredLogs.length === 0 ? (
