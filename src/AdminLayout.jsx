@@ -121,7 +121,6 @@ const parseAccess = (data) => {
   } else if (Array.isArray(industryModules) && industryModules.length > 0) {
     industryModules.forEach((m) => enabledModules.push(m));
   }
-  if (industryModules?.includes('teams') && !enabledModules.includes('teams')) enabledModules.push('teams');
 
   return {
     modulesConfig,
@@ -177,7 +176,6 @@ const buildNav = (t, access) => {
   let navItems;
 
   if (modulesConfig.length > 0) {
-    // Tenant has an explicit modules_config — that's the source of truth.
     navItems = modulesConfig
       .filter((m) => m.enabled)
       .map((m) => {
@@ -215,7 +213,6 @@ const buildNav = (t, access) => {
       })
       .filter(Boolean);
   } else {
-    // No explicit config — fall back to a sensible default sidebar.
     navItems = [
       { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
       { name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
@@ -294,7 +291,7 @@ export default function AdminLayout({ children }) {
   const [access, setAccess] = useState(() => cachedAccess || EMPTY_ACCESS);
   const [accessLoaded, setAccessLoaded] = useState(() => !!cachedAccess);
   const [tenant, setTenant] = useState(() => normalizeTenant(readJSON(TENANT_CACHE_KEY) || {}));
-  const [userInfo, setUserInfo] = useState(() => readJSON('user_info_cache', { name: '', email: '' }) || { name: '', email: '' });
+  const [userInfo, setUserInfo] = useState(() => readJSON('user_info_cache', { name: '', email: '', role: '' }) || { name: '', email: '', role: '' });
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [openGroups, setOpenGroups] = useState(() => readJSON(OPEN_GROUPS_KEY, {}) || {});
 
@@ -385,6 +382,7 @@ export default function AdminLayout({ children }) {
         const next = {
           name: data.full_name || data.email || 'User',
           email: data.email || '',
+          role: data.role || '',
         };
         setUserInfo((prev) =>
           prev.name === next.name && prev.email === next.email ? prev : next
@@ -419,18 +417,24 @@ export default function AdminLayout({ children }) {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
-  // Nav: if the tenant has an explicit modules_config, respect it strictly.
-  // If there's no config at all (legacy), show everything.
+  // Nav — strict config policy:
+  //   - hasConfig && enabledModules empty → only Settings
+  //   - hasConfig → only enabled modules (+ Settings)
+  //   - no config → show default nav (legacy tenants)
   const nav = useMemo(() => {
     const { modulesConfig, enabledModules, planModules } = access;
     const hasConfig = modulesConfig.length > 0;
 
     return buildNav(t, access)
       .filter((item) => {
-        if (!hasConfig) return true; // legacy default
+        if (item.module === 'settings') return true; // always reachable
+        if (!hasConfig) return true;                 // legacy fallback
         return enabledModules.includes(item.module);
       })
-      .filter((item) => !planModules || planModules.includes(item.module));
+      .filter((item) => {
+        if (item.module === 'settings') return true;
+        return !planModules || planModules.length === 0 || planModules.includes(item.module);
+      });
   }, [access, t]);
 
   const allPaths = useMemo(() => {

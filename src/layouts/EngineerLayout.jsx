@@ -1,43 +1,23 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LogOut, Moon, Sun, UserCircle, Menu, X,
-  History, TrendingUp, Clock, Home, ListTodo, AlertTriangle, Settings, ChevronDown
+  History, TrendingUp, Home, ListTodo, AlertTriangle, Settings, ChevronDown, ShieldOff,
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const ACCESS_CACHE_KEY = 'nav_access_v2';
 
 const ROUTE_META = {
-  '/engineer': {
-    title: 'Dashboard',
-    description: 'Overview of your active jobs, SLA deadlines, and recent performance.',
-  },
-  '/engineer/jobs': {
-    title: 'My Jobs',
-    description: 'Jobs currently assigned to you.',
-  },
-  '/engineer/history': {
-    title: 'Job History',
-    description: 'Resolved and closed tickets assigned to you.',
-  },
-  '/engineer/performance': {
-    title: 'Performance',
-    description: 'Your personal KPIs and SLA compliance.',
-  },
-  '/engineer/profile': {
-    title: 'Profile',
-    description: 'Your personal details and account preferences.',
-  },
-  '/engineer/settings/profile': {
-    title: 'Profile & Branding',
-    description: 'Manage your personal details.',
-  },
-  '/engineer/settings/security': {
-    title: 'Security & MFA',
-    description: 'Manage security settings and multi-factor authentication.',
-  },
+  '/engineer': { title: 'Dashboard', description: 'Overview of your active jobs, SLA deadlines, and recent performance.' },
+  '/engineer/jobs': { title: 'My Jobs', description: 'Jobs currently assigned to you.' },
+  '/engineer/history': { title: 'Job History', description: 'Resolved and closed tickets assigned to you.' },
+  '/engineer/performance': { title: 'Performance', description: 'Your personal KPIs and SLA compliance.' },
+  '/engineer/profile': { title: 'Profile', description: 'Your personal details and account preferences.' },
+  '/engineer/settings/profile': { title: 'Profile & Branding', description: 'Manage your personal details.' },
+  '/engineer/settings/security': { title: 'Security & MFA', description: 'Manage security settings and multi-factor authentication.' },
 };
 
 export default function EngineerLayout({ children }) {
@@ -47,8 +27,10 @@ export default function EngineerLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(location.pathname.startsWith('/engineer/settings'));
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
-  const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
+  const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '', role: 'engineer' });
+  const [modulesConfig, setModulesConfig] = useState([]);
   const [enabledModules, setEnabledModules] = useState([]);
+  const [planModules, setPlanModules] = useState(null);
   const [tenant, setTenant] = useState(() => {
     try {
       const cached = localStorage.getItem('tenant_branding');
@@ -94,12 +76,35 @@ export default function EngineerLayout({ children }) {
           document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
           document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
 
-          const modules = data.industry_profile?.enabled_modules;
-          if (Array.isArray(modules) && modules.length > 0) {
-            setEnabledModules(modules);
-          } else {
-            setEnabledModules([]);
+          const customCfg = data.custom_profile?.modules_config;
+          const industryModules = data.industry_profile?.enabled_modules;
+          let nextModulesConfig = [];
+          let nextEnabled = [];
+
+          if (Array.isArray(customCfg) && customCfg.length > 0) {
+            nextModulesConfig = customCfg;
+            nextEnabled = customCfg.filter((m) => m.enabled).map((m) => m.key);
+          } else if (Array.isArray(industryModules) && industryModules.length > 0) {
+            nextEnabled = industryModules;
           }
+          setModulesConfig(nextModulesConfig);
+          setEnabledModules(nextEnabled);
+
+          const plan = data.subscription_plan;
+          setPlanModules(plan?.allowed_modules || null);
+
+          try {
+            localStorage.setItem(
+              ACCESS_CACHE_KEY,
+              JSON.stringify({
+                modulesConfig: nextModulesConfig,
+                enabledModules: nextEnabled,
+                customModules: data.custom_modules || [],
+                planTier: plan?.key || null,
+                planModules: plan?.allowed_modules || null,
+              })
+            );
+          } catch { /* ignore */ }
         }
       } catch (err) {}
     };
@@ -114,10 +119,12 @@ export default function EngineerLayout({ children }) {
         });
         if (res.ok) {
           const data = await res.json();
-          setUserInfo({
-            name: data.name || 'Engineer',
-            email: data.email || ''
-          });
+          const next = { name: data.name || 'Engineer', email: data.email || '', role: 'engineer' };
+          setUserInfo(next);
+          try {
+            const prev = JSON.parse(localStorage.getItem('user_info_cache') || '{}');
+            localStorage.setItem('user_info_cache', JSON.stringify({ ...prev, ...next }));
+          } catch { /* ignore */ }
           if (data.avatar_url) {
             setAvatar(data.avatar_url);
             localStorage.setItem('avatar', data.avatar_url);
@@ -137,13 +144,13 @@ export default function EngineerLayout({ children }) {
     return () => window.removeEventListener('storage', handler);
   }, []);
 
+  const wasInSettingsRef = useRef(location.pathname.startsWith('/engineer/settings'));
   useEffect(() => {
-    if (location.pathname.startsWith('/engineer/settings')) {
-      setSettingsMenuOpen(true);
-    }
+    const inSettings = location.pathname.startsWith('/engineer/settings');
+    if (inSettings && !wasInSettingsRef.current) setSettingsMenuOpen(true);
+    wasInSettingsRef.current = inSettings;
   }, [location.pathname]);
 
-  // Fire the logout audit BEFORE clearing the token so the backend can log it.
   const handleLogout = useCallback(async () => {
     try {
       if (token) {
@@ -161,7 +168,7 @@ export default function EngineerLayout({ children }) {
       localStorage.removeItem('avatar');
       localStorage.removeItem('nav_access_v2');
       localStorage.removeItem('user_info_cache');
-      try { sessionStorage.removeItem('nav_open_groups'); } catch { /* ignore */ }
+      try { sessionStorage.removeItem('nav_open_groups_v2'); } catch { /* ignore */ }
       navigate(lastTenant ? `/?tenant=${lastTenant}` : '/');
     }
   }, [navigate, token]);
@@ -171,31 +178,37 @@ export default function EngineerLayout({ children }) {
   const allEngineerNav = useMemo(() => [
     { name: 'Dashboard', path: '/engineer', icon: <Home size={20} />, module: 'dashboard' },
     { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} />, module: 'jobs' },
-    { name: 'History', path: '/engineer/history', icon: <History size={20} />, module: 'closed-jobs' },
+    { name: 'History', path: '/engineer/history', icon: <History size={20} />, module: 'job-archive' },
     { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} />, module: 'performance' },
     {
       name: 'Settings',
       icon: <Settings size={20} />,
       isSettingsDropdown: true,
       isOpen: settingsMenuOpen,
-      toggle: () => setSettingsMenuOpen(!settingsMenuOpen),
+      toggle: () => setSettingsMenuOpen(v => !v),
       module: 'settings',
       subItems: [
         { name: 'Profile', path: '/engineer/settings/profile' },
-        { name: 'Security & MFA', path: '/engineer/settings/security' }
+        { name: 'Security & MFA', path: '/engineer/settings/security' },
       ]
     },
   ], [settingsMenuOpen]);
 
-  const engineerNav = enabledModules.length > 0
-    ? allEngineerNav.filter(item => enabledModules.includes(item.module) || item.module === 'settings')
-    : allEngineerNav;
+  const engineerNav = useMemo(() => {
+    const hasConfig = modulesConfig.length > 0;
+    return allEngineerNav
+      .filter((item) => {
+        if (!hasConfig) return true;
+        return enabledModules.includes(item.module);
+      })
+      .filter((item) => !planModules || planModules.length === 0 || planModules.includes(item.module));
+  }, [allEngineerNav, modulesConfig, enabledModules, planModules]);
 
   const engineerMobileNav = [
     { name: 'Home', path: '/engineer', icon: <Home size={22} /> },
     { name: 'Jobs', path: '/engineer/jobs', icon: <ListTodo size={22} /> },
     { name: 'History', path: '/engineer/history', icon: <History size={22} /> },
-    { name: 'Profile', path: '/engineer/profile', icon: <UserCircle size={22} /> },
+    { name: 'Profile', path: '/engineer/settings/profile', icon: <UserCircle size={22} /> },
   ];
 
   const currentPage = useMemo(() => {
@@ -239,47 +252,54 @@ export default function EngineerLayout({ children }) {
         </div>
 
         <nav className="p-4 space-y-1">
-          {engineerNav.map((item) => {
-            if (item.isSettingsDropdown) {
+          {engineerNav.length === 0 && modulesConfig.length > 0 ? (
+            <div className="rounded-lg border border-dashed border-gray-300 p-4 text-center text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+              <ShieldOff size={20} className="mx-auto mb-2 text-gray-400" />
+              No modules are enabled for your workspace.
+            </div>
+          ) : (
+            engineerNav.map((item) => {
+              if (item.isSettingsDropdown) {
+                return (
+                  <div key={item.name} className="pt-1">
+                    <button
+                      onClick={item.toggle}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/engineer/settings') ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                      style={location.pathname.startsWith('/engineer/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                    >
+                      <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
+                      <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {item.isOpen && (
+                      <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
+                        {item.subItems.map(sub => (
+                          <button
+                            key={sub.name}
+                            onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
+                            className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                            style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
+                          >
+                            <span>{sub.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
               return (
-                <div key={item.name} className="pt-1">
-                  <button
-                    onClick={item.toggle}
-                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/engineer/settings') ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
-                    style={location.pathname.startsWith('/engineer/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}
-                  >
-                    <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
-                    <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
-                  </button>
-                  {item.isOpen && (
-                    <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
-                      {item.subItems.map(sub => (
-                        <button
-                          key={sub.name}
-                          onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
-                          className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`}
-                          style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
-                        >
-                          <span>{sub.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <button
+                  key={item.name}
+                  onClick={() => { navigate(item.path); setSidebarOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                  style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                >
+                  {item.icon}
+                  <span>{item.name}</span>
+                </button>
               );
-            }
-            return (
-              <button
-                key={item.name}
-                onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
-                style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
-              >
-                {item.icon}
-                <span>{item.name}</span>
-              </button>
-            );
-          })}
+            })
+          )}
         </nav>
       </aside>
 

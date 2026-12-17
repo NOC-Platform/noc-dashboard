@@ -40,6 +40,8 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import EngineerKPI from './pages/admin/EngineerKPI';
 import TeamKPI from './pages/admin/TeamKPI';
+import RoleRoute from './RoleRoute';
+import ModuleGuard from './ModuleGuard';
 
 import IndustryProfiles from './pages/super-admin/IndustryProfiles';
 import CustomIndustryProfiles from './pages/super-admin/CustomIndustryProfiles';
@@ -105,51 +107,51 @@ function App() {
             {/* LOGIN */}
             <Route path="/" element={<Login />} />
 
-            {/* ADMIN ROUTES (with PlanGuard) */}
-            <Route path="/dashboard" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><Dashboard /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/jobs" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><ActiveJobs /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/pending-jobs" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><PendingJobs /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/admin" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><AdminSettings /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/closed-jobs" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><ClosedJobs /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/analytics" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><Analytics /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/performance" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><EngineerPerformanceAdmin /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/sla" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><SLAPage /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/customers" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><Customers /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher-activity" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><DispatcherActivity /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/logs" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><SystemLogsAudit /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatchers" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><DispatcherManagement /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/support" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><TenantSupport /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/teams" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><TeamManagement /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/settings/profile" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><ProfileSettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/settings/subscription" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><SubscriptionSettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/settings/security" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><SecuritySettings /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+            {/* ADMIN ROUTES */}
+            <Route path="/dashboard" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><ModuleGuard><Dashboard /></ModuleGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/jobs" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><ActiveJobs /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/pending-jobs" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><PendingJobs /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/admin" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><AdminSettings /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/closed-jobs" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><ClosedJobs /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/analytics" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><Analytics /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/performance" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><EngineerPerformanceAdmin /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/sla" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><SLAPage /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/customers" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><Customers /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher-activity" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><DispatcherActivity /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/logs" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><SystemLogsAudit /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatchers" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><DispatcherManagement /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/support" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><TenantSupport /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/teams" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><TeamManagement /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/settings/profile" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><ModuleGuard><ProfileSettings /></ModuleGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/settings/subscription" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><ModuleGuard><SubscriptionSettings /></ModuleGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/settings/security" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><ModuleGuard><SecuritySettings /></ModuleGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
             <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
             <Route path="/profile" element={<Navigate to="/settings/profile" replace />} />
 
             {/* DISPATCHER ROUTES */}
-            <Route path="/dispatcher" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherDashboard /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/jobs" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherJobs /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/pending-jobs" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><PendingJobs /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/engineers" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherEngineers /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/closed-jobs" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><ClosedJobs /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/analytics" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><Analytics /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/performance" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><EngineerPerformanceAdmin /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/sla-breaches" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherSLA /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/customers" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><Customers /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/logs" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><SystemLogs /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/profile" element={<ProtectedRoute><MaintenanceGuard><DispatcherLayout><DispatcherProfile /></DispatcherLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/dispatcher/settings/profile" element={<ProtectedRoute><DispatcherLayout><StaffSettings /></DispatcherLayout></ProtectedRoute>} />
-            <Route path="/dispatcher/settings/security" element={<ProtectedRoute><DispatcherLayout><StaffSettings /></DispatcherLayout></ProtectedRoute>} />
+            <Route path="/dispatcher" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><DispatcherDashboard /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/jobs" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><DispatcherJobs /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/pending-jobs" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><PendingJobs /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/engineers" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><DispatcherEngineers /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/closed-jobs" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><ClosedJobs /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/analytics" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><Analytics /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/performance" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><EngineerPerformanceAdmin /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/sla-breaches" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><DispatcherSLA /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/customers" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><Customers /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/logs" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><SystemLogs /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/profile" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><DispatcherProfile /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/settings/profile" element={<RoleRoute allow={['dispatcher']}><DispatcherLayout><ModuleGuard><StaffSettings /></ModuleGuard></DispatcherLayout></RoleRoute>} />
+            <Route path="/dispatcher/settings/security" element={<RoleRoute allow={['dispatcher']}><DispatcherLayout><ModuleGuard><StaffSettings /></ModuleGuard></DispatcherLayout></RoleRoute>} />
 
             {/* ENGINEER ROUTES */}
-            <Route path="/engineer" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerDashboard /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/engineer/jobs" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerJobs /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/engineer/jobs/:id" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerJobDetail /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/engineer/history" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerHistory /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/engineer/performance" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerPerformance /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/engineer/profile" element={<ProtectedRoute><MaintenanceGuard><EngineerLayout><EngineerProfile /></EngineerLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/engineer/settings/profile" element={<ProtectedRoute><EngineerLayout><StaffSettings /></EngineerLayout></ProtectedRoute>} />
-            <Route path="/engineer/settings/security" element={<ProtectedRoute><EngineerLayout><StaffSettings /></EngineerLayout></ProtectedRoute>} />
+            <Route path="/engineer" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><EngineerDashboard /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/engineer/jobs" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><EngineerJobs /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/engineer/jobs/:id" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><EngineerJobDetail /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/engineer/history" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><EngineerHistory /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/engineer/performance" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><EngineerPerformance /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/engineer/profile" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><EngineerProfile /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/engineer/settings/profile" element={<RoleRoute allow={['engineer']}><EngineerLayout><ModuleGuard><StaffSettings /></ModuleGuard></EngineerLayout></RoleRoute>} />
+            <Route path="/engineer/settings/security" element={<RoleRoute allow={['engineer']}><EngineerLayout><ModuleGuard><StaffSettings /></ModuleGuard></EngineerLayout></RoleRoute>} />
 
             {/* EMAIL */}
             <Route path="/super-admin/email/global" element={<SuperAdminProtectedRoute><SuperAdminLayout><GlobalEmail /></SuperAdminLayout></SuperAdminProtectedRoute>} />
@@ -157,9 +159,9 @@ function App() {
 
             <Route path="/set-new-password" element={<ProtectedRoute><SetNewPassword /></ProtectedRoute>} />
 
-            <Route path="/performance/general" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><EngineerPerformanceAdmin /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/performance/engineers" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><EngineerKPI /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
-            <Route path="/performance/teams" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><PlanGuard><TeamKPI /></PlanGuard></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+            <Route path="/performance/general" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><EngineerPerformanceAdmin /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/performance/engineers" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><EngineerKPI /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/performance/teams" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><TeamKPI /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
 
             {/* Keep the old /performance route as an alias for the general page */}
             <Route path="/performance" element={<Navigate to="/performance/general" replace />} />
@@ -167,7 +169,7 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
 
-            <Route path="/custom/:moduleKey" element={<ProtectedRoute><MaintenanceGuard><AdminLayout><CustomModulePlaceholder /></AdminLayout></MaintenanceGuard></ProtectedRoute>} />
+            <Route path="/custom/:moduleKey" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><ModuleGuard><CustomModulePlaceholder /></ModuleGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

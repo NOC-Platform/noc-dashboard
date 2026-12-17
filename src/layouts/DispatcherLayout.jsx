@@ -3,12 +3,13 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Wrench, Users, LogOut, Moon, Sun,
   UserCircle, Menu, X, BarChart2, Building,
-  FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown, Archive,
+  FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown, Archive, ShieldOff,
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const ACCESS_CACHE_KEY = 'nav_access_v2';
 
 const ROUTE_META = {
   '/dispatcher': { title: 'Dashboard', description: 'Live overview of dispatch workload, engineer availability, and SLA risk.' },
@@ -36,9 +37,8 @@ export default function DispatcherLayout({ children }) {
     location.pathname.startsWith('/dispatcher/pending-jobs') || location.pathname.startsWith('/dispatcher/closed-jobs')
   );
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
-  const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
+  const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '', role: '' });
 
-  // Access state — same source of truth as the admin sidebar.
   const [modulesConfig, setModulesConfig] = useState([]);
   const [enabledModules, setEnabledModules] = useState([]);
   const [planModules, setPlanModules] = useState(null);
@@ -88,23 +88,38 @@ export default function DispatcherLayout({ children }) {
           document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
           document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
 
-          // Prefer tenant modules_config (super-admin customized), else industry enabled_modules.
           const customCfg = data.custom_profile?.modules_config;
           const industryModules = data.industry_profile?.enabled_modules;
+
+          let nextModulesConfig = [];
+          let nextEnabled = [];
+
           if (Array.isArray(customCfg) && customCfg.length > 0) {
-            setModulesConfig(customCfg);
-            setEnabledModules(customCfg.filter((m) => m.enabled).map((m) => m.key));
+            nextModulesConfig = customCfg;
+            nextEnabled = customCfg.filter((m) => m.enabled).map((m) => m.key);
           } else if (Array.isArray(industryModules) && industryModules.length > 0) {
-            setModulesConfig([]);
-            setEnabledModules(industryModules);
-          } else {
-            setModulesConfig([]);
-            setEnabledModules([]);
+            nextEnabled = industryModules;
           }
 
-          // Plan allowed_modules for tier enforcement.
+          setModulesConfig(nextModulesConfig);
+          setEnabledModules(nextEnabled);
+
           const plan = data.subscription_plan;
           setPlanModules(plan?.allowed_modules || null);
+
+          // Sync to nav_access_v2 so ModuleGuard (and Admin page) see the same access on next visit.
+          try {
+            localStorage.setItem(
+              ACCESS_CACHE_KEY,
+              JSON.stringify({
+                modulesConfig: nextModulesConfig,
+                enabledModules: nextEnabled,
+                customModules: data.custom_modules || [],
+                planTier: plan?.key || null,
+                planModules: plan?.allowed_modules || null,
+              })
+            );
+          } catch { /* ignore */ }
         }
       } catch (err) { }
     };
@@ -119,10 +134,16 @@ export default function DispatcherLayout({ children }) {
         });
         if (res.ok) {
           const data = await res.json();
-          setUserInfo({
+          const next = {
             name: data.name || data.full_name || 'User',
-            email: data.email || ''
-          });
+            email: data.email || '',
+            role: data.role || '',
+          };
+          setUserInfo(next);
+          try {
+            const prev = JSON.parse(localStorage.getItem('user_info_cache') || '{}');
+            localStorage.setItem('user_info_cache', JSON.stringify({ ...prev, ...next }));
+          } catch { /* ignore */ }
           if (data.avatar_url) {
             setAvatar(data.avatar_url);
             localStorage.setItem('avatar', data.avatar_url);
@@ -223,21 +244,20 @@ export default function DispatcherLayout({ children }) {
     },
   ], [jobArchiveOpen, settingsMenuOpen]);
 
-  // Respect the tenant's modules_config strictly if present; otherwise show all.
-  // Settings is always shown so the user can reach their profile.
-  // Plan's allowed_modules further restricts what's visible.
+  // Strict config: no "always show settings" bypass.
+  // - hasConfig && enabledModules empty → nothing (except a hint)
+  // - hasConfig → only enabled modules
+  // - no config → show default nav (legacy)
   const dispatcherNav = useMemo(() => {
     const hasConfig = modulesConfig.length > 0;
 
     return allDispatcherNav
       .filter((item) => {
-        if (item.module === 'settings') return true;
         if (!hasConfig) return true; // legacy default
         return enabledModules.includes(item.module);
       })
       .filter((item) => {
-        if (item.module === 'settings') return true;
-        return !planModules || planModules.includes(item.module);
+        return !planModules || planModules.length === 0 || planModules.includes(item.module);
       });
   }, [allDispatcherNav, modulesConfig, enabledModules, planModules]);
 
@@ -283,62 +303,69 @@ export default function DispatcherLayout({ children }) {
         </div>
 
         <nav className="p-4 space-y-1">
-          {dispatcherNav.map((item) => {
-            const isSettingsActive = item.isSettingsDropdown && location.pathname.startsWith('/dispatcher/settings');
-            const isArchiveActive =
-              item.module === 'job-archive' &&
-              (location.pathname.startsWith('/dispatcher/pending-jobs') ||
-                location.pathname.startsWith('/dispatcher/closed-jobs'));
-            const isGroup = item.isSettingsDropdown || item.isCollapsible;
-            const subItems = item.subItems || [];
-            const isGroupActive =
-              isSettingsActive ||
-              isArchiveActive ||
-              subItems.some(s => location.pathname === s.path);
+          {dispatcherNav.length === 0 && modulesConfig.length > 0 ? (
+            <div className="rounded-lg border border-dashed border-gray-300 p-4 text-center text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+              <ShieldOff size={20} className="mx-auto mb-2 text-gray-400" />
+              No modules are enabled for your workspace. Contact your administrator.
+            </div>
+          ) : (
+            dispatcherNav.map((item) => {
+              const isSettingsActive = item.isSettingsDropdown && location.pathname.startsWith('/dispatcher/settings');
+              const isArchiveActive =
+                item.module === 'job-archive' &&
+                (location.pathname.startsWith('/dispatcher/pending-jobs') ||
+                  location.pathname.startsWith('/dispatcher/closed-jobs'));
+              const isGroup = item.isSettingsDropdown || item.isCollapsible;
+              const subItems = item.subItems || [];
+              const isGroupActive =
+                isSettingsActive ||
+                isArchiveActive ||
+                subItems.some(s => location.pathname === s.path);
 
-            if (isGroup) {
-              const showSub = !!item.isOpen;
+              if (isGroup) {
+                const showSub = !!item.isOpen;
 
+                return (
+                  <div key={item.name} className="pt-1">
+                    <button
+                      onClick={() => item.toggle ? item.toggle() : null}
+                      aria-expanded={showSub}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${isGroupActive ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                      style={isGroupActive ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                    >
+                      <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
+                      <ChevronDown size={16} className={`transition-transform duration-200 ${showSub ? 'rotate-180' : ''}`} />
+                    </button>
+                    {showSub && (
+                      <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
+                        {subItems.map(sub => (
+                          <button
+                            key={sub.name}
+                            onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
+                            className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                            style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
+                          >
+                            <span>{sub.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
               return (
-                <div key={item.name} className="pt-1">
-                  <button
-                    onClick={() => item.toggle ? item.toggle() : null}
-                    aria-expanded={showSub}
-                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${isGroupActive ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
-                    style={isGroupActive ? { backgroundColor: 'var(--tenant-primary)' } : {}}
-                  >
-                    <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
-                    <ChevronDown size={16} className={`transition-transform duration-200 ${showSub ? 'rotate-180' : ''}`} />
-                  </button>
-                  {showSub && (
-                    <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
-                      {subItems.map(sub => (
-                        <button
-                          key={sub.name}
-                          onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
-                          className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`}
-                          style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
-                        >
-                          <span>{sub.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <button
+                  key={item.name}
+                  onClick={() => { navigate(item.path); setSidebarOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                  style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                >
+                  {item.icon}
+                  <span>{item.name}</span>
+                </button>
               );
-            }
-            return (
-              <button
-                key={item.name}
-                onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
-                style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
-              >
-                {item.icon}
-                <span>{item.name}</span>
-              </button>
-            );
-          })}
+            })
+          )}
         </nav>
       </aside>
 
