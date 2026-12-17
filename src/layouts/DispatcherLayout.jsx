@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Wrench, Users, LogOut, Moon, Sun,
-  UserCircle, Menu, X, CheckCircle, BarChart2, Building,
+  UserCircle, Menu, X, BarChart2, Building,
   FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown, Archive,
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
@@ -126,16 +126,28 @@ export default function DispatcherLayout({ children }) {
     return () => window.removeEventListener('storage', handler);
   }, []);
 
+  // Track whether we were already inside each group, so we only auto-open on
+  // *entering* the group — not on every navigation between its children.
+  const wasInSettingsRef = useRef(location.pathname.startsWith('/dispatcher/settings'));
+  const wasInArchiveRef = useRef(
+    location.pathname.startsWith('/dispatcher/pending-jobs') ||
+    location.pathname.startsWith('/dispatcher/closed-jobs')
+  );
+
   useEffect(() => {
-    if (location.pathname.startsWith('/dispatcher/settings')) {
+    const inSettings = location.pathname.startsWith('/dispatcher/settings');
+    if (inSettings && !wasInSettingsRef.current) {
       setSettingsMenuOpen(true);
     }
-    if (
+    wasInSettingsRef.current = inSettings;
+
+    const inArchive =
       location.pathname.startsWith('/dispatcher/pending-jobs') ||
-      location.pathname.startsWith('/dispatcher/closed-jobs')
-    ) {
+      location.pathname.startsWith('/dispatcher/closed-jobs');
+    if (inArchive && !wasInArchiveRef.current) {
       setJobArchiveOpen(true);
     }
+    wasInArchiveRef.current = inArchive;
   }, [location.pathname]);
 
   const handleLogout = useCallback(async () => {
@@ -187,13 +199,15 @@ export default function DispatcherLayout({ children }) {
       name: 'Settings',
       icon: <Settings size={20} />,
       isSettingsDropdown: true,
+      isOpen: settingsMenuOpen,        // ← ADDED: this was the missing prop
+      toggle: () => setSettingsMenuOpen(v => !v),   // ← ADDED: and this too
       module: 'settings',
       subItems: [
         { name: 'Profile', path: '/dispatcher/settings/profile' },
         { name: 'Security & MFA', path: '/dispatcher/settings/security' },
       ],
     },
-  ], [jobArchiveOpen]);
+  ], [jobArchiveOpen, settingsMenuOpen]);   // ← ADDED settingsMenuOpen to deps
 
   const dispatcherNav = enabledModules.length > 0
     ? allDispatcherNav.filter(item =>
@@ -248,10 +262,10 @@ export default function DispatcherLayout({ children }) {
         <nav className="p-4 space-y-1">
           {dispatcherNav.map((item) => {
             const isSettingsActive = item.isSettingsDropdown && location.pathname.startsWith('/dispatcher/settings');
-            const isArchiveActive = item.module === 'job-archive' && (
-              location.pathname.startsWith('/dispatcher/pending-jobs') ||
-              location.pathname.startsWith('/dispatcher/closed-jobs')
-            );
+            const isArchiveActive =
+              item.module === 'job-archive' &&
+              (location.pathname.startsWith('/dispatcher/pending-jobs') ||
+                location.pathname.startsWith('/dispatcher/closed-jobs'));
             const isGroup = item.isSettingsDropdown || item.isCollapsible;
             const subItems = item.subItems || [];
             const isGroupActive =
@@ -260,13 +274,15 @@ export default function DispatcherLayout({ children }) {
               subItems.some(s => location.pathname === s.path);
 
             if (isGroup) {
-              // Keep the submenu open whenever the current route is inside the group.
-              const showSub = isGroupActive || item.isOpen;
+              // The user's explicit toggle state (item.isOpen) is now the source of
+              // truth — so collapsing a group works even while inside one of its children.
+              const showSub = !!item.isOpen;
 
               return (
                 <div key={item.name} className="pt-1">
                   <button
-                    onClick={() => item.toggle ? item.toggle() : setSettingsMenuOpen(v => !v)}
+                    onClick={() => item.toggle ? item.toggle() : null}
+                    aria-expanded={showSub}
                     className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${isGroupActive ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
                     style={isGroupActive ? { backgroundColor: 'var(--tenant-primary)' } : {}}
                   >

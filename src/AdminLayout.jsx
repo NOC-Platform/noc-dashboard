@@ -246,7 +246,6 @@ const buildNav = (t, access) => {
     ];
   }
 
-  // Nest Teams under Engineers when enabled
   if (enabledModules.includes('teams')) {
     navItems = navItems
       .filter((item) => item.module !== 'teams')
@@ -263,8 +262,6 @@ const buildNav = (t, access) => {
       });
   }
 
-  // If the tenant config didn't include job-archive explicitly, add it so the sidebar
-  // always has Pending Jobs and Closed Jobs accessible.
   if (!navItems.some((item) => item.module === 'job-archive')) {
     navItems.push({
       name: 'Job Archive',
@@ -481,6 +478,25 @@ export default function AdminLayout({ children }) {
     }
   }, [pathname, activePath, nav]);
 
+  /* ---------- Reset auto-open marker whenever the active group changes ---------- */
+  const lastActiveGroupRef = useRef(null);
+  useEffect(() => {
+    const group = nav.find((item) =>
+      item.subModules?.some((s) => s.path === activePath)
+    );
+    const key = group?.module || group?.name || null;
+    if (key !== lastActiveGroupRef.current) {
+      const previous = lastActiveGroupRef.current;
+      if (previous) {
+        // Reset the previous group's auto marker so re-entering it auto-opens again.
+        setOpenGroups((prev) => (prev[`__auto_${previous}`] === true
+          ? { ...prev, [`__auto_${previous}`]: false }
+          : prev));
+      }
+      lastActiveGroupRef.current = key;
+    }
+  }, [activePath, nav]);
+
   useEffect(() => {
     if (!showProfileMenu) return undefined;
     const onDown = (e) => {
@@ -505,7 +521,12 @@ export default function AdminLayout({ children }) {
   }, [sidebarOpen]);
 
   const toggleGroup = useCallback((key, currentlyOpen) => {
-    setOpenGroups((prev) => ({ ...prev, [key]: !currentlyOpen }));
+    // Mark as user-toggled so the auto-open rule doesn't immediately undo the collapse.
+    setOpenGroups((prev) => ({
+      ...prev,
+      [`__auto_${key}`]: false,
+      [key]: !currentlyOpen,
+    }));
   }, []);
 
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
@@ -553,9 +574,24 @@ export default function AdminLayout({ children }) {
               if (item.subModules) {
                 const key = item.module || item.name;
                 const isActive = item.subModules.some((s) => s.path === activePath);
-                // Always keep the group open when the current page is inside it —
-                // this stops the "submenu disappeared on reload" bug for Settings / Jobs / etc.
-                const isOpen = isActive ? true : (openGroups[key] ?? false);
+                const seenActive = openGroups[`__auto_${key}`];
+
+                // Auto-open once when the group first becomes active, unless the
+                // user explicitly collapsed it (indicated by __auto_<key> === false).
+                if (isActive && seenActive === undefined) {
+                  setOpenGroups((prev) =>
+                    prev[`__auto_${key}`] !== undefined
+                      ? prev
+                      : { ...prev, [`__auto_${key}`]: true, [key]: true }
+                  );
+                }
+
+                // Effective open state: explicit user state wins, else auto-open if active.
+                const isOpen =
+                  openGroups[key] !== undefined
+                    ? openGroups[key]
+                    : isActive;
+
                 return (
                   <NavGroup
                     key={key}
