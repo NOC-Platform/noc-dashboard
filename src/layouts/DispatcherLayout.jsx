@@ -32,7 +32,9 @@ export default function DispatcherLayout({ children }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(location.pathname.startsWith('/dispatcher/settings'));
-  const [jobArchiveOpen, setJobArchiveOpen] = useState(location.pathname.startsWith('/dispatcher/pending-jobs') || location.pathname.startsWith('/dispatcher/closed-jobs'));
+  const [jobArchiveOpen, setJobArchiveOpen] = useState(
+    location.pathname.startsWith('/dispatcher/pending-jobs') || location.pathname.startsWith('/dispatcher/closed-jobs')
+  );
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
   const [enabledModules, setEnabledModules] = useState([]);
@@ -128,7 +130,10 @@ export default function DispatcherLayout({ children }) {
     if (location.pathname.startsWith('/dispatcher/settings')) {
       setSettingsMenuOpen(true);
     }
-    if (location.pathname.startsWith('/dispatcher/pending-jobs') || location.pathname.startsWith('/dispatcher/closed-jobs')) {
+    if (
+      location.pathname.startsWith('/dispatcher/pending-jobs') ||
+      location.pathname.startsWith('/dispatcher/closed-jobs')
+    ) {
       setJobArchiveOpen(true);
     }
   }, [location.pathname]);
@@ -150,7 +155,7 @@ export default function DispatcherLayout({ children }) {
       localStorage.removeItem('avatar');
       localStorage.removeItem('nav_access_v2');
       localStorage.removeItem('user_info_cache');
-      try { sessionStorage.removeItem('nav_open_groups'); } catch { /* ignore */ }
+      try { sessionStorage.removeItem('nav_open_groups_v2'); } catch { /* ignore */ }
       navigate(lastTenant ? `/?tenant=${lastTenant}` : '/');
     }
   }, [navigate, token]);
@@ -243,11 +248,21 @@ export default function DispatcherLayout({ children }) {
         <nav className="p-4 space-y-1">
           {dispatcherNav.map((item) => {
             const isSettingsActive = item.isSettingsDropdown && location.pathname.startsWith('/dispatcher/settings');
+            const isArchiveActive = item.module === 'job-archive' && (
+              location.pathname.startsWith('/dispatcher/pending-jobs') ||
+              location.pathname.startsWith('/dispatcher/closed-jobs')
+            );
             const isGroup = item.isSettingsDropdown || item.isCollapsible;
             const subItems = item.subItems || [];
-            const isGroupActive = isSettingsActive || subItems.some(s => location.pathname === s.path);
+            const isGroupActive =
+              isSettingsActive ||
+              isArchiveActive ||
+              subItems.some(s => location.pathname === s.path);
 
             if (isGroup) {
+              // Keep the submenu open whenever the current route is inside the group.
+              const showSub = isGroupActive || item.isOpen;
+
               return (
                 <div key={item.name} className="pt-1">
                   <button
@@ -256,9 +271,9 @@ export default function DispatcherLayout({ children }) {
                     style={isGroupActive ? { backgroundColor: 'var(--tenant-primary)' } : {}}
                   >
                     <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
-                    <ChevronDown size={16} className={`transition-transform duration-200 ${(item.isOpen || isSettingsActive) ? 'rotate-180' : ''}`} />
+                    <ChevronDown size={16} className={`transition-transform duration-200 ${showSub ? 'rotate-180' : ''}`} />
                   </button>
-                  {(item.isOpen || isSettingsActive) && (
+                  {showSub && (
                     <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
                       {subItems.map(sub => (
                         <button

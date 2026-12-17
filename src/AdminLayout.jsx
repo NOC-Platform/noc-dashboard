@@ -13,7 +13,7 @@ import { useTerminology } from './TerminologyContext';
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
 const ACCESS_CACHE_KEY = 'nav_access_v2';
-const OPEN_GROUPS_KEY = 'nav_open_groups';
+const OPEN_GROUPS_KEY = 'nav_open_groups_v2';
 const TENANT_CACHE_KEY = 'tenant_branding';
 
 const ENTERPRISE_PATHS = new Set(['/performance/engineers', '/performance/teams']);
@@ -553,7 +553,9 @@ export default function AdminLayout({ children }) {
               if (item.subModules) {
                 const key = item.module || item.name;
                 const isActive = item.subModules.some((s) => s.path === activePath);
-                const isOpen = openGroups[key] ?? isActive;
+                // Always keep the group open when the current page is inside it —
+                // this stops the "submenu disappeared on reload" bug for Settings / Jobs / etc.
+                const isOpen = isActive ? true : (openGroups[key] ?? false);
                 return (
                   <NavGroup
                     key={key}

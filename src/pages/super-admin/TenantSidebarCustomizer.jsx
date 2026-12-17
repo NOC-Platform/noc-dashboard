@@ -9,9 +9,11 @@ import { getRoutesForModule } from '../../config/knownRoutes';
 const BASE_MODULES = [
   { key: 'dashboard', label: 'Dashboard', defaultDesc: 'Overview of platform health, metrics, and recent activity.' },
   { key: 'jobs', label: 'Jobs', defaultDesc: 'Manage open tickets, alerts, and assignments.' },
+  { key: 'job-archive', label: 'Job Archive', defaultDesc: 'Pending holds and closed jobs.' },
   { key: 'engineers', label: 'Engineers', defaultDesc: 'Manage field engineers and assignments.' },
   { key: 'dispatchers', label: 'Dispatcher Management', defaultDesc: 'Manage dispatchers and activity.' },
   { key: 'analytics', label: 'Analytics', defaultDesc: 'View platform analytics and metrics.' },
+  { key: 'teams', label: 'Teams', defaultDesc: 'Group field technicians into teams for dispatch.' },
   { key: 'performance', label: 'Performance', defaultDesc: 'Track engineer and platform performance.' },
   { key: 'sla', label: 'SLA Reports', defaultDesc: 'View SLA breaches and reports.' },
   { key: 'customers', label: 'Customers', defaultDesc: 'Manage customer accounts and billing.' },
