@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Wrench, Users, LogOut, Moon, Sun,
   UserCircle, Menu, X, BarChart2, Building,
-  FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown, Archive, ShieldOff,
+  FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown, Archive, ShieldOff, MapPin
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
@@ -23,6 +23,7 @@ const ROUTE_META = {
   '/dispatcher/customers': { title: 'Customers', description: 'Customer accounts and contact details.' },
   '/dispatcher/logs': { title: 'System Logs', description: 'Audit trail of dispatcher and system activity.' },
   '/dispatcher/profile': { title: 'Profile', description: 'Your personal details and account preferences.' },
+  '/dispatcher/map': { title: 'Live Map', description: 'See engineers in real time on the map.' },
   '/dispatcher/settings/profile': { title: 'Profile & Branding', description: 'Manage your personal details.' },
   '/dispatcher/settings/security': { title: 'Security & MFA', description: 'Manage security settings and multi-factor authentication.' },
 };
@@ -227,6 +228,7 @@ export default function DispatcherLayout({ children }) {
     { name: 'Analytics', path: '/dispatcher/analytics', icon: <BarChart2 size={20} />, module: 'analytics' },
     { name: 'Performance', path: '/dispatcher/performance', icon: <TrendingUp size={20} />, module: 'performance' },
     { name: 'SLA Breaches', path: '/dispatcher/sla-breaches', icon: <Clock size={20} />, module: 'sla' },
+    { name: 'Live Map', path: '/dispatcher/map', icon: <MapPin size={20} />, module: 'map' },
     { name: 'Customers', path: '/dispatcher/customers', icon: <Building size={20} />, module: 'customers' },
     { name: 'System Logs', path: '/dispatcher/logs', icon: <FileText size={20} />, module: 'logs' },
     {

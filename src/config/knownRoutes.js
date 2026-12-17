@@ -35,6 +35,9 @@ export const KNOWN_ROUTES = [
   { path: '/dispatcher/settings/profile', label: 'Profile', module: 'settings' },
   { path: '/dispatcher/settings/security', label: 'Security & MFA', module: 'settings' },
 
+  { path: '/map', label: 'Live Map', module: 'map' },
+  { path: '/dispatcher/map', label: 'Live Map', module: 'map' },
+
   // KNOWN_ROUTES for Map:
   { path: '/map', label: 'Live Map', module: 'map' },
   { path: '/dispatcher/map', label: 'Live Map', module: 'map' },

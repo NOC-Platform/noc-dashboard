@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Users2, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X,
   BarChart2, Building, FileText, Settings, AlertTriangle, TrendingUp, UserCog,
-  ChevronDown, LifeBuoy, Boxes, Archive,
+  ChevronDown, LifeBuoy, Boxes, Archive, MapPin
 } from 'lucide-react';
 import { useTheme } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
@@ -59,6 +59,7 @@ const getModuleMeta = (t) => ({
   logs: { name: 'System Logs', icon: <FileText size={20} />, defaultDesc: 'View system audit logs and events.' },
   support: { name: 'Support', icon: <LifeBuoy size={20} />, defaultDesc: 'Manage support requests.' },
   settings: { name: 'Settings', icon: <Settings size={20} />, defaultDesc: 'Configure account and platform settings.' },
+  map: { name: 'Live Map', icon: <MapPin size={20} />, defaultDesc: 'See engineers in real time on the map.' },
 });
 
 const getRouteMeta = (t) => ({
@@ -235,6 +236,7 @@ const buildNav = (t, access) => {
       ] },
       { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla', title: 'SLA Reports', description: 'View SLA breaches and reports.' },
       { name: t('customers', 'Customers'), path: '/customers', icon: <Building size={20} />, module: 'customers', title: t('customers', 'Customers'), description: `Manage ${t('customers', 'customer')} accounts and billing.` },
+      { name: 'Live Map', path: '/map', icon: <MapPin size={20} />, module: 'map', title: 'Live Map', description: 'See engineers in real time on the map.' },
       { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs', title: 'System Logs', description: 'View system audit logs and events.' },
       { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support', title: 'Support', description: 'Manage support tickets and requests.' },
       { name: 'Settings', icon: <Settings size={20} />, module: 'settings', subModules: [
