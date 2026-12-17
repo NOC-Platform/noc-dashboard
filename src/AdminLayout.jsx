@@ -177,6 +177,7 @@ const buildNav = (t, access) => {
   let navItems;
 
   if (modulesConfig.length > 0) {
+    // Tenant has an explicit modules_config — that's the source of truth.
     navItems = modulesConfig
       .filter((m) => m.enabled)
       .map((m) => {
@@ -214,6 +215,7 @@ const buildNav = (t, access) => {
       })
       .filter(Boolean);
   } else {
+    // No explicit config — fall back to a sensible default sidebar.
     navItems = [
       { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
       { name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
@@ -260,18 +262,6 @@ const buildNav = (t, access) => {
         }
         return { ...rest, subModules };
       });
-  }
-
-  if (!navItems.some((item) => item.module === 'job-archive')) {
-    navItems.push({
-      name: 'Job Archive',
-      icon: <Archive size={20} />,
-      module: 'job-archive',
-      subModules: [
-        { name: `Pending ${t('jobs', 'Jobs')}`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
-        { name: `Closed ${t('jobs', 'Jobs')}`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
-      ],
-    });
   }
 
   if ((planTier || 'starter').toLowerCase() !== 'enterprise') {
@@ -429,11 +419,18 @@ export default function AdminLayout({ children }) {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
+  // Nav: if the tenant has an explicit modules_config, respect it strictly.
+  // If there's no config at all (legacy), show everything.
   const nav = useMemo(() => {
-    const { enabledModules, planModules } = access;
+    const { modulesConfig, enabledModules, planModules } = access;
+    const hasConfig = modulesConfig.length > 0;
+
     return buildNav(t, access)
-      .filter((item) => enabledModules.length === 0 || enabledModules.includes(item.module) || item.module === 'job-archive')
-      .filter((item) => !planModules || planModules.includes(item.module) || item.module === 'job-archive');
+      .filter((item) => {
+        if (!hasConfig) return true; // legacy default
+        return enabledModules.includes(item.module);
+      })
+      .filter((item) => !planModules || planModules.includes(item.module));
   }, [access, t]);
 
   const allPaths = useMemo(() => {
@@ -478,7 +475,6 @@ export default function AdminLayout({ children }) {
     }
   }, [pathname, activePath, nav]);
 
-  /* ---------- Reset auto-open marker whenever the active group changes ---------- */
   const lastActiveGroupRef = useRef(null);
   useEffect(() => {
     const group = nav.find((item) =>
@@ -488,7 +484,6 @@ export default function AdminLayout({ children }) {
     if (key !== lastActiveGroupRef.current) {
       const previous = lastActiveGroupRef.current;
       if (previous) {
-        // Reset the previous group's auto marker so re-entering it auto-opens again.
         setOpenGroups((prev) => (prev[`__auto_${previous}`] === true
           ? { ...prev, [`__auto_${previous}`]: false }
           : prev));
@@ -521,7 +516,6 @@ export default function AdminLayout({ children }) {
   }, [sidebarOpen]);
 
   const toggleGroup = useCallback((key, currentlyOpen) => {
-    // Mark as user-toggled so the auto-open rule doesn't immediately undo the collapse.
     setOpenGroups((prev) => ({
       ...prev,
       [`__auto_${key}`]: false,
@@ -540,9 +534,7 @@ export default function AdminLayout({ children }) {
 
       <aside
         aria-label="Main navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 transform flex-col border-r border-gray-200 bg-white shadow-sm transition-transform duration-200 ease-in-out dark:border-gray-700 dark:bg-gray-800 md:static ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-        }`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 transform flex-col border-r border-gray-200 bg-white shadow-sm transition-transform duration-200 ease-in-out dark:border-gray-700 dark:bg-gray-800 md:static ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-gray-200 p-4 dark:border-gray-700">
           <div className="flex min-w-0 items-center gap-3">
@@ -576,8 +568,6 @@ export default function AdminLayout({ children }) {
                 const isActive = item.subModules.some((s) => s.path === activePath);
                 const seenActive = openGroups[`__auto_${key}`];
 
-                // Auto-open once when the group first becomes active, unless the
-                // user explicitly collapsed it (indicated by __auto_<key> === false).
                 if (isActive && seenActive === undefined) {
                   setOpenGroups((prev) =>
                     prev[`__auto_${key}`] !== undefined
@@ -586,7 +576,6 @@ export default function AdminLayout({ children }) {
                   );
                 }
 
-                // Effective open state: explicit user state wins, else auto-open if active.
                 const isOpen =
                   openGroups[key] !== undefined
                     ? openGroups[key]
@@ -645,9 +634,7 @@ export default function AdminLayout({ children }) {
             <button
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className={`rounded-full p-2 transition-colors ${
-                isDark ? 'text-yellow-400 hover:bg-gray-700' : 'hover:bg-gray-200'
-              }`}
+              className={`rounded-full p-2 transition-colors ${isDark ? 'text-yellow-400 hover:bg-gray-700' : 'hover:bg-gray-200'}`}
               style={!isDark ? { color: PRIMARY } : undefined}
             >
               {isDark ? <Sun size={20} /> : <Moon size={20} />}

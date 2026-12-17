@@ -37,12 +37,17 @@ export default function DispatcherLayout({ children }) {
   );
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
+
+  // Access state — same source of truth as the admin sidebar.
+  const [modulesConfig, setModulesConfig] = useState([]);
   const [enabledModules, setEnabledModules] = useState([]);
+  const [planModules, setPlanModules] = useState(null);
+
   const [tenant, setTenant] = useState(() => {
     try {
       const cached = localStorage.getItem('tenant_branding');
       if (cached) return JSON.parse(cached);
-    } catch (e) {}
+    } catch (e) { }
     return { company_name: 'NOC Platform', logo_url: null };
   });
 
@@ -83,14 +88,25 @@ export default function DispatcherLayout({ children }) {
           document.documentElement.style.setProperty('--tenant-body', newTenant.body_text_color);
           document.documentElement.style.setProperty('--tenant-muted', newTenant.muted_text_color);
 
-          const modules = data.industry_profile?.enabled_modules;
-          if (Array.isArray(modules) && modules.length > 0) {
-            setEnabledModules(modules);
+          // Prefer tenant modules_config (super-admin customized), else industry enabled_modules.
+          const customCfg = data.custom_profile?.modules_config;
+          const industryModules = data.industry_profile?.enabled_modules;
+          if (Array.isArray(customCfg) && customCfg.length > 0) {
+            setModulesConfig(customCfg);
+            setEnabledModules(customCfg.filter((m) => m.enabled).map((m) => m.key));
+          } else if (Array.isArray(industryModules) && industryModules.length > 0) {
+            setModulesConfig([]);
+            setEnabledModules(industryModules);
           } else {
+            setModulesConfig([]);
             setEnabledModules([]);
           }
+
+          // Plan allowed_modules for tier enforcement.
+          const plan = data.subscription_plan;
+          setPlanModules(plan?.allowed_modules || null);
         }
-      } catch (err) {}
+      } catch (err) { }
     };
     if (token) fetchTenant();
   }, [token]);
@@ -115,7 +131,7 @@ export default function DispatcherLayout({ children }) {
             localStorage.removeItem('avatar');
           }
         }
-      } catch (err) {}
+      } catch (err) { }
     };
     if (token) fetchProfile();
   }, [token]);
@@ -126,8 +142,6 @@ export default function DispatcherLayout({ children }) {
     return () => window.removeEventListener('storage', handler);
   }, []);
 
-  // Track whether we were already inside each group, so we only auto-open on
-  // *entering* the group — not on every navigation between its children.
   const wasInSettingsRef = useRef(location.pathname.startsWith('/dispatcher/settings'));
   const wasInArchiveRef = useRef(
     location.pathname.startsWith('/dispatcher/pending-jobs') ||
@@ -199,24 +213,33 @@ export default function DispatcherLayout({ children }) {
       name: 'Settings',
       icon: <Settings size={20} />,
       isSettingsDropdown: true,
-      isOpen: settingsMenuOpen,        // ← ADDED: this was the missing prop
-      toggle: () => setSettingsMenuOpen(v => !v),   // ← ADDED: and this too
+      isOpen: settingsMenuOpen,
+      toggle: () => setSettingsMenuOpen(v => !v),
       module: 'settings',
       subItems: [
         { name: 'Profile', path: '/dispatcher/settings/profile' },
         { name: 'Security & MFA', path: '/dispatcher/settings/security' },
       ],
     },
-  ], [jobArchiveOpen, settingsMenuOpen]);   // ← ADDED settingsMenuOpen to deps
+  ], [jobArchiveOpen, settingsMenuOpen]);
 
-  const dispatcherNav = enabledModules.length > 0
-    ? allDispatcherNav.filter(item =>
-        enabledModules.includes(item.module)
-        || item.module === 'settings'
-        || item.module === 'job-archive'
-        || item.module === 'jobs'
-      )
-    : allDispatcherNav;
+  // Respect the tenant's modules_config strictly if present; otherwise show all.
+  // Settings is always shown so the user can reach their profile.
+  // Plan's allowed_modules further restricts what's visible.
+  const dispatcherNav = useMemo(() => {
+    const hasConfig = modulesConfig.length > 0;
+
+    return allDispatcherNav
+      .filter((item) => {
+        if (item.module === 'settings') return true;
+        if (!hasConfig) return true; // legacy default
+        return enabledModules.includes(item.module);
+      })
+      .filter((item) => {
+        if (item.module === 'settings') return true;
+        return !planModules || planModules.includes(item.module);
+      });
+  }, [allDispatcherNav, modulesConfig, enabledModules, planModules]);
 
   const currentPage = useMemo(() => {
     const meta = ROUTE_META[location.pathname];
@@ -274,8 +297,6 @@ export default function DispatcherLayout({ children }) {
               subItems.some(s => location.pathname === s.path);
 
             if (isGroup) {
-              // The user's explicit toggle state (item.isOpen) is now the source of
-              // truth — so collapsing a group works even while inside one of its children.
               const showSub = !!item.isOpen;
 
               return (
