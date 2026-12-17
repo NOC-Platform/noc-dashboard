@@ -47,7 +47,7 @@ export default function EngineerJobDetail() {
 
   // Comment / photos / materials
   const [comment, setComment] = useState('');
-  const [photos, setPhotos] = useState([]);            // [{id,name,dataUrl,size}]
+  const [photos, setPhotos] = useState([]);            // [{id, name, dataUrl, size}]
   const [materials, setMaterials] = useState([]);      // [{name, quantity}]
   const [originalMaterials, setOriginalMaterials] = useState([]);
 
@@ -57,13 +57,14 @@ export default function EngineerJobDetail() {
   const loadTicket = async () => {
     try {
       const res = await axios.get(`${API_URL}/engineer/tickets/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       setTicket(res.data.ticket);
       setHistory(res.data.comments || []);
-      const existingMaterials = res.data.ticket.materials || [];
-      setMaterials(existingMaterials.map(m => ({ ...m })));
-      setOriginalMaterials(existingMaterials.map(m => ({ ...m })));
+      // Backend field is `materials_used`, not `materials`
+      const existingMaterials = res.data.ticket.materials_used || [];
+      setMaterials(existingMaterials.map((m) => ({ ...m })));
+      setOriginalMaterials(existingMaterials.map((m) => ({ ...m })));
     } catch (err) {
       console.error('Error fetching ticket:', err);
       setError(err.response?.data?.detail || 'Could not load ticket');
@@ -93,18 +94,20 @@ export default function EngineerJobDetail() {
   }, [panel, selectedReason]);
 
   // ─── MATERIALS HANDLING ───
-  const addMaterial = () => setMaterials(prev => [...prev, { name: '', quantity: 1 }]);
+  const addMaterial = () => setMaterials((prev) => [...prev, { name: '', quantity: 1 }]);
 
   const updateMaterial = (index, field, value) => {
-    setMaterials(prev => prev.map((m, i) =>
-      i === index
-        ? { ...m, [field]: field === 'quantity' ? parseInt(value, 10) || 1 : value }
-        : m
-    ));
+    setMaterials((prev) =>
+      prev.map((m, i) =>
+        i === index
+          ? { ...m, [field]: field === 'quantity' ? parseInt(value, 10) || 1 : value }
+          : m
+      )
+    );
   };
 
   const removeMaterial = (index) => {
-    setMaterials(prev => prev.filter((_, i) => i !== index));
+    setMaterials((prev) => prev.filter((_, i) => i !== index));
   };
 
   // ─── STATUS TAP ───
@@ -114,9 +117,11 @@ export default function EngineerJobDetail() {
     setSelectedStatus(status);
     setSelectedReason(null);
     setReasonQuery('');
+    setComment('');
+    setPhotos([]);
 
-    // For resolved/cancel/pending, open the reason picker.
-    // For ack/en_route/on_site, submit immediately (no reason needed).
+    // For resolved / cancel / pending → open reason picker.
+    // For acknowledged / en_route / on_site → submit immediately.
     if (status === 'resolved') setPanel('resolution');
     else if (status === 'cancelled') setPanel('cancel');
     else if (status === 'pending') setPanel('pending');
@@ -132,14 +137,14 @@ export default function EngineerJobDetail() {
         {
           status,
           comment: comment.trim(),
-          photos: photos.map(p => p.dataUrl),
+          photos: photos.map((p) => p.dataUrl),
           materials,
           ...extra,
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      // Pending / cancelled → drop from engineer's list
+      // Pending / cancelled / resolved → drop from engineer's active list
       if (status === 'pending' || status === 'cancelled' || status === 'resolved') {
         window.dispatchEvent(new CustomEvent('job-pending', { detail: id }));
       }
@@ -168,12 +173,20 @@ export default function EngineerJobDetail() {
         return;
       }
     }
-    const invalidMaterials = materials.filter(m => !m.name || m.quantity < 1);
+    const invalidMaterials = materials.filter((m) => !m.name || m.quantity < 1);
     if (invalidMaterials.length > 0 && selectedStatus === 'resolved') {
       setError('Please complete all material entries or remove empty ones.');
       return;
     }
-    submitStatus(selectedStatus, { reason_code: selectedReason });
+
+    // Look up the human-readable label from the reason lists
+    const allReasons = [...RESOLUTION_REASONS, ...CANCEL_REASONS, ...PENDING_REASONS];
+    const reasonObj = allReasons.find((r) => r.code === selectedReason);
+
+    submitStatus(selectedStatus, {
+      reason_code: selectedReason,
+      reason_label: reasonObj?.label || selectedReason,
+    });
   };
 
   // ─── SAVE MATERIAL CORRECTION (no status change) ───
@@ -186,7 +199,7 @@ export default function EngineerJobDetail() {
         { materials },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      setOriginalMaterials(materials.map(m => ({ ...m })));
+      setOriginalMaterials(materials.map((m) => ({ ...m })));
       setShowSuccess(true);
       setTimeout(() => navigate('/engineer/history'), 1500);
     } catch (err) {
@@ -264,6 +277,11 @@ export default function EngineerJobDetail() {
         <pre className="whitespace-pre-wrap rounded-lg border border-gray-200 bg-gray-50 p-3 font-mono text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 md:text-sm">
           {ticket.description}
         </pre>
+        {ticket.reason_label && (
+          <div className="mt-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-700 dark:bg-blue-900/20 dark:text-blue-300">
+            <span className="font-bold">Recorded reason:</span> {ticket.reason_label}
+          </div>
+        )}
       </div>
 
       {/* ═══ STATUS BUTTONS ═══ */}
@@ -297,7 +315,7 @@ export default function EngineerJobDetail() {
 
       {error && <p className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">{error}</p>}
 
-      {/* ═══ MATERIALS (inline correction for closed jobs) ═══ */}
+      {/* ═══ MATERIALS ═══ */}
       <div className="mb-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 md:p-6">
         <div className="mb-3 flex items-start justify-between">
           <div>
@@ -305,7 +323,9 @@ export default function EngineerJobDetail() {
               <Package size={16} /> Materials Used
             </h2>
             <p className="mt-1 text-xs text-gray-500">
-              {isClosed ? 'Edit to correct any mistake in material selection or quantity.' : 'Optional. List any parts/materials consumed.'}
+              {isClosed
+                ? 'Edit to correct any mistake in material selection or quantity.'
+                : 'Optional. List any parts/materials consumed.'}
             </p>
           </div>
           <button
@@ -329,7 +349,7 @@ export default function EngineerJobDetail() {
                   className="flex-1 rounded-lg border border-gray-300 bg-gray-50 p-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
                 >
                   <option value="">Select material…</option>
-                  {MATERIAL_CATALOG.map(name => (
+                  {MATERIAL_CATALOG.map((name) => (
                     <option key={name} value={name}>{name}</option>
                   ))}
                   {m.name && !MATERIAL_CATALOG.includes(m.name) && (
@@ -384,7 +404,7 @@ export default function EngineerJobDetail() {
         )}
       </div>
 
-      {/* ═══ REASON PICKER PANEL (bottom sheet on mobile) ═══ */}
+      {/* ═══ REASON PICKER PANEL ═══ */}
       {panel && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/60 sm:items-center sm:justify-center">
           <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 dark:bg-gray-800 sm:rounded-2xl">
@@ -415,8 +435,9 @@ export default function EngineerJobDetail() {
                     type="button"
                     onClick={() => setSelectedReason(r.code)}
                     className={`flex w-full items-center justify-between gap-2 border-b border-gray-100 px-3 py-2.5 text-left text-sm last:border-0 dark:border-gray-700 ${
-                      sel ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-                          : 'text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700'
+                      sel
+                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+                        : 'text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700'
                     }`}
                   >
                     <span>{r.label}</span>
@@ -430,7 +451,6 @@ export default function EngineerJobDetail() {
               })}
             </div>
 
-            {/* Comment with voice-to-text */}
             <div className="mb-3">
               <label className="mb-1 block text-xs font-bold text-gray-500 dark:text-gray-400">
                 {panel === 'resolution' ? 'Work Description (min 10 chars)' : 'Comments (optional)'}
@@ -448,7 +468,6 @@ export default function EngineerJobDetail() {
               />
             </div>
 
-            {/* Proof capture only for resolutions that need it */}
             {requiresProof && (
               <div className="mb-3">
                 <label className="mb-1 block text-xs font-bold text-amber-600">
@@ -461,7 +480,14 @@ export default function EngineerJobDetail() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => { setPanel(null); setSelectedStatus(null); setSelectedReason(null); setReasonQuery(''); setPhotos([]); }}
+                onClick={() => {
+                  setPanel(null);
+                  setSelectedStatus(null);
+                  setSelectedReason(null);
+                  setReasonQuery('');
+                  setPhotos([]);
+                  setComment('');
+                }}
                 className="flex-1 rounded-lg bg-gray-200 py-3 font-bold text-gray-700 dark:bg-gray-700 dark:text-gray-200"
               >
                 Cancel
