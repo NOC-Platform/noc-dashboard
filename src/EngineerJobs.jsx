@@ -2,19 +2,44 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeContext';
-import { Clock, ChevronRight, CheckCircle } from 'lucide-react';
+import { Clock, ChevronRight, CheckCircle, Play } from 'lucide-react';
+import {
+  isShiftStarted, startShift, broadcastShiftStarted,
+  isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
+} from './utils/workday';
 
 export default function EngineerJobs() {
   const { isDark } = useTheme();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [shiftActive, setShiftActive] = useState(() => isShiftStarted() && !isAfterCutoff());
   const navigate = useNavigate();
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // Fetch data + auto-refresh every 5s
   useEffect(() => {
+    const onEnd = () => { setShiftActive(false); setTickets([]); };
+    const onStart = () => setShiftActive(true);
+    window.addEventListener(SHIFT_EVENT_ENDED, onEnd);
+    window.addEventListener(SHIFT_EVENT_STARTED, onStart);
+    return () => {
+      window.removeEventListener(SHIFT_EVENT_ENDED, onEnd);
+      window.removeEventListener(SHIFT_EVENT_STARTED, onStart);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onPending = (e) => {
+      const id = e.detail;
+      setTickets(prev => prev.filter(t => t.id !== id));
+    };
+    window.addEventListener('job-pending', onPending);
+    return () => window.removeEventListener('job-pending', onPending);
+  }, []);
+
+  useEffect(() => {
+    if (!shiftActive) { setLoading(false); return undefined; }
     const fetchData = async () => {
       try {
         const res = await axios.get(`${API_URL}/engineer/tickets/`, { headers: { Authorization: `Bearer ${token}` } });
@@ -26,7 +51,13 @@ export default function EngineerJobs() {
     fetchData();
     const interval = setInterval(fetchData, 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [shiftActive, token]);
+
+  const handleBeginShift = () => {
+    startShift();
+    broadcastShiftStarted();
+    setShiftActive(true);
+  };
 
   const getSeverityColor = (severity) => {
     switch (severity?.toUpperCase()) {
@@ -36,6 +67,34 @@ export default function EngineerJobs() {
       default: return 'bg-blue-500/20 text-blue-400 border-blue-500/50';
     }
   };
+
+  if (!shiftActive) {
+    const afterCutoff = isAfterCutoff();
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
+        <div className="w-20 h-20 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mb-5">
+          <Play size={34} className="text-blue-600" />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+          {afterCutoff ? 'Shift Ended' : 'Ready to Begin Your Shift?'}
+        </h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">
+          {afterCutoff
+            ? 'Your workday has ended. Jobs will be available again tomorrow.'
+            : 'Tap the button below to start your workday and see your assigned jobs.'}
+        </p>
+        {!afterCutoff && (
+          <button
+            onClick={handleBeginShift}
+            className="w-full max-w-xs py-3.5 rounded-xl font-bold text-white shadow-lg active:scale-95 transition"
+            style={{ backgroundColor: 'var(--tenant-primary)' }}
+          >
+            Begin Shift
+          </button>
+        )}
+      </div>
+    );
+  }
 
   if (loading) return <p className="text-gray-500">Loading jobs...</p>;
 

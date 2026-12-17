@@ -1,7 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { Clock, AlertTriangle, ChevronRight, CheckCircle, TrendingUp, ListTodo } from 'lucide-react';
+import { Clock, AlertTriangle, ChevronRight, CheckCircle, TrendingUp, ListTodo, Play } from 'lucide-react';
+import {
+  isShiftStarted, startShift, broadcastShiftStarted,
+  isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
+} from './utils/workday';
 
 export default function EngineerDashboard() {
   const [tickets, setTickets] = useState([]);
@@ -9,39 +13,62 @@ export default function EngineerDashboard() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(new Date());
+  const [shiftActive, setShiftActive] = useState(() => isShiftStarted() && !isAfterCutoff());
   const navigate = useNavigate();
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
-  // Real-time clock
   useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 1000);
+    const interval = setInterval(() => {
+      const d = new Date();
+      setNow(d);
+      if (isAfterCutoff(d) && shiftActive) setShiftActive(false);
+    }, 1000);
     return () => clearInterval(interval);
+  }, [shiftActive]);
+
+  useEffect(() => {
+    const onEnd = () => setShiftActive(false);
+    const onStart = () => setShiftActive(true);
+    window.addEventListener(SHIFT_EVENT_ENDED, onEnd);
+    window.addEventListener(SHIFT_EVENT_STARTED, onStart);
+    return () => {
+      window.removeEventListener(SHIFT_EVENT_ENDED, onEnd);
+      window.removeEventListener(SHIFT_EVENT_STARTED, onStart);
+    };
   }, []);
 
-  // Fetch data + auto-refresh every 5s
+  const fetchData = useCallback(async () => {
+    if (!shiftActive) { setLoading(false); return; }
+    try {
+      const [ticketsRes, historyRes, profileRes] = await Promise.all([
+        axios.get(`${API_URL}/engineer/tickets/`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API_URL}/engineer/tickets/history`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: [] })),
+        axios.get(`${API_URL}/engineer/me`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: null }))
+      ]);
+      setTickets(ticketsRes.data || []);
+      setHistory(historyRes.data || []);
+      setProfile(profileRes.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [shiftActive, token]);
+
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [ticketsRes, historyRes, profileRes] = await Promise.all([
-          axios.get(`${API_URL}/engineer/tickets/`, { headers: { Authorization: `Bearer ${token}` } }),
-          axios.get(`${API_URL}/engineer/tickets/history`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: [] })),
-          axios.get(`${API_URL}/engineer/me`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: null }))
-        ]);
-        setTickets(ticketsRes.data || []);
-        setHistory(historyRes.data || []);
-        setProfile(profileRes.data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchData();
+    if (!shiftActive) return undefined;
     const interval = setInterval(fetchData, 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchData, shiftActive]);
+
+  const handleBeginShift = () => {
+    startShift();
+    broadcastShiftStarted();
+    setShiftActive(true);
+  };
 
   const getSeverityColor = (severity) => {
     switch (severity?.toUpperCase()) {
@@ -75,11 +102,38 @@ export default function EngineerDashboard() {
     return new Date(t.resolved_at).toDateString() === now.toDateString();
   }).length;
 
+  if (!shiftActive) {
+    const afterCutoff = isAfterCutoff(now);
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
+        <div className="w-20 h-20 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mb-5">
+          <Play size={34} className="text-blue-600" />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+          {afterCutoff ? 'Shift Ended' : 'Ready to Begin Your Shift?'}
+        </h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">
+          {afterCutoff
+            ? 'Your workday has ended. Jobs will be available again tomorrow. Have a good evening.'
+            : 'Tap the button below to start your workday. Your assigned jobs will appear here.'}
+        </p>
+        {!afterCutoff && (
+          <button
+            onClick={handleBeginShift}
+            className="w-full max-w-xs py-3.5 rounded-xl font-bold text-white shadow-lg active:scale-95 transition"
+            style={{ backgroundColor: 'var(--tenant-primary)' }}
+          >
+            Begin Shift
+          </button>
+        )}
+      </div>
+    );
+  }
+
   if (loading) return <p className="text-gray-500">Loading...</p>;
 
   return (
     <div>
-      {/* GREETING + CLOCK */}
       <div className="mb-6 flex flex-col md:flex-row md:justify-between md:items-center gap-3">
         <div>
           <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">
@@ -99,7 +153,6 @@ export default function EngineerDashboard() {
         </div>
       </div>
 
-      {/* STAT CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
         <div className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <div className="flex items-center gap-2 mb-2 text-blue-500">
@@ -136,7 +189,6 @@ export default function EngineerDashboard() {
         </div>
       </div>
 
-      {/* ASSIGNED JOBS */}
       <div className="flex justify-between items-center mb-3">
         <h2 className="text-lg font-bold text-gray-900 dark:text-white">Assigned to You</h2>
         <button onClick={() => navigate('/engineer/jobs')} className="text-sm text-blue-500 hover:underline">

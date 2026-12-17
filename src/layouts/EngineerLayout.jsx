@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
+import { isAfterCutoff, endShift, broadcastShiftEnded } from '../utils/workday';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const ACCESS_CACHE_KEY = 'nav_access_v2';
@@ -41,6 +42,19 @@ export default function EngineerLayout({ children }) {
 
   const { isDark, toggleTheme } = useTheme();
   const token = localStorage.getItem('token');
+
+  // 6 PM auto-cutoff
+  useEffect(() => {
+    const check = () => {
+      if (isAfterCutoff()) {
+        endShift();
+        broadcastShiftEnded();
+      }
+    };
+    check();
+    const interval = setInterval(check, 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const fetchTenant = async () => {
@@ -80,7 +94,6 @@ export default function EngineerLayout({ children }) {
           const industryModules = data.industry_profile?.enabled_modules;
           let nextModulesConfig = [];
           let nextEnabled = [];
-
           if (Array.isArray(customCfg) && customCfg.length > 0) {
             nextModulesConfig = customCfg;
             nextEnabled = customCfg.filter((m) => m.enabled).map((m) => m.key);
