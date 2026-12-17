@@ -417,25 +417,27 @@ export default function AdminLayout({ children }) {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
-  // Nav — strict config policy:
-  //   - hasConfig && enabledModules empty → only Settings
-  //   - hasConfig → only enabled modules (+ Settings)
-  //   - no config → show default nav (legacy tenants)
+  // Nav: strict config. No "always show settings".
   const nav = useMemo(() => {
     const { modulesConfig, enabledModules, planModules } = access;
     const hasConfig = modulesConfig.length > 0;
 
     return buildNav(t, access)
       .filter((item) => {
-        if (item.module === 'settings') return true; // always reachable
-        if (!hasConfig) return true;                 // legacy fallback
+        if (!hasConfig) return true; // legacy fallback
         return enabledModules.includes(item.module);
       })
       .filter((item) => {
-        if (item.module === 'settings') return true;
         return !planModules || planModules.length === 0 || planModules.includes(item.module);
       });
   }, [access, t]);
+
+  // Whether the "Profile" link in the avatar dropdown is allowed
+  const settingsAllowed = useMemo(() => {
+    const hasConfig = (access?.modulesConfig?.length ?? 0) > 0;
+    if (!hasConfig) return true;
+    return access.enabledModules.includes('settings');
+  }, [access]);
 
   const allPaths = useMemo(() => {
     const paths = [];
@@ -680,13 +682,15 @@ export default function AdminLayout({ children }) {
                     </p>
                     <p className="truncate text-xs text-gray-500">{userInfo.email}</p>
                   </div>
-                  <Link
-                    to="/settings/profile"
-                    role="menuitem"
-                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
-                  >
-                    <UserCircle size={16} /> Profile
-                  </Link>
+                  {settingsAllowed && (
+                    <Link
+                      to="/settings/profile"
+                      role="menuitem"
+                      className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                    >
+                      <UserCircle size={16} /> Profile
+                    </Link>
+                  )}
                   <button
                     role="menuitem"
                     onClick={handleLogout}

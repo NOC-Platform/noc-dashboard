@@ -204,6 +204,12 @@ export default function EngineerLayout({ children }) {
       .filter((item) => !planModules || planModules.length === 0 || planModules.includes(item.module));
   }, [allEngineerNav, modulesConfig, enabledModules, planModules]);
 
+  const settingsAllowed = useMemo(() => {
+    const hasConfig = modulesConfig.length > 0;
+    if (!hasConfig) return true;
+    return enabledModules.includes('settings');
+  }, [modulesConfig, enabledModules]);
+
   const engineerMobileNav = [
     { name: 'Home', path: '/engineer', icon: <Home size={22} /> },
     { name: 'Jobs', path: '/engineer/jobs', icon: <ListTodo size={22} /> },
@@ -354,9 +360,11 @@ export default function EngineerLayout({ children }) {
                     <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{userInfo.name}</p>
                     <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
                   </div>
-                  <button onClick={() => navigate('/engineer/settings/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
-                    <UserCircle size={16} /> Profile
-                  </button>
+                  {settingsAllowed && (
+                    <button onClick={() => navigate('/engineer/settings/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                      <UserCircle size={16} /> Profile
+                    </button>
+                  )}
                   <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
                     <LogOut size={16} /> Logout
                   </button>

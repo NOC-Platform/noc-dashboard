@@ -107,7 +107,6 @@ export default function DispatcherLayout({ children }) {
           const plan = data.subscription_plan;
           setPlanModules(plan?.allowed_modules || null);
 
-          // Sync to nav_access_v2 so ModuleGuard (and Admin page) see the same access on next visit.
           try {
             localStorage.setItem(
               ACCESS_CACHE_KEY,
@@ -244,22 +243,25 @@ export default function DispatcherLayout({ children }) {
     },
   ], [jobArchiveOpen, settingsMenuOpen]);
 
-  // Strict config: no "always show settings" bypass.
-  // - hasConfig && enabledModules empty → nothing (except a hint)
-  // - hasConfig → only enabled modules
-  // - no config → show default nav (legacy)
   const dispatcherNav = useMemo(() => {
     const hasConfig = modulesConfig.length > 0;
 
     return allDispatcherNav
       .filter((item) => {
-        if (!hasConfig) return true; // legacy default
+        if (!hasConfig) return true;
         return enabledModules.includes(item.module);
       })
       .filter((item) => {
         return !planModules || planModules.length === 0 || planModules.includes(item.module);
       });
   }, [allDispatcherNav, modulesConfig, enabledModules, planModules]);
+
+  // Hide "Profile" link in the avatar menu when settings is disabled
+  const settingsAllowed = useMemo(() => {
+    const hasConfig = modulesConfig.length > 0;
+    if (!hasConfig) return true;
+    return enabledModules.includes('settings');
+  }, [modulesConfig, enabledModules]);
 
   const currentPage = useMemo(() => {
     const meta = ROUTE_META[location.pathname];
@@ -422,9 +424,11 @@ export default function DispatcherLayout({ children }) {
                     <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{userInfo.name}</p>
                     <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
                   </div>
-                  <button onClick={() => navigate('/dispatcher/settings/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
-                    <UserCircle size={16} /> Profile
-                  </button>
+                  {settingsAllowed && (
+                    <button onClick={() => navigate('/dispatcher/settings/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                      <UserCircle size={16} /> Profile
+                    </button>
+                  )}
                   <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
                     <LogOut size={16} /> Logout
                   </button>

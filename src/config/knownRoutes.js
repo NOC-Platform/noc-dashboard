@@ -19,15 +19,37 @@ export const KNOWN_ROUTES = [
   { path: '/settings/profile', label: 'Profile & Branding', module: 'settings' },
   { path: '/settings/subscription', label: 'Subscription', module: 'settings' },
   { path: '/settings/security', label: 'Security & MFA', module: 'settings' },
+
+  // Dispatcher mirrors
+  { path: '/dispatcher', label: 'Dashboard', module: 'dashboard' },
+  { path: '/dispatcher/jobs', label: 'Active Jobs', module: 'jobs' },
+  { path: '/dispatcher/pending-jobs', label: 'Pending Jobs', module: 'job-archive' },
+  { path: '/dispatcher/closed-jobs', label: 'Closed Jobs', module: 'job-archive' },
+  { path: '/dispatcher/engineers', label: 'Engineers', module: 'engineers' },
+  { path: '/dispatcher/analytics', label: 'Analytics', module: 'analytics' },
+  { path: '/dispatcher/performance', label: 'Performance', module: 'performance' },
+  { path: '/dispatcher/sla-breaches', label: 'SLA Breaches', module: 'sla' },
+  { path: '/dispatcher/customers', label: 'Customers', module: 'customers' },
+  { path: '/dispatcher/logs', label: 'System Logs', module: 'logs' },
+  { path: '/dispatcher/profile', label: 'Profile', module: 'settings' },
+  { path: '/dispatcher/settings/profile', label: 'Profile', module: 'settings' },
+  { path: '/dispatcher/settings/security', label: 'Security & MFA', module: 'settings' },
+
+  // Engineer mirrors
+  { path: '/engineer', label: 'Dashboard', module: 'dashboard' },
+  { path: '/engineer/jobs', label: 'My Jobs', module: 'jobs' },
+  { path: '/engineer/history', label: 'History', module: 'job-archive' },
+  { path: '/engineer/performance', label: 'Performance', module: 'performance' },
+  { path: '/engineer/profile', label: 'Profile', module: 'settings' },
+  { path: '/engineer/settings/profile', label: 'Profile', module: 'settings' },
+  { path: '/engineer/settings/security', label: 'Security & MFA', module: 'settings' },
 ];
 
-// Modules that group multiple routes under one parent menu item.
 export const GROUP_MODULES = {
   'job-archive': {
     key: 'job-archive',
     label: 'Job Archive',
     description: 'Pending holds and closed jobs.',
-    // The parent is enabled if any of its sub-routes are enabled.
     children: ['/pending-jobs', '/closed-jobs'],
   },
 };
