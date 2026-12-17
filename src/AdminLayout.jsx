@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Users2, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X,
   BarChart2, Building, FileText, Settings, AlertTriangle, TrendingUp, UserCog,
-  ChevronDown, LifeBuoy, Boxes, Archive, MapPin
+  ChevronDown, LifeBuoy, Boxes, Archive, MapPin,
 } from 'lucide-react';
 import { useTheme } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
@@ -78,6 +78,7 @@ const getRouteMeta = (t) => ({
   '/performance/teams': { title: 'Team KPI', desc: 'Team performance metrics.' },
   '/sla': { title: 'SLA Reports', desc: 'View SLA breaches.' },
   '/customers': { title: t('customers', 'Customers'), desc: `Manage ${t('customers', 'customer')} accounts.` },
+  '/map': { title: 'Live Map', desc: 'See engineers in real time on the map.' },
   '/logs': { title: 'System Logs', desc: 'View audit logs.' },
   '/support': { title: 'Support', desc: 'Manage support tickets.' },
   '/settings/profile': { title: 'Profile & Branding', desc: 'Manage your personal details.' },
@@ -216,34 +217,44 @@ const buildNav = (t, access) => {
   } else {
     navItems = [
       { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
-      { name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
-        { name: `Active ${t('jobs', 'Jobs')}`, path: '/jobs', description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
-      ] },
-      { name: 'Job Archive', icon: <Archive size={20} />, module: 'job-archive', subModules: [
-        { name: `Pending ${t('jobs', 'Jobs')}`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
-        { name: `Closed ${t('jobs', 'Jobs')}`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
-      ] },
+      {
+        name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
+          { name: `Active ${t('jobs', 'Jobs')}`, path: '/jobs', description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
+        ]
+      },
+      {
+        name: 'Job Archive', icon: <Archive size={20} />, module: 'job-archive', subModules: [
+          { name: `Pending ${t('jobs', 'Jobs')}`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
+          { name: `Closed ${t('jobs', 'Jobs')}`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
+        ]
+      },
       { name: t('engineers', 'Engineers'), path: '/admin', icon: <Users size={20} />, module: 'engineers', title: t('engineers', 'Engineers'), description: `Manage field ${t('engineers', 'engineers')} and assignments.` },
-      { name: `${t('dispatcher', 'Dispatcher')} Mgmt`, icon: <UserCog size={20} />, module: 'dispatchers', subModules: [
-        { name: t('dispatcher', 'Dispatchers'), path: '/dispatchers', description: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
-        { name: `${t('dispatcher', 'Dispatcher')} Activity`, path: '/dispatcher-activity', description: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
-      ] },
+      {
+        name: `${t('dispatcher', 'Dispatcher')} Mgmt`, icon: <UserCog size={20} />, module: 'dispatchers', subModules: [
+          { name: t('dispatcher', 'Dispatchers'), path: '/dispatchers', description: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
+          { name: `${t('dispatcher', 'Dispatcher')} Activity`, path: '/dispatcher-activity', description: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
+        ]
+      },
       { name: 'Analytics', path: '/analytics', icon: <BarChart2 size={20} />, module: 'analytics', title: 'Analytics', description: 'View platform analytics and metrics.' },
-      { name: 'Performance', icon: <TrendingUp size={20} />, module: 'performance', subModules: [
-        { name: 'General', path: '/performance/general', description: 'Platform analytics at a glance.' },
-        { name: 'Engineers KPI', path: '/performance/engineers', description: 'Individual engineer performance metrics.' },
-        { name: 'Team KPI', path: '/performance/teams', description: 'Team performance metrics.' },
-      ] },
+      {
+        name: 'Performance', icon: <TrendingUp size={20} />, module: 'performance', subModules: [
+          { name: 'General', path: '/performance/general', description: 'Platform analytics at a glance.' },
+          { name: 'Engineers KPI', path: '/performance/engineers', description: 'Individual engineer performance metrics.' },
+          { name: 'Team KPI', path: '/performance/teams', description: 'Team performance metrics.' },
+        ]
+      },
       { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla', title: 'SLA Reports', description: 'View SLA breaches and reports.' },
       { name: t('customers', 'Customers'), path: '/customers', icon: <Building size={20} />, module: 'customers', title: t('customers', 'Customers'), description: `Manage ${t('customers', 'customer')} accounts and billing.` },
       { name: 'Live Map', path: '/map', icon: <MapPin size={20} />, module: 'map', title: 'Live Map', description: 'See engineers in real time on the map.' },
       { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs', title: 'System Logs', description: 'View system audit logs and events.' },
       { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support', title: 'Support', description: 'Manage support tickets and requests.' },
-      { name: 'Settings', icon: <Settings size={20} />, module: 'settings', subModules: [
-        { name: 'Profile & Branding', path: '/settings/profile', description: 'Manage your personal details.' },
-        { name: 'Subscription', path: '/settings/subscription', description: 'Manage subscription plans.' },
-        { name: 'Security & MFA', path: '/settings/security', description: 'Manage security settings.' },
-      ] },
+      {
+        name: 'Settings', icon: <Settings size={20} />, module: 'settings', subModules: [
+          { name: 'Profile & Branding', path: '/settings/profile', description: 'Manage your personal details.' },
+          { name: 'Subscription', path: '/settings/subscription', description: 'Manage subscription plans.' },
+          { name: 'Security & MFA', path: '/settings/security', description: 'Manage security settings.' },
+        ]
+      },
     ];
   }
 
@@ -420,16 +431,25 @@ export default function AdminLayout({ children }) {
   }, []);
 
   // Nav: strict config. No "always show settings".
+  // Live Map rule: plan-gated, NOT profile-gated.
+  //  - Enterprise tenants ALWAYS see Live Map (auto-enable safety net)
+  //  - Non-Enterprise tenants see Live Map only if explicitly enabled
+  //    in their custom profile (or industry template)
   const nav = useMemo(() => {
-    const { modulesConfig, enabledModules, planModules } = access;
+    const { modulesConfig, enabledModules, planModules, planTier } = access;
     const hasConfig = modulesConfig.length > 0;
+    const isEnterprise = (planTier || '').toLowerCase() === 'enterprise';
 
     return buildNav(t, access)
       .filter((item) => {
+        // ── SPECIAL: Live Map auto-enable for Enterprise ──
+        if (item.module === 'map' && isEnterprise) return true;
         if (!hasConfig) return true; // legacy fallback
         return enabledModules.includes(item.module);
       })
       .filter((item) => {
+        // ── For map, skip plan filter (handled above) ──
+        if (item.module === 'map') return true;
         return !planModules || planModules.length === 0 || planModules.includes(item.module);
       });
   }, [access, t]);
@@ -727,7 +747,7 @@ export default function AdminLayout({ children }) {
                 Session expiring
               </h3>
               <p className="mb-6 text-gray-600 dark:text-gray-400">
-                You’ll be logged out automatically in{' '}
+                You'll be logged out automatically in{' '}
                 <span className="font-bold text-orange-500">{countdown}</span>{' '}
                 {countdown === 1 ? 'second' : 'seconds'} due to inactivity.
               </p>
@@ -804,11 +824,10 @@ function NavGroup({ groupKey, item, activePath, isOpen, isActive, onToggle }) {
                 key={sub.path}
                 to={sub.path}
                 aria-current={active ? 'page' : undefined}
-                className={`block rounded-lg px-4 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                  active
-                    ? 'font-bold'
-                    : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white'
-                }`}
+                className={`block rounded-lg px-4 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${active
+                  ? 'font-bold'
+                  : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white'
+                  }`}
                 style={active ? { color: PRIMARY } : undefined}
               >
                 {sub.name}

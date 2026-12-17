@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Wrench, Users, LogOut, Moon, Sun,
   UserCircle, Menu, X, BarChart2, Building,
-  FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown, Archive, ShieldOff, MapPin
+  FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown, Archive, ShieldOff, MapPin,
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
@@ -248,12 +248,25 @@ export default function DispatcherLayout({ children }) {
   const dispatcherNav = useMemo(() => {
     const hasConfig = modulesConfig.length > 0;
 
+    // Extract plan tier from localStorage cache
+    let planTier = null;
+    try {
+      const cached = JSON.parse(localStorage.getItem(ACCESS_CACHE_KEY) || '{}');
+      planTier = cached.planTier;
+    } catch { /* ignore */ }
+
+    const isEnterprise = (planTier || '').toLowerCase() === 'enterprise';
+
     return allDispatcherNav
       .filter((item) => {
+        // ── SPECIAL: Live Map is auto-enabled for Enterprise ──
+        if (item.module === 'map' && isEnterprise) return true;
+
         if (!hasConfig) return true;
         return enabledModules.includes(item.module);
       })
       .filter((item) => {
+        if (item.module === 'map') return true;
         return !planModules || planModules.length === 0 || planModules.includes(item.module);
       });
   }, [allDispatcherNav, modulesConfig, enabledModules, planModules]);

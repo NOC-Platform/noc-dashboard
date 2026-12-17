@@ -17,6 +17,7 @@ const BASE_MODULES = [
   { key: 'performance', label: 'Performance', defaultDesc: 'Track engineer and platform performance.' },
   { key: 'sla', label: 'SLA Reports', defaultDesc: 'View SLA breaches and reports.' },
   { key: 'customers', label: 'Customers', defaultDesc: 'Manage customer accounts and billing.' },
+  { key: 'map', label: 'Live Map', defaultDesc: 'See engineers in real time on the map.' },
   { key: 'logs', label: 'System Logs', defaultDesc: 'View system audit logs and events.' },
   { key: 'support', label: 'Support', defaultDesc: 'Manage support tickets and requests.' },
   { key: 'settings', label: 'Settings', defaultDesc: 'Configure account and platform settings.' },
@@ -34,6 +35,7 @@ const ROUTE_META = {
   '/performance': { title: 'Performance', desc: 'Track engineer performance.' },
   '/sla': { title: 'SLA Reports', desc: 'View SLA breaches.' },
   '/customers': { title: 'Customers', desc: 'Manage customer accounts.' },
+  '/map': { title: 'Live Map', desc: 'See engineers in real time on the map.' },
   '/logs': { title: 'System Logs', desc: 'View audit logs.' },
   '/support': { title: 'Support', desc: 'Manage support tickets.' },
   '/settings/profile': { title: 'Profile & Branding', desc: 'Manage your personal details.' },
@@ -98,7 +100,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     return () => document.removeEventListener('mousedown', handler);
   }, [onClose]);
 
-  // Merge standard + custom modules into one list
   const ALL_MODULES = [
     ...BASE_MODULES,
     ...customModules.map(cm => ({
@@ -159,7 +160,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     const next = [...modulesConfig];
     const i = next.findIndex(m => m.key === k);
     if (i < 0) return;
-    
+
     const routes = getRoutesForModule(k);
     if (routes.length === 0) return;
 
@@ -168,7 +169,6 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
     setExpandedModule(k);
   };
 
-  // ─── THE NEW "INJECT TEAMS" LOGIC ───
   const handleInjectTeams = (k) => {
     const next = [...modulesConfig];
     const i = next.findIndex(m => m.key === k);
@@ -182,15 +182,13 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
       return;
     }
 
-    // If the main module doesn't have a submenu for itself yet, add it
     const hasSelf = currentSubs.some(s => s.path === '/admin');
     const newSubs = [...currentSubs];
-    
+
     if (!hasSelf) {
       newSubs.push({ name: 'Engineers', path: '/admin', enabled: true, title: 'Engineers', description: 'Manage field engineers.' });
     }
-    
-    // Add Teams
+
     newSubs.push({
       name: 'Teams',
       path: '/teams',
@@ -335,7 +333,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
               return (
                 <div key={mod.key} className={`rounded-lg border ${enabled ? 'border-indigo-500 bg-indigo-500/5' : isDark ? 'border-slate-700' : 'border-slate-200'}`}>
                   <div className="flex items-center gap-2 p-3">
-                    
+
                     <div className="flex flex-col gap-0.5">
                       <button
                         onClick={() => moveModule(mod.key, -1)}
@@ -363,7 +361,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                         onClick={() => setExpandedModule(isExpanded ? null : mod.key)}
                         className={`text-xs px-2 py-1 rounded flex items-center gap-1 font-bold ${isExpanded ? 'bg-indigo-500 text-white' : 'bg-indigo-600 hover:bg-indigo-500 text-white'}`}
                       >
-                        {isExpanded ? 'Collapse' : 'Expand'} 
+                        {isExpanded ? 'Collapse' : 'Expand'}
                         <ChevronRight size={12} className={`transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
                       </button>
                     )}
@@ -371,7 +369,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
 
                   {enabled && isExpanded && (
                     <div className={`px-3 pb-3 space-y-4 border-t ${isDark ? 'border-slate-700' : 'border-slate-200'} pt-3`}>
-                      
+
                       <div className="space-y-1">
                         <label className={`block text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Parent Module Display Name</label>
                         <input
@@ -386,20 +384,19 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                       {!mod.isCustom && (
                         <div className="space-y-2">
                           <div className="flex justify-between items-center mb-1">
-                             <label className={`block text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Submenu Items</label>
-                             
-                             {/* NEW BUTTONS HERE */}
-                             <div className="flex gap-2">
-                               {mod.key === 'engineers' && (
-                                 <button
-                                   type="button"
-                                   onClick={() => handleInjectTeams(mod.key)}
-                                   className="text-xs px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1"
-                                 >
-                                   <Zap size={12} /> Inject Teams
-                                 </button>
-                               )}
-                               <button
+                            <label className={`block text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Submenu Items</label>
+
+                            <div className="flex gap-2">
+                              {mod.key === 'engineers' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleInjectTeams(mod.key)}
+                                  className="text-xs px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1"
+                                >
+                                  <Zap size={12} /> Inject Teams
+                                </button>
+                              )}
+                              <button
                                 type="button"
                                 onClick={() => addSubmenu(mod.key)}
                                 className="text-xs px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1"
@@ -407,7 +404,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                               >
                                 <Plus size={12} /> Add Submenu
                               </button>
-                             </div>
+                            </div>
                           </div>
 
                           {submenu.length === 0 && (
@@ -432,7 +429,7 @@ export default function TenantSidebarCustomizer({ tenant, onClose }) {
                                   <button type="button" onClick={() => moveSub(mod.key, si, 1)} disabled={si === submenu.length - 1} className={`p-1 rounded ${isDark ? 'hover:bg-slate-800 disabled:opacity-30' : 'hover:bg-slate-200 disabled:opacity-30'}`}><ChevronDown size={12} /></button>
                                   <button type="button" onClick={() => removeSub(mod.key, si)} className="p-1 rounded text-red-500 hover:bg-red-500/10"><Trash2 size={12} /></button>
                                 </div>
-                                
+
                                 <div className="grid grid-cols-2 gap-2 mt-1">
                                   <div>
                                     <label className={`block text-[10px] uppercase font-bold mb-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Title / Name</label>

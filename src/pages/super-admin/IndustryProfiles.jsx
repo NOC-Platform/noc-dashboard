@@ -31,6 +31,7 @@ const ALL_MODULES = [
   { key: 'performance', label: 'Performance' },
   { key: 'sla', label: 'SLA Reports' },
   { key: 'customers', label: 'Customers' },
+  { key: 'map', label: 'Live Map' },
   { key: 'logs', label: 'System Logs' },
   { key: 'support', label: 'Support' },
   { key: 'settings', label: 'Settings' },

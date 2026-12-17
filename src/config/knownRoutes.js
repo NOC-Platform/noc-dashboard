@@ -14,6 +14,7 @@ export const KNOWN_ROUTES = [
   { path: '/performance/teams', label: 'Team KPI', module: 'performance' },
   { path: '/sla', label: 'SLA Reports', module: 'sla' },
   { path: '/customers', label: 'Customers', module: 'customers' },
+  { path: '/map', label: 'Live Map', module: 'map' },
   { path: '/logs', label: 'System Logs', module: 'logs' },
   { path: '/support', label: 'Support', module: 'support' },
   { path: '/settings/profile', label: 'Profile & Branding', module: 'settings' },
@@ -30,17 +31,11 @@ export const KNOWN_ROUTES = [
   { path: '/dispatcher/performance', label: 'Performance', module: 'performance' },
   { path: '/dispatcher/sla-breaches', label: 'SLA Breaches', module: 'sla' },
   { path: '/dispatcher/customers', label: 'Customers', module: 'customers' },
+  { path: '/dispatcher/map', label: 'Live Map', module: 'map' },
   { path: '/dispatcher/logs', label: 'System Logs', module: 'logs' },
   { path: '/dispatcher/profile', label: 'Profile', module: 'settings' },
   { path: '/dispatcher/settings/profile', label: 'Profile', module: 'settings' },
   { path: '/dispatcher/settings/security', label: 'Security & MFA', module: 'settings' },
-
-  { path: '/map', label: 'Live Map', module: 'map' },
-  { path: '/dispatcher/map', label: 'Live Map', module: 'map' },
-
-  // KNOWN_ROUTES for Map:
-  { path: '/map', label: 'Live Map', module: 'map' },
-  { path: '/dispatcher/map', label: 'Live Map', module: 'map' },
 
   // Engineer mirrors
   { path: '/engineer', label: 'Dashboard', module: 'dashboard' },
