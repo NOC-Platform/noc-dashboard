@@ -1,8 +1,8 @@
 export const KNOWN_ROUTES = [
   { path: '/dashboard', label: 'Dashboard', module: 'dashboard' },
   { path: '/jobs', label: 'Active Jobs', module: 'jobs' },
-  { path: '/pending-jobs', label: 'Pending Jobs', module: 'jobs' },
-  { path: '/closed-jobs', label: 'Closed Jobs', module: 'jobs' },
+  { path: '/pending-jobs', label: 'Pending Jobs', module: 'job-archive' },
+  { path: '/closed-jobs', label: 'Closed Jobs', module: 'job-archive' },
   { path: '/admin', label: 'Engineers', module: 'engineers' },
   { path: '/teams', label: 'Teams', module: 'engineers' },
   { path: '/dispatchers', label: 'Dispatchers', module: 'dispatchers' },
@@ -21,15 +21,26 @@ export const KNOWN_ROUTES = [
   { path: '/settings/security', label: 'Security & MFA', module: 'settings' },
 ];
 
+// Modules that group multiple routes under one parent menu item.
+export const GROUP_MODULES = {
+  'job-archive': {
+    key: 'job-archive',
+    label: 'Job Archive',
+    description: 'Pending holds and closed jobs.',
+    // The parent is enabled if any of its sub-routes are enabled.
+    children: ['/pending-jobs', '/closed-jobs'],
+  },
+};
+
 export function getRoutesForModule(moduleKey) {
-  return KNOWN_ROUTES.filter(r => r.module === moduleKey);
+  return KNOWN_ROUTES.filter((r) => r.module === moduleKey);
 }
 
 export function isKnownPath(path) {
-  return KNOWN_ROUTES.some(r => r.path === path);
+  return KNOWN_ROUTES.some((r) => r.path === path);
 }
 
 export function getRouteLabel(path) {
-  const r = KNOWN_ROUTES.find(x => x.path === path);
+  const r = KNOWN_ROUTES.find((x) => x.path === path);
   return r ? r.label : path;
 }

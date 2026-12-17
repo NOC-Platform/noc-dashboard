@@ -23,6 +23,7 @@ const ICON_MAP = {
 const ALL_MODULES = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'jobs', label: 'Jobs (Parent)' },
+  { key: 'job-archive', label: 'Job Archive' },
   { key: 'engineers', label: 'Engineers' },
   { key: 'dispatchers', label: 'Dispatcher Management' },
   { key: 'analytics', label: 'Analytics' },

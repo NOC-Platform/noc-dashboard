@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Wrench, Users, LogOut, Moon, Sun,
   UserCircle, Menu, X, CheckCircle, BarChart2, Building,
-  FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown
+  FileText, Clock, AlertTriangle, TrendingUp, Settings, ChevronDown, Archive,
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
@@ -11,58 +11,19 @@ import { useAutoLogout } from '../useAutoLogout';
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
 const ROUTE_META = {
-  '/dispatcher': {
-    title: 'Dashboard',
-    description: 'Live overview of dispatch workload, engineer availability, and SLA risk.',
-  },
-  '/dispatcher/jobs': {
-    title: 'Active Jobs',
-    description: 'Open tickets across all regions, ready to assign or track.',
-  },
-  '/dispatcher/pending-jobs': {
-    title: 'Pending Site Jobs',
-    description: 'Incidents awaiting parts, vendor response, or customer action.',
-  },
-  '/dispatcher/engineers': {
-    title: 'Engineers',
-    description: 'Manage field engineers, availability, and assignments.',
-  },
-  '/dispatcher/closed-jobs': {
-    title: 'Closed Jobs',
-    description: 'Resolved and archived tickets.',
-  },
-  '/dispatcher/analytics': {
-    title: 'Analytics',
-    description: 'Dispatch performance and ticket trends.',
-  },
-  '/dispatcher/performance': {
-    title: 'Performance',
-    description: 'Engineer and team performance metrics.',
-  },
-  '/dispatcher/sla-breaches': {
-    title: 'SLA Breaches',
-    description: 'Tickets that have breached or are at risk of breaching SLA.',
-  },
-  '/dispatcher/customers': {
-    title: 'Customers',
-    description: 'Customer accounts and contact details.',
-  },
-  '/dispatcher/logs': {
-    title: 'System Logs',
-    description: 'Audit trail of dispatcher and system activity.',
-  },
-  '/dispatcher/profile': {
-    title: 'Profile',
-    description: 'Your personal details and account preferences.',
-  },
-  '/dispatcher/settings/profile': {
-    title: 'Profile & Branding',
-    description: 'Manage your personal details.',
-  },
-  '/dispatcher/settings/security': {
-    title: 'Security & MFA',
-    description: 'Manage security settings and multi-factor authentication.',
-  },
+  '/dispatcher': { title: 'Dashboard', description: 'Live overview of dispatch workload, engineer availability, and SLA risk.' },
+  '/dispatcher/jobs': { title: 'Active Jobs', description: 'Open tickets across all regions, ready to assign or track.' },
+  '/dispatcher/pending-jobs': { title: 'Pending Site Jobs', description: 'Incidents awaiting parts, vendor response, or customer action.' },
+  '/dispatcher/engineers': { title: 'Engineers', description: 'Manage field engineers, availability, and assignments.' },
+  '/dispatcher/closed-jobs': { title: 'Closed Jobs', description: 'Resolved and archived tickets.' },
+  '/dispatcher/analytics': { title: 'Analytics', description: 'Dispatch performance and ticket trends.' },
+  '/dispatcher/performance': { title: 'Performance', description: 'Engineer and team performance metrics.' },
+  '/dispatcher/sla-breaches': { title: 'SLA Breaches', description: 'Tickets that have breached or are at risk of breaching SLA.' },
+  '/dispatcher/customers': { title: 'Customers', description: 'Customer accounts and contact details.' },
+  '/dispatcher/logs': { title: 'System Logs', description: 'Audit trail of dispatcher and system activity.' },
+  '/dispatcher/profile': { title: 'Profile', description: 'Your personal details and account preferences.' },
+  '/dispatcher/settings/profile': { title: 'Profile & Branding', description: 'Manage your personal details.' },
+  '/dispatcher/settings/security': { title: 'Security & MFA', description: 'Manage security settings and multi-factor authentication.' },
 };
 
 export default function DispatcherLayout({ children }) {
@@ -71,6 +32,7 @@ export default function DispatcherLayout({ children }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(location.pathname.startsWith('/dispatcher/settings'));
+  const [jobArchiveOpen, setJobArchiveOpen] = useState(location.pathname.startsWith('/dispatcher/pending-jobs') || location.pathname.startsWith('/dispatcher/closed-jobs'));
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
   const [userInfo, setUserInfo] = useState({ name: 'Loading...', email: '' });
   const [enabledModules, setEnabledModules] = useState([]);
@@ -83,7 +45,6 @@ export default function DispatcherLayout({ children }) {
   });
 
   const { isDark, toggleTheme } = useTheme();
-
   const token = localStorage.getItem('token');
 
   useEffect(() => {
@@ -167,9 +128,11 @@ export default function DispatcherLayout({ children }) {
     if (location.pathname.startsWith('/dispatcher/settings')) {
       setSettingsMenuOpen(true);
     }
+    if (location.pathname.startsWith('/dispatcher/pending-jobs') || location.pathname.startsWith('/dispatcher/closed-jobs')) {
+      setJobArchiveOpen(true);
+    }
   }, [location.pathname]);
 
-  // Fire the logout audit BEFORE clearing the token so the backend can log it.
   const handleLogout = useCallback(async () => {
     try {
       if (token) {
@@ -197,9 +160,19 @@ export default function DispatcherLayout({ children }) {
   const allDispatcherNav = useMemo(() => [
     { name: 'Dashboard', path: '/dispatcher', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
     { name: 'Active Jobs', path: '/dispatcher/jobs', icon: <Wrench size={20} />, module: 'jobs' },
-    { name: 'Pending Jobs', path: '/dispatcher/pending-jobs', icon: <Clock size={20} />, module: 'pending-jobs' },
+    {
+      name: 'Job Archive',
+      icon: <Archive size={20} />,
+      module: 'job-archive',
+      isCollapsible: true,
+      isOpen: jobArchiveOpen,
+      toggle: () => setJobArchiveOpen(v => !v),
+      subItems: [
+        { name: 'Pending Jobs', path: '/dispatcher/pending-jobs' },
+        { name: 'Closed Jobs', path: '/dispatcher/closed-jobs' },
+      ],
+    },
     { name: 'Engineers', path: '/dispatcher/engineers', icon: <Users size={20} />, module: 'engineers' },
-    { name: 'Closed Jobs', path: '/dispatcher/closed-jobs', icon: <CheckCircle size={20} />, module: 'closed-jobs' },
     { name: 'Analytics', path: '/dispatcher/analytics', icon: <BarChart2 size={20} />, module: 'analytics' },
     { name: 'Performance', path: '/dispatcher/performance', icon: <TrendingUp size={20} />, module: 'performance' },
     { name: 'SLA Breaches', path: '/dispatcher/sla-breaches', icon: <Clock size={20} />, module: 'sla' },
@@ -212,13 +185,18 @@ export default function DispatcherLayout({ children }) {
       module: 'settings',
       subItems: [
         { name: 'Profile', path: '/dispatcher/settings/profile' },
-        { name: 'Security & MFA', path: '/dispatcher/settings/security' }
-      ]
+        { name: 'Security & MFA', path: '/dispatcher/settings/security' },
+      ],
     },
-  ], []);
+  ], [jobArchiveOpen]);
 
   const dispatcherNav = enabledModules.length > 0
-    ? allDispatcherNav.filter(item => enabledModules.includes(item.module) || item.module === 'settings')
+    ? allDispatcherNav.filter(item =>
+        enabledModules.includes(item.module)
+        || item.module === 'settings'
+        || item.module === 'job-archive'
+        || item.module === 'jobs'
+      )
     : allDispatcherNav;
 
   const currentPage = useMemo(() => {
@@ -226,8 +204,9 @@ export default function DispatcherLayout({ children }) {
     if (meta) return meta;
     for (const item of dispatcherNav) {
       if (item.path === location.pathname) return { title: item.name, description: '' };
-      if (item.subItems) {
-        const sub = item.subItems.find(s => s.path === location.pathname);
+      const subs = item.subItems || item.subModules;
+      if (subs) {
+        const sub = subs.find(s => s.path === location.pathname);
         if (sub) return { title: sub.name, description: '' };
       }
     }
@@ -263,20 +242,25 @@ export default function DispatcherLayout({ children }) {
 
         <nav className="p-4 space-y-1">
           {dispatcherNav.map((item) => {
-            if (item.isSettingsDropdown) {
+            const isSettingsActive = item.isSettingsDropdown && location.pathname.startsWith('/dispatcher/settings');
+            const isGroup = item.isSettingsDropdown || item.isCollapsible;
+            const subItems = item.subItems || [];
+            const isGroupActive = isSettingsActive || subItems.some(s => location.pathname === s.path);
+
+            if (isGroup) {
               return (
                 <div key={item.name} className="pt-1">
                   <button
-                    onClick={() => setSettingsMenuOpen(v => !v)}
-                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/dispatcher/settings') ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
-                    style={location.pathname.startsWith('/dispatcher/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                    onClick={() => item.toggle ? item.toggle() : setSettingsMenuOpen(v => !v)}
+                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${isGroupActive ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                    style={isGroupActive ? { backgroundColor: 'var(--tenant-primary)' } : {}}
                   >
                     <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
-                    <ChevronDown size={16} className={`transition-transform duration-200 ${settingsMenuOpen ? 'rotate-180' : ''}`} />
+                    <ChevronDown size={16} className={`transition-transform duration-200 ${(item.isOpen || isSettingsActive) ? 'rotate-180' : ''}`} />
                   </button>
-                  {settingsMenuOpen && (
+                  {(item.isOpen || isSettingsActive) && (
                     <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
-                      {item.subItems.map(sub => (
+                      {subItems.map(sub => (
                         <button
                           key={sub.name}
                           onClick={() => { navigate(sub.path); setSidebarOpen(false); }}

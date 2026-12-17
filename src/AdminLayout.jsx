@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Users2, Wrench, LogOut, Moon, Sun, UserCircle, Menu, X,
   BarChart2, Building, FileText, Settings, AlertTriangle, TrendingUp, UserCog,
-  ChevronDown, LifeBuoy, Boxes,
+  ChevronDown, LifeBuoy, Boxes, Archive,
 } from 'lucide-react';
 import { useTheme } from './ThemeContext';
 import { useAutoLogout } from './useAutoLogout';
@@ -12,7 +12,6 @@ import { useTerminology } from './TerminologyContext';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
-// One cache key holding EVERYTHING needed to paint the sidebar on first frame.
 const ACCESS_CACHE_KEY = 'nav_access_v2';
 const OPEN_GROUPS_KEY = 'nav_open_groups';
 const TENANT_CACHE_KEY = 'tenant_branding';
@@ -49,6 +48,7 @@ const EMPTY_ACCESS = {
 const getModuleMeta = (t) => ({
   dashboard: { name: t('dashboard', 'Dashboard'), icon: <LayoutDashboard size={20} />, defaultDesc: 'Real-time snapshot of your network operations.' },
   jobs: { name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, defaultDesc: `Manage ${t('tickets', 'tickets')}, alerts, and assignments.` },
+  'job-archive': { name: 'Job Archive', icon: <Archive size={20} />, defaultDesc: 'Pending holds and closed jobs.' },
   engineers: { name: t('engineers', 'Engineers'), icon: <Users size={20} />, defaultDesc: `Manage ${t('engineers', 'engineers')} and assignments.` },
   dispatchers: { name: t('dispatcher', 'Dispatcher'), icon: <UserCog size={20} />, defaultDesc: `Manage ${t('dispatcher', 'dispatcher')} activity.` },
   teams: { name: 'Teams', icon: <Users2 size={20} />, defaultDesc: 'Group Field Technicians into teams for dispatch.' },
@@ -142,16 +142,12 @@ const accessSignature = (a) => {
 
 /* ---------- path matching ---------- */
 
-// Prefix-aware: '/performance/general' matches '/performance' but not '/performanceX'
 const isPathActive = (pathname, path) => {
   if (!path) return false;
   if (pathname === path) return true;
   return pathname.startsWith(path.endsWith('/') ? path : `${path}/`);
 };
 
-// Among all candidate paths, return the longest one that matches. This makes
-// duplicate sub-paths (e.g. tenant config pointing 'Performance' at '/performance/engineers')
-// collapse to a single winner instead of highlighting two items.
 const findBestActivePath = (pathname, candidates) => {
   let best = null;
   for (const c of candidates) {
@@ -191,7 +187,6 @@ const buildNav = (t, access) => {
         let finalPath = meta.custom ? `/custom/${m.key}` : getRoutesForModule(m.key)[0]?.path || '/dashboard';
         if (m.key === 'teams' || m.custom_name?.toLowerCase() === 'teams') finalPath = '/teams';
 
-        // Dedupe submenu by path — tenant config sometimes has duplicates
         const seen = new Set();
         const submenu = (m.submenu || [])
           .filter((s) => s.enabled !== false && isKnownPath(s.path))
@@ -223,6 +218,8 @@ const buildNav = (t, access) => {
       { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
       { name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
         { name: `Active ${t('jobs', 'Jobs')}`, path: '/jobs', description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
+      ] },
+      { name: 'Job Archive', icon: <Archive size={20} />, module: 'job-archive', subModules: [
         { name: `Pending ${t('jobs', 'Jobs')}`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
         { name: `Closed ${t('jobs', 'Jobs')}`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
       ] },
@@ -266,6 +263,20 @@ const buildNav = (t, access) => {
       });
   }
 
+  // If the tenant config didn't include job-archive explicitly, add it so the sidebar
+  // always has Pending Jobs and Closed Jobs accessible.
+  if (!navItems.some((item) => item.module === 'job-archive')) {
+    navItems.push({
+      name: 'Job Archive',
+      icon: <Archive size={20} />,
+      module: 'job-archive',
+      subModules: [
+        { name: `Pending ${t('jobs', 'Jobs')}`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
+        { name: `Closed ${t('jobs', 'Jobs')}`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
+      ],
+    });
+  }
+
   if ((planTier || 'starter').toLowerCase() !== 'enterprise') {
     navItems = navItems
       .map((item) => {
@@ -287,33 +298,27 @@ export default function AdminLayout({ children }) {
   const { t } = useTerminology();
 
   const { isDark, toggleTheme } = useTheme();
-
   const token = localStorage.getItem('token');
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Seed EVERYTHING from cache synchronously so the first paint is already correct.
   const cachedAccess = useMemo(() => readJSON(ACCESS_CACHE_KEY, null), []);
   const [access, setAccess] = useState(() => cachedAccess || EMPTY_ACCESS);
   const [accessLoaded, setAccessLoaded] = useState(() => !!cachedAccess);
   const [tenant, setTenant] = useState(() => normalizeTenant(readJSON(TENANT_CACHE_KEY) || {}));
   const [userInfo, setUserInfo] = useState(() => readJSON('user_info_cache', { name: '', email: '' }) || { name: '', email: '' });
   const [avatar, setAvatar] = useState(() => localStorage.getItem('avatar'));
-
-  // Restore open groups from sessionStorage
   const [openGroups, setOpenGroups] = useState(() => readJSON(OPEN_GROUPS_KEY, {}) || {});
 
   const profileMenuRef = useRef(null);
   const previousPathnameRef = useRef(pathname);
   const lastAccessSigRef = useRef(accessSignature(cachedAccess));
 
-  /* ---------- tenant theme ---------- */
   useLayoutEffect(() => {
     applyTenantTheme(tenant);
   }, [tenant]);
 
-  /* ---------- persist open groups ---------- */
   useEffect(() => {
     writeJSON(OPEN_GROUPS_KEY, openGroups);
   }, [openGroups]);
@@ -342,7 +347,6 @@ export default function AdminLayout({ children }) {
 
   const { showWarning, countdown, abortLogout } = useAutoLogout(handleLogout);
 
-  /* ---------- fetch tenant + access (once per token) ---------- */
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
@@ -377,7 +381,6 @@ export default function AdminLayout({ children }) {
     return () => { cancelled = true; };
   }, [token]);
 
-  /* ---------- fetch user once per token ---------- */
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
@@ -423,22 +426,19 @@ export default function AdminLayout({ children }) {
     };
   }, [token, handleLogout]);
 
-  /* ---------- avatar sync from other tabs ---------- */
   useEffect(() => {
     const sync = () => setAvatar(localStorage.getItem('avatar'));
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
   }, []);
 
-  /* ---------- nav items ---------- */
   const nav = useMemo(() => {
     const { enabledModules, planModules } = access;
     return buildNav(t, access)
-      .filter((item) => enabledModules.length === 0 || enabledModules.includes(item.module))
-      .filter((item) => !planModules || planModules.includes(item.module));
+      .filter((item) => enabledModules.length === 0 || enabledModules.includes(item.module) || item.module === 'job-archive')
+      .filter((item) => !planModules || planModules.includes(item.module) || item.module === 'job-archive');
   }, [access, t]);
 
-  /* ---------- single winner for active path ---------- */
   const allPaths = useMemo(() => {
     const paths = [];
     for (const item of nav) {
@@ -466,7 +466,6 @@ export default function AdminLayout({ children }) {
     return { title: 'Dashboard', description: 'Network Operations Platform' };
   }, [activePath, pathname, nav, t]);
 
-  /* ---------- route change: close drawer, auto-open active group (but not on mount) ---------- */
   useEffect(() => {
     if (previousPathnameRef.current === pathname) return;
     previousPathnameRef.current = pathname;
@@ -482,7 +481,6 @@ export default function AdminLayout({ children }) {
     }
   }, [pathname, activePath, nav]);
 
-  /* ---------- profile menu outside-click / escape ---------- */
   useEffect(() => {
     if (!showProfileMenu) return undefined;
     const onDown = (e) => {
@@ -499,7 +497,6 @@ export default function AdminLayout({ children }) {
     };
   }, [showProfileMenu]);
 
-  /* ---------- lock body scroll while mobile drawer is open ---------- */
   useEffect(() => {
     if (!sidebarOpen) return undefined;
     const previous = document.body.style.overflow;
@@ -512,7 +509,6 @@ export default function AdminLayout({ children }) {
   }, []);
 
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
-
   const showSkeleton = !accessLoaded && !cachedAccess;
 
   return (
@@ -767,7 +763,6 @@ function NavGroup({ groupKey, item, activePath, isOpen, isActive, onToggle }) {
           className="ml-4 mt-1 space-y-1 border-l-2 border-gray-200 pl-4 dark:border-gray-700"
         >
           {item.subModules.map((sub) => {
-            // Strict equality against the single winning path — exactly ONE sub is ever bold
             const active = sub.path === activePath;
             return (
               <Link
