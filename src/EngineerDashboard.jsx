@@ -2,8 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, CheckCircle, ChevronRight, Clock, ListChecks,
-  Play, ShieldAlert, TrendingUp, MapPin, Sparkles, X,
+  AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutGrid,
+  List, ListChecks, MapPin, Play, ShieldAlert, Sparkles, TrendingUp, X,
 } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
@@ -13,6 +13,7 @@ import {
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const GREETING_SHOWN_KEY = 'eng_greeting_shown_at';
 const GREETING_DURATION_MS = 10_000;
+const VIEW_KEY = 'eng_jobs_view_mode';
 
 const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800';
 const muted = 'text-slate-500 dark:text-slate-400';
@@ -82,6 +83,119 @@ function WelcomeToast({ userName, onDismiss }) {
   );
 }
 
+/** Grid card — compact for 2-col mobile / 4-col desktop */
+function JobCardGrid({ ticket, onOpen }) {
+  const sev = (ticket.severity || '').toLowerCase();
+  const style = SEVERITY[sev] || SEVERITY.warning;
+  const age = timeAgo(ticket.created_at);
+
+  return (
+    <button
+      onClick={onOpen}
+      className={`${card} ${focusRing} group relative flex h-full w-full overflow-hidden text-left transition active:scale-[0.99] hover:border-indigo-400 dark:hover:border-indigo-500`}
+    >
+      <span className={`w-1 shrink-0 sm:w-1.5 ${style.bar}`} aria-hidden="true" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1 p-2.5 sm:gap-2 sm:p-4">
+        <span className="flex items-center justify-between gap-2">
+          <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:px-2 sm:text-[11px] ${style.badge}`}>
+            {ticket.severity || 'Warning'}
+          </span>
+          {age && (
+            <span className={`hidden items-center gap-1 text-xs sm:flex ${muted}`}>
+              <Clock size={12} /> {age}
+            </span>
+          )}
+        </span>
+
+        <span className={`line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${heading}`}>
+          {ticket.title}
+        </span>
+        <span className={`hidden line-clamp-2 text-xs sm:block ${muted}`}>
+          {ticket.description}
+        </span>
+
+        {/* Location */}
+        {ticket.region && (
+          <span className={`flex items-center gap-1 truncate text-[10px] sm:text-xs ${muted}`}>
+            <MapPin size={11} className="shrink-0" />
+            <span className="truncate">{ticket.region}</span>
+          </span>
+        )}
+
+        <span className="mt-auto flex items-center justify-between pt-1">
+          <span className="flex items-center gap-1.5">
+            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300 sm:px-2.5 sm:text-xs">
+              {(ticket.status || '').replace(/_/g, ' ')}
+            </span>
+            {ticket.sla_breached && (
+              <span className="flex items-center gap-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400 sm:gap-1 sm:text-xs">
+                <ShieldAlert size={10} className="sm:hidden" />
+                <ShieldAlert size={12} className="hidden sm:block" />
+                <span className="hidden sm:inline">SLA</span>
+              </span>
+            )}
+          </span>
+          <ChevronRight size={14} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 sm:hidden" aria-hidden="true" />
+          <ChevronRight size={18} className="hidden shrink-0 text-slate-400 transition group-hover:translate-x-0.5 sm:block" aria-hidden="true" />
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** List row — full-width single column */
+function JobCardList({ ticket, onOpen }) {
+  const sev = (ticket.severity || '').toLowerCase();
+  const style = SEVERITY[sev] || SEVERITY.warning;
+  const age = timeAgo(ticket.created_at);
+
+  return (
+    <button
+      onClick={onOpen}
+      className={`${card} ${focusRing} group relative flex w-full overflow-hidden text-left transition active:scale-[0.995] hover:border-indigo-400 dark:hover:border-indigo-500`}
+    >
+      <span className={`w-1.5 shrink-0 ${style.bar}`} aria-hidden="true" />
+      <span className="flex min-w-0 flex-1 items-center gap-3 p-3 sm:gap-4 sm:p-4">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex items-center gap-2">
+            <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:text-[11px] ${style.badge}`}>
+              {ticket.severity || 'Warning'}
+            </span>
+            {age && (
+              <span className={`flex items-center gap-1 text-xs ${muted}`}>
+                <Clock size={12} /> {age}
+              </span>
+            )}
+            {ticket.sla_breached && (
+              <span className="flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                <ShieldAlert size={12} /> SLA risk
+              </span>
+            )}
+          </span>
+          <span className={`line-clamp-1 text-sm font-semibold ${heading}`}>
+            {ticket.title}
+          </span>
+          <span className={`line-clamp-1 hidden text-xs sm:block ${muted}`}>
+            {ticket.description}
+          </span>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {ticket.region && (
+              <span className={`flex items-center gap-1 text-xs ${muted}`}>
+                <MapPin size={12} className="shrink-0" />
+                {ticket.region}
+              </span>
+            )}
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+              {(ticket.status || '').replace(/_/g, ' ')}
+            </span>
+          </span>
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden="true" />
+      </span>
+    </button>
+  );
+}
+
 export default function EngineerDashboard() {
   const [tickets, setTickets] = useState([]);
   const [resolvedToday, setResolvedToday] = useState(0);
@@ -92,11 +206,21 @@ export default function EngineerDashboard() {
   const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
   const [userName, setUserName] = useState('Engineer');
   const [showWelcome, setShowWelcome] = useState(false);
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(VIEW_KEY);
+      return saved === 'list' ? 'list' : 'grid';
+    } catch { return 'grid'; }
+  });
   const navigate = useNavigate();
 
   const token = localStorage.getItem('token');
   const hadForceShiftRef = useRef(false);
   const trackingStartedRef = useRef(false);
+
+  useEffect(() => {
+    try { localStorage.setItem(VIEW_KEY, viewMode); } catch { /* ignore */ }
+  }, [viewMode]);
 
   useEffect(() => {
     try {
@@ -335,7 +459,7 @@ export default function EngineerDashboard() {
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-16 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800 sm:h-24" />)}
         </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 sm:gap-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 sm:gap-3">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800 sm:h-32" />)}
         </div>
         <span className="sr-only">Loading your jobs…</span>
@@ -365,7 +489,7 @@ export default function EngineerDashboard() {
         </div>
       )}
 
-      {/* Header — no clock */}
+      {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div>
           <h1 className={`text-lg font-bold sm:text-2xl ${heading}`}>My Dashboard</h1>
@@ -389,15 +513,52 @@ export default function EngineerDashboard() {
         ))}
       </dl>
 
-      {/* Tickets — 2 cols on mobile, 4 cols on desktop */}
+      {/* Tickets with view toggle */}
       <section>
-        <div className="mb-2.5 flex items-center justify-between sm:mb-3">
+        <div className="mb-2.5 flex items-center justify-between gap-2 sm:mb-3">
           <h2 className={`text-sm font-bold sm:text-lg ${heading}`}>Assigned to you</h2>
-          <button onClick={() => navigate('/engineer/jobs')}
-            className={`inline-flex min-h-[36px] items-center gap-0.5 rounded-md px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 sm:min-h-[40px] sm:text-sm ${focusRing}`}>
-            View all <ChevronRight size={14} className="sm:hidden" />
-            <ChevronRight size={16} className="hidden sm:block" />
-          </button>
+
+          <div className="flex items-center gap-2">
+            {/* View mode toggle */}
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-700" role="group" aria-label="Job view mode">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                aria-label="Grid view"
+                aria-pressed={viewMode === 'grid'}
+                title="Grid view"
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition ${focusRing} ${
+                  viewMode === 'grid'
+                    ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                <LayoutGrid size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                aria-label="List view"
+                aria-pressed={viewMode === 'list'}
+                title="List view"
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition ${focusRing} ${
+                  viewMode === 'list'
+                    ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                <List size={16} />
+              </button>
+            </div>
+
+            <button
+              onClick={() => navigate('/engineer/jobs')}
+              className={`inline-flex min-h-[36px] items-center gap-0.5 rounded-md px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 sm:min-h-[40px] sm:text-sm ${focusRing}`}
+            >
+              View all <ChevronRight size={14} className="sm:hidden" />
+              <ChevronRight size={16} className="hidden sm:block" />
+            </button>
+          </div>
         </div>
 
         {tickets.length === 0 ? (
@@ -409,51 +570,21 @@ export default function EngineerDashboard() {
             <p className={`text-sm font-medium sm:text-base ${heading}`}>You're all caught up</p>
             <p className={`mt-1 text-xs sm:text-sm ${muted}`}>No jobs are assigned to you right now.</p>
           </div>
-        ) : (
+        ) : viewMode === 'grid' ? (
           <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-            {tickets.slice(0, 8).map((ticket) => {
-              const sev = (ticket.severity || '').toLowerCase();
-              const style = SEVERITY[sev] || SEVERITY.warning;
-              const age = timeAgo(ticket.created_at);
-              return (
-                <li key={ticket.id}>
-                  <button onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
-                    className={`${card} ${focusRing} group relative flex h-full w-full overflow-hidden text-left transition active:scale-[0.99] hover:border-indigo-400 dark:hover:border-indigo-500`}>
-                    <span className={`w-1 shrink-0 sm:w-1.5 ${style.bar}`} aria-hidden="true" />
-                    <span className="flex min-w-0 flex-1 flex-col gap-1 p-2.5 sm:gap-2 sm:p-4">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:px-2 sm:text-[11px] ${style.badge}`}>
-                          {ticket.severity || 'Warning'}
-                        </span>
-                        {age && (
-                          <span className={`hidden items-center gap-1 text-xs sm:flex ${muted}`}>
-                            <Clock size={12} /> {age}
-                          </span>
-                        )}
-                      </span>
-                      <span className={`line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${heading}`}>{ticket.title}</span>
-                      <span className={`hidden line-clamp-2 text-xs sm:block ${muted}`}>{ticket.description}</span>
-                      <span className="mt-auto flex items-center justify-between pt-1">
-                        <span className="flex items-center gap-1.5">
-                          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300 sm:px-2.5 sm:text-xs">
-                            {(ticket.status || '').replace(/_/g, ' ')}
-                          </span>
-                          {ticket.sla_breached && (
-                            <span className="flex items-center gap-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400 sm:gap-1 sm:text-xs">
-                              <ShieldAlert size={10} className="sm:hidden" />
-                              <ShieldAlert size={12} className="hidden sm:block" />
-                              <span className="hidden sm:inline">SLA</span>
-                            </span>
-                          )}
-                        </span>
-                        <ChevronRight size={14} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 sm:hidden" aria-hidden="true" />
-                        <ChevronRight size={18} className="hidden shrink-0 text-slate-400 transition group-hover:translate-x-0.5 sm:block" aria-hidden="true" />
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+            {tickets.slice(0, 8).map((ticket) => (
+              <li key={ticket.id}>
+                <JobCardGrid ticket={ticket} onOpen={() => navigate(`/engineer/jobs/${ticket.id}`)} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="flex flex-col gap-2 sm:gap-3">
+            {tickets.map((ticket) => (
+              <li key={ticket.id}>
+                <JobCardList ticket={ticket} onOpen={() => navigate(`/engineer/jobs/${ticket.id}`)} />
+              </li>
+            ))}
           </ul>
         )}
       </section>
