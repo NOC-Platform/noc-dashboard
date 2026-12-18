@@ -326,7 +326,7 @@ export default function SdfaAccess() {
             <div>
               <label className={`mb-1.5 block text-sm font-medium ${muted}`}>Value</label>
               <input value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="e.g. KYEIPRINCEWIFI"
+                placeholder="e.g. KojoManu123"
                 className={`w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm ${heading} placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-slate-600 dark:bg-slate-900 ${focusRing}`} />
             </div>
           </div>
