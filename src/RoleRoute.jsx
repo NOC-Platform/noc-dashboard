@@ -16,12 +16,28 @@ const ROLE_MAP = {
   field_engineer: 'engineer',
 };
 
-const normalizeRole = (r) => ROLE_MAP[String(r || '').toLowerCase()] || 'unknown';
+const normalizeRole = (r) => {
+  const key = String(r || '').trim().toLowerCase();
+  return ROLE_MAP[key] || 'unknown';
+};
 
 export default function RoleRoute({ allow, children }) {
   const token = localStorage.getItem('token');
   const location = useLocation();
-  const [state, setState] = useState({ loading: true, role: null });
+
+  // Synchronously hydrate from cache on first render to avoid flicker/race
+  const [state, setState] = useState(() => {
+    try {
+      const raw = localStorage.getItem('user_info_cache');
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (cached?.role) {
+          return { loading: false, role: normalizeRole(cached.role) };
+        }
+      }
+    } catch { /* ignore */ }
+    return { loading: true, role: null };
+  });
 
   useEffect(() => {
     if (!token) {
@@ -30,45 +46,46 @@ export default function RoleRoute({ allow, children }) {
     }
     let cancelled = false;
 
-    const cached = (() => {
-      try {
-        const raw = localStorage.getItem('user_info_cache');
-        if (raw) return JSON.parse(raw);
-      } catch { /* ignore */ }
-      return null;
-    })();
-
-    if (cached?.role) {
-      setState({ loading: false, role: normalizeRole(cached.role) });
-    }
-
     axios
       .get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
       .then((res) => {
         if (cancelled) return;
         const role = normalizeRole(res.data.role);
         try {
-          const prev = cached || {};
+          const prev = JSON.parse(localStorage.getItem('user_info_cache') || '{}');
           localStorage.setItem(
             'user_info_cache',
             JSON.stringify({
               ...prev,
               name: res.data.full_name || res.data.email || 'User',
               email: res.data.email || '',
-              role,
+              role, // Store normalized role so other components stay consistent
             })
           );
         } catch { /* ignore */ }
         setState({ loading: false, role });
       })
       .catch(() => {
-        if (!cancelled) setState({ loading: false, role: cached?.role ? normalizeRole(cached.role) : null });
+        if (!cancelled) {
+          setState((prev) => {
+            if (prev.role) return prev;
+            try {
+              const raw = localStorage.getItem('user_info_cache');
+              if (raw) {
+                const cached = JSON.parse(raw);
+                if (cached?.role) return { loading: false, role: normalizeRole(cached.role) };
+              }
+            } catch { /* ignore */ }
+            return { loading: false, role: null };
+          });
+        }
       });
 
     return () => { cancelled = true; };
   }, [token, location.pathname]);
 
   if (!token) return <Navigate to="/" state={{ from: location }} replace />;
+
   if (state.loading && !state.role) {
     return (
       <div className="flex h-screen items-center justify-center text-sm text-gray-500">
@@ -76,7 +93,9 @@ export default function RoleRoute({ allow, children }) {
       </div>
     );
   }
-  if (!state.role || !allow.includes(state.role)) {
+
+  const allowed = (allow || []).map(normalizeRole);
+  if (!state.role || !allowed.includes(state.role)) {
     return (
       <NotAuthorized
         reason="role"
@@ -85,5 +104,6 @@ export default function RoleRoute({ allow, children }) {
       />
     );
   }
+
   return children;
 }

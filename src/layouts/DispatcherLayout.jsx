@@ -134,10 +134,11 @@ export default function DispatcherLayout({ children }) {
         });
         if (res.ok) {
           const data = await res.json();
+          const normalizedRole = (data.role || '').toLowerCase();
           const next = {
             name: data.name || data.full_name || 'User',
             email: data.email || '',
-            role: data.role || '',
+            role: normalizedRole,
           };
           setUserInfo(next);
           try {

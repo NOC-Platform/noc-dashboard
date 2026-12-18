@@ -152,7 +152,12 @@ export default function EngineerLayout({ children }) {
         });
         if (res.ok) {
           const data = await res.json();
-          const next = { name: data.name || 'Engineer', email: data.email || '', role: 'engineer' };
+          const normalizedRole = (data.role || '').toLowerCase();
+          const next = {
+            name: data.name || data.full_name || 'User',
+            email: data.email || '',
+            role: normalizedRole,
+          };
           setUserInfo(next);
           try {
             const prev = JSON.parse(localStorage.getItem('user_info_cache') || '{}');

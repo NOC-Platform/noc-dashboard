@@ -49,7 +49,7 @@ const AVATAR_COLORS = [
   'from-cyan-500 to-sky-600',
 ];
 
-const isActive = (e) => e.status === 'available';
+const isActive = (e) => (e.status || '').toLowerCase() === 'available';
 
 // Local YYYY-MM-DD (matches what the backend uses via date.today())
 const todayISO = () => {
@@ -80,11 +80,10 @@ function Avatar({ name }) {
 function StatusPill({ status }) {
   const active = status === 'available';
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-      active
-        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-        : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400'
-    }`}
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${active
+      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+      : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400'
+      }`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-red-500'}`} />
       {active ? 'Active' : 'Suspended'}
@@ -375,7 +374,8 @@ export default function AdminSettings() {
   };
 
   const handleToggleStatus = async (id, currentStatus) => {
-    const newStatus = currentStatus === 'offline' ? 'available' : 'offline';
+    const isCurrentlyOffline = (currentStatus || '').toLowerCase() === 'offline';
+    const newStatus = isCurrentlyOffline ? 'AVAILABLE' : 'OFFLINE';
     setBusy(id, true);
     try {
       await axios.put(`${API_URL}/technicians/${id}/status`, { status: newStatus }, authConfig);
@@ -426,7 +426,7 @@ export default function AdminSettings() {
   const stats = useMemo(() => {
     const active = engineers.filter(isActive).length;
     const regions = new Set(engineers.map((e) => e.region).filter(Boolean)).size;
-    const forced = engineers.filter((e) => e.force_shift_date === todayISO()).length;
+    const forced = engineers.filter((e) => (e.force_shift_date || '').slice(0, 10) === todayISO()).length;
     return { total: engineers.length, active, suspended: engineers.length - active, regions, forced };
   }, [engineers]);
 
@@ -453,7 +453,7 @@ export default function AdminSettings() {
   ];
 
   const rowActions = (eng) => {
-    const isForcedToday = eng.force_shift_date === todayISO();
+    const isForcedToday = (eng.force_shift_date || '').slice(0, 10) === todayISO();
     return (
       <div className="flex justify-end gap-2">
         <IconButton
@@ -495,11 +495,10 @@ export default function AdminSettings() {
             <button
               key={tab.id}
               onClick={() => setStatusFilter(tab.id)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                statusFilter === tab.id
-                  ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
-                  : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-              }`}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${statusFilter === tab.id
+                ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
+                : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
+                }`}
             >
               {tab.label} <span className="ml-1 text-xs opacity-60">{tab.count}</span>
             </button>
@@ -556,11 +555,10 @@ export default function AdminSettings() {
       {message.text && (
         <div
           role={message.type === 'error' ? 'alert' : 'status'}
-          className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
-            message.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400'
-              : 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'
-          }`}
+          className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm ${message.type === 'success'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400'
+            : 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'
+            }`}
         >
           {message.type === 'success' ? <CheckCircle size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
           <span className="flex-1">{message.text}</span>
