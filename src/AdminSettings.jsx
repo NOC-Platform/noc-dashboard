@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
 import {
   UserPlus, Search, CheckCircle, Trash2, Power, PowerOff, Edit, X, AlertCircle,
-  Users, UserCheck, UserX, MapPin, Mail, Phone, AlertTriangle, Eye, EyeOff,
+  Users, UserCheck, UserX, MapPin, Mail, Phone, AlertTriangle, Eye, EyeOff, Play, Zap,
 } from 'lucide-react';
 import { useTerminology } from './TerminologyContext';
 
@@ -51,6 +51,15 @@ const AVATAR_COLORS = [
 
 const isActive = (e) => e.status === 'available';
 
+// Local YYYY-MM-DD (matches what the backend uses via date.today())
+const todayISO = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
 /* ---------- module-level components (never declare these inside AdminSettings) ---------- */
 
 function Avatar({ name }) {
@@ -87,6 +96,14 @@ function SpecialtyChip({ value }) {
   return (
     <span className="inline-block whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-400">
       {specialtyLabel(value)}
+    </span>
+  );
+}
+
+function ForcedChip() {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+      <Zap size={10} /> Forced
     </span>
   );
 }
@@ -251,7 +268,12 @@ export default function AdminSettings() {
   };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fetchEngineers(); }, []);
+  useEffect(() => {
+    fetchEngineers();
+    // Poll every 30s so the "⚡ Forced" chip auto-clears at midnight / next day
+    const interval = setInterval(() => { if (!document.hidden) fetchEngineers(); }, 30_000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => () => {
     if (messageTimer.current) clearTimeout(messageTimer.current);
@@ -297,7 +319,7 @@ export default function AdminSettings() {
     setForm({
       name: eng.name || '',
       email: eng.email || '',
-      password: '', // left blank when editing
+      password: '',
       region: cleanRegion,
       primary_phone: eng.primary_phone || '',
       secondary_phone: eng.secondary_phone || '',
@@ -320,7 +342,7 @@ export default function AdminSettings() {
       const payload = { ...form, region: cleanRegion };
 
       if (editingId) {
-        delete payload.password; // never send a password on edit
+        delete payload.password;
         await axios.put(`${API_URL}/technicians/${editingId}`, payload, authConfig);
         showMessage('success', `${engineerWord} updated successfully.`);
       } else {
@@ -365,6 +387,27 @@ export default function AdminSettings() {
     }
   };
 
+  // ─── NEW: Admin force-start / force-end shift ─────────────────
+  const handleForceShift = async (eng) => {
+    const isForcedToday = eng.force_shift_date === todayISO();
+    setBusy(eng.id, true);
+    try {
+      if (isForcedToday) {
+        await axios.delete(`${API_URL}/technicians/${eng.id}/force-shift`, authConfig);
+        showMessage('success', `Forced shift cleared for ${eng.name}.`);
+      } else {
+        await axios.post(`${API_URL}/technicians/${eng.id}/force-shift`, {}, authConfig);
+        showMessage('success', `Shift started for ${eng.name}. They will see their jobs within 30s.`);
+      }
+      await fetchEngineers();
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      showMessage('error', typeof detail === 'string' ? detail : 'Failed to update shift.');
+    } finally {
+      setBusy(eng.id, false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -383,7 +426,8 @@ export default function AdminSettings() {
   const stats = useMemo(() => {
     const active = engineers.filter(isActive).length;
     const regions = new Set(engineers.map((e) => e.region).filter(Boolean)).size;
-    return { total: engineers.length, active, suspended: engineers.length - active, regions };
+    const forced = engineers.filter((e) => e.force_shift_date === todayISO()).length;
+    return { total: engineers.length, active, suspended: engineers.length - active, regions, forced };
   }, [engineers]);
 
   const filteredEngineers = useMemo(() => {
@@ -408,24 +452,35 @@ export default function AdminSettings() {
     { id: 'suspended', label: 'Suspended', count: stats.suspended },
   ];
 
-  const rowActions = (eng) => (
-    <div className="flex justify-end gap-2">
-      <IconButton title="Edit" tone="blue" onClick={() => openEditModal(eng)}>
-        <Edit size={16} />
-      </IconButton>
-      <IconButton
-        title={isActive(eng) ? `Suspend ${engineerWord}` : `Activate ${engineerWord}`}
-        tone={isActive(eng) ? 'orange' : 'green'}
-        disabled={busyIds.has(eng.id)}
-        onClick={() => handleToggleStatus(eng.id, eng.status)}
-      >
-        {isActive(eng) ? <PowerOff size={16} /> : <Power size={16} />}
-      </IconButton>
-      <IconButton title={`Delete ${engineerWord}`} tone="red" onClick={() => setDeleteTarget(eng)}>
-        <Trash2 size={16} />
-      </IconButton>
-    </div>
-  );
+  const rowActions = (eng) => {
+    const isForcedToday = eng.force_shift_date === todayISO();
+    return (
+      <div className="flex justify-end gap-2">
+        <IconButton
+          title={isForcedToday ? `End forced shift for ${eng.name}` : `Start ${eng.name}'s shift now`}
+          tone={isForcedToday ? 'orange' : 'green'}
+          disabled={busyIds.has(eng.id)}
+          onClick={() => handleForceShift(eng)}
+        >
+          {isForcedToday ? <PowerOff size={16} /> : <Play size={16} />}
+        </IconButton>
+        <IconButton title="Edit" tone="blue" onClick={() => openEditModal(eng)}>
+          <Edit size={16} />
+        </IconButton>
+        <IconButton
+          title={isActive(eng) ? `Suspend ${engineerWord}` : `Activate ${engineerWord}`}
+          tone={isActive(eng) ? 'orange' : 'green'}
+          disabled={busyIds.has(eng.id)}
+          onClick={() => handleToggleStatus(eng.id, eng.status)}
+        >
+          {isActive(eng) ? <PowerOff size={16} /> : <Power size={16} />}
+        </IconButton>
+        <IconButton title={`Delete ${engineerWord}`} tone="red" onClick={() => setDeleteTarget(eng)}>
+          <Trash2 size={16} />
+        </IconButton>
+      </div>
+    );
+  };
 
   return (
     <div
@@ -433,7 +488,7 @@ export default function AdminSettings() {
       style={height ? { height } : undefined}
       className="flex min-h-0 flex-col gap-3 lg:gap-4"
     >
-      {/* Toolbar: status tabs on the left, search, filter and the Add button in the top right */}
+      {/* Toolbar */}
       <div className="flex shrink-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="inline-flex w-fit rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
           {STATUS_TABS.map((tab) => (
@@ -565,66 +620,83 @@ export default function AdminSettings() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                  {filteredEngineers.map((eng) => (
-                    <tr key={eng.id} className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/40">
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3">
-                          <Avatar name={eng.name} />
-                          <div className="min-w-0">
-                            <div className="truncate font-semibold text-gray-900 dark:text-white">{eng.name}</div>
-                            <div className="flex items-center gap-1 truncate text-xs text-gray-500 dark:text-gray-400">
-                              <Mail size={12} className="shrink-0" /> {eng.email}
+                  {filteredEngineers.map((eng) => {
+                    const isForcedToday = eng.force_shift_date === todayISO();
+                    return (
+                      <tr key={eng.id} className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            <Avatar name={eng.name} />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <div className="truncate font-semibold text-gray-900 dark:text-white">{eng.name}</div>
+                                {isForcedToday && <ForcedChip />}
+                              </div>
+                              <div className="flex items-center gap-1 truncate text-xs text-gray-500 dark:text-gray-400">
+                                <Mail size={12} className="shrink-0" /> {eng.email}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-1.5 text-gray-900 dark:text-white">
-                          <Phone size={14} className="shrink-0 text-gray-400" />
-                          <span>
-                            {eng.primary_phone}
-                            {eng.secondary_phone && <span className="text-gray-500"> / {eng.secondary_phone}</span>}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-                          <MapPin size={12} className="shrink-0" /> {eng.region}
-                        </div>
-                      </td>
-                      <td className="px-5 py-3"><SpecialtyChip value={eng.specialty} /></td>
-                      <td className="px-5 py-3"><StatusPill status={eng.status} /></td>
-                      <td className="px-5 py-3">{rowActions(eng)}</td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-1.5 text-gray-900 dark:text-white">
+                            <Phone size={14} className="shrink-0 text-gray-400" />
+                            <span>
+                              {eng.primary_phone}
+                              {eng.secondary_phone && <span className="text-gray-500"> / {eng.secondary_phone}</span>}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                            <MapPin size={12} className="shrink-0" /> {eng.region}
+                          </div>
+                        </td>
+                        <td className="px-5 py-3"><SpecialtyChip value={eng.specialty} /></td>
+                        <td className="px-5 py-3"><StatusPill status={eng.status} /></td>
+                        <td className="px-5 py-3">{rowActions(eng)}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             {/* Phone: stacked cards */}
             <ul className="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto md:hidden dark:divide-gray-700/60">
-              {filteredEngineers.map((eng) => (
-                <li key={eng.id} className="space-y-3 px-4 py-3.5">
-                  <div className="flex items-start gap-3">
-                    <Avatar name={eng.name} />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-gray-900 dark:text-white">{eng.name}</div>
-                      <div className="truncate text-xs text-gray-500 dark:text-gray-400">{eng.email}</div>
+              {filteredEngineers.map((eng) => {
+                const isForcedToday = eng.force_shift_date === todayISO();
+                return (
+                  <li key={eng.id} className="space-y-3 px-4 py-3.5">
+                    <div className="flex items-start gap-3">
+                      <Avatar name={eng.name} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <div className="truncate text-sm font-semibold text-gray-900 dark:text-white">{eng.name}</div>
+                          {isForcedToday && <ForcedChip />}
+                        </div>
+                        <div className="truncate text-xs text-gray-500 dark:text-gray-400">{eng.email}</div>
+                      </div>
+                      <StatusPill status={eng.status} />
                     </div>
-                    <StatusPill status={eng.status} />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    <span className="inline-flex items-center gap-1"><Phone size={12} /> {eng.primary_phone}</span>
-                    <span className="inline-flex items-center gap-1"><MapPin size={12} /> {eng.region}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <SpecialtyChip value={eng.specialty} />
-                    {rowActions(eng)}
-                  </div>
-                </li>
-              ))}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400">
+                      <span className="inline-flex items-center gap-1"><Phone size={12} /> {eng.primary_phone}</span>
+                      <span className="inline-flex items-center gap-1"><MapPin size={12} /> {eng.region}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <SpecialtyChip value={eng.specialty} />
+                      {rowActions(eng)}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
 
             <div className="shrink-0 border-t border-gray-100 px-5 py-2 text-xs text-gray-500 dark:border-gray-700/60 dark:text-gray-400">
               Showing <span className="font-semibold tabular-nums text-gray-700 dark:text-gray-200">{filteredEngineers.length}</span> of {engineers.length}
+              {stats.forced > 0 && (
+                <span className="ml-3 text-emerald-600 dark:text-emerald-400">
+                  · <Zap size={11} className="inline -mt-0.5" /> {stats.forced} forced today
+                </span>
+              )}
             </div>
           </>
         )}
@@ -661,7 +733,6 @@ export default function AdminSettings() {
                 <input type="email" required value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} className={INPUT_CLS} />
               </Field>
 
-              {/* Password field (only when creating) */}
               {!editingId && (
                 <Field label="Login password">
                   <div className="relative">

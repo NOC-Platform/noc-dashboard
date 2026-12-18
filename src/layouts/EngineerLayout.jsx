@@ -36,17 +36,37 @@ export default function EngineerLayout({ children }) {
     try {
       const cached = localStorage.getItem('tenant_branding');
       if (cached) return JSON.parse(cached);
-    } catch (e) {}
+    } catch (e) { }
     return { company_name: 'NOC Platform', logo_url: null };
   });
 
   const { isDark, toggleTheme } = useTheme();
   const token = localStorage.getItem('token');
 
-  // 6 PM auto-cutoff
+  // 6 PM auto-cutoff (skipped if Admin force-started the shift)
+  const [forceShiftDate, setForceShiftDate] = useState(null);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    const fetchProfile = async () => {
+      try {
+        const res = await fetch(`${API_URL}/engineer/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setForceShiftDate(data.force_shift_date || null);
+        }
+      } catch { /* ignore */ }
+    };
+    fetchProfile();
+    const interval = setInterval(fetchProfile, 30_000);
+    return () => clearInterval(interval);
+  }, [token]);
+
   useEffect(() => {
     const check = () => {
-      if (isAfterCutoff()) {
+      if (isAfterCutoff(new Date(), forceShiftDate)) {
         endShift();
         broadcastShiftEnded();
       }
@@ -54,7 +74,7 @@ export default function EngineerLayout({ children }) {
     check();
     const interval = setInterval(check, 60_000);
     return () => clearInterval(interval);
-  }, []);
+  }, [forceShiftDate]);
 
   useEffect(() => {
     const fetchTenant = async () => {
@@ -119,7 +139,7 @@ export default function EngineerLayout({ children }) {
             );
           } catch { /* ignore */ }
         }
-      } catch (err) {}
+      } catch (err) { }
     };
     if (token) fetchTenant();
   }, [token]);
@@ -146,7 +166,7 @@ export default function EngineerLayout({ children }) {
             localStorage.removeItem('avatar');
           }
         }
-      } catch (err) {}
+      } catch (err) { }
     };
     if (token) fetchProfile();
   }, [token]);

@@ -12,7 +12,8 @@ export default function EngineerJobs() {
   const { isDark } = useTheme();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [shiftActive, setShiftActive] = useState(() => isShiftStarted() && !isAfterCutoff());
+  const [forceShiftDate, setForceShiftDate] = useState(null);
+  const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
   const navigate = useNavigate();
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -32,17 +33,38 @@ export default function EngineerJobs() {
   useEffect(() => {
     const onPending = (e) => {
       const id = e.detail;
-      setTickets(prev => prev.filter(t => t.id !== id));
+      setTickets((prev) => prev.filter((t) => t.id !== id));
     };
     window.addEventListener('job-pending', onPending);
     return () => window.removeEventListener('job-pending', onPending);
   }, []);
 
+  // Poll /engineer/me for force-shift override
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await axios.get(`${API_URL}/engineer/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const forced = res.data?.force_shift_date || null;
+        setForceShiftDate(forced);
+        if (forced && isShiftStarted(forced)) setShiftActive(true);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    fetchProfile();
+    const interval = setInterval(fetchProfile, 30000);
+    return () => clearInterval(interval);
+  }, [token, API_URL]);
+
   useEffect(() => {
     if (!shiftActive) { setLoading(false); return undefined; }
     const fetchData = async () => {
       try {
-        const res = await axios.get(`${API_URL}/engineer/tickets/`, { headers: { Authorization: `Bearer ${token}` } });
+        const res = await axios.get(`${API_URL}/engineer/tickets/`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         setTickets(res.data || []);
       } finally {
         setLoading(false);
@@ -51,7 +73,7 @@ export default function EngineerJobs() {
     fetchData();
     const interval = setInterval(fetchData, 5000);
     return () => clearInterval(interval);
-  }, [shiftActive, token]);
+  }, [shiftActive, token, API_URL]);
 
   const handleBeginShift = () => {
     startShift();
@@ -69,7 +91,7 @@ export default function EngineerJobs() {
   };
 
   if (!shiftActive) {
-    const afterCutoff = isAfterCutoff();
+    const afterCutoff = isAfterCutoff(new Date(), forceShiftDate);
     return (
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
         <div className="w-20 h-20 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mb-5">
@@ -100,6 +122,12 @@ export default function EngineerJobs() {
 
   return (
     <div>
+      {forceShiftDate && (
+        <div className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-600 dark:text-emerald-400">
+          <strong>Admin has started your shift.</strong> You can access your jobs now.
+        </div>
+      )}
+
       <div className="mb-4 md:mb-6">
         <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">My Assigned Jobs</h1>
         <p className="text-gray-500 dark:text-gray-400 text-xs md:text-sm mt-1">{tickets.length} open tickets</p>
@@ -113,7 +141,7 @@ export default function EngineerJobs() {
       ) : (
         <div className="h-[calc(100vh-260px)] md:h-[calc(100vh-240px)] overflow-y-auto pr-1">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-            {tickets.map(ticket => (
+            {tickets.map((ticket) => (
               <div
                 key={ticket.id}
                 onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}

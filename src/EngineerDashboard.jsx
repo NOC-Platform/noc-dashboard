@@ -13,20 +13,24 @@ export default function EngineerDashboard() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(new Date());
-  const [shiftActive, setShiftActive] = useState(() => isShiftStarted() && !isAfterCutoff());
+  const [forceShiftDate, setForceShiftDate] = useState(null);
+  const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
   const navigate = useNavigate();
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
+  // Real-time clock + cutoff check (skips if forced)
   useEffect(() => {
     const interval = setInterval(() => {
       const d = new Date();
       setNow(d);
-      if (isAfterCutoff(d) && shiftActive) setShiftActive(false);
+      if (shiftActive && isAfterCutoff(d, forceShiftDate)) {
+        setShiftActive(false);
+      }
     }, 1000);
     return () => clearInterval(interval);
-  }, [shiftActive]);
+  }, [shiftActive, forceShiftDate]);
 
   useEffect(() => {
     const onEnd = () => setShiftActive(false);
@@ -39,30 +43,51 @@ export default function EngineerDashboard() {
     };
   }, []);
 
-  const fetchData = useCallback(async () => {
+  // Fetch profile (always — even if shift inactive) so we can read force_shift_date
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await axios.get(`${API_URL}/engineer/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setProfile(res.data);
+        const forced = res.data?.force_shift_date || null;
+        setForceShiftDate(forced);
+        // If Admin force-shifted us for today, activate the shift automatically
+        if (forced && isShiftStarted(forced)) {
+          setShiftActive(true);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    fetchProfile();
+    const interval = setInterval(fetchProfile, 30000);
+    return () => clearInterval(interval);
+  }, [token, API_URL]);
+
+  const fetchTickets = useCallback(async () => {
     if (!shiftActive) { setLoading(false); return; }
     try {
-      const [ticketsRes, historyRes, profileRes] = await Promise.all([
+      const [ticketsRes, historyRes] = await Promise.all([
         axios.get(`${API_URL}/engineer/tickets/`, { headers: { Authorization: `Bearer ${token}` } }),
         axios.get(`${API_URL}/engineer/tickets/history`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: [] })),
-        axios.get(`${API_URL}/engineer/me`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: null }))
       ]);
       setTickets(ticketsRes.data || []);
       setHistory(historyRes.data || []);
-      setProfile(profileRes.data);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, [shiftActive, token]);
+  }, [shiftActive, token, API_URL]);
 
   useEffect(() => {
-    fetchData();
+    fetchTickets();
     if (!shiftActive) return undefined;
-    const interval = setInterval(fetchData, 5000);
+    const interval = setInterval(fetchTickets, 5000);
     return () => clearInterval(interval);
-  }, [fetchData, shiftActive]);
+  }, [fetchTickets, shiftActive]);
 
   const handleBeginShift = () => {
     startShift();
@@ -96,14 +121,14 @@ export default function EngineerDashboard() {
   };
 
   const firstName = profile?.name?.split(' ')[0] || 'Engineer';
-
-  const resolvedToday = history.filter(t => {
+  const resolvedToday = history.filter((t) => {
     if (!t.resolved_at) return false;
     return new Date(t.resolved_at).toDateString() === now.toDateString();
   }).length;
 
+  // ── Shift gate ──
   if (!shiftActive) {
-    const afterCutoff = isAfterCutoff(now);
+    const afterCutoff = isAfterCutoff(now, forceShiftDate);
     return (
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
         <div className="w-20 h-20 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mb-5">
@@ -134,6 +159,13 @@ export default function EngineerDashboard() {
 
   return (
     <div>
+      {/* Forced-shift banner */}
+      {forceShiftDate && (
+        <div className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-600 dark:text-emerald-400">
+          <strong>Admin has started your shift.</strong> You can access your jobs now.
+        </div>
+      )}
+
       <div className="mb-6 flex flex-col md:flex-row md:justify-between md:items-center gap-3">
         <div>
           <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-white">
@@ -160,27 +192,24 @@ export default function EngineerDashboard() {
           </div>
           <p className="text-2xl font-bold text-gray-900 dark:text-white">{tickets.length}</p>
         </div>
-
         <div className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <div className="flex items-center gap-2 mb-2 text-green-500">
             <CheckCircle size={16} /> <span className="text-xs font-medium">Resolved Today</span>
           </div>
           <p className="text-2xl font-bold text-gray-900 dark:text-white">{resolvedToday}</p>
         </div>
-
         <div className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <div className="flex items-center gap-2 mb-2 text-orange-500">
             <TrendingUp size={16} /> <span className="text-xs font-medium">Total Resolved</span>
           </div>
           <p className="text-2xl font-bold text-gray-900 dark:text-white">{history.length}</p>
         </div>
-
         <div className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shadow-sm">
           <div className="flex items-center gap-2 mb-2 text-red-500">
             <AlertTriangle size={16} /> <span className="text-xs font-medium">SLA Risk</span>
           </div>
           <p className="text-2xl font-bold text-gray-900 dark:text-white">
-            {tickets.filter(t => {
+            {tickets.filter((t) => {
               if (!t.sla_deadline) return false;
               const timeLeft = new Date(t.sla_deadline) - Date.now();
               return timeLeft > 0 && timeLeft < 3600000;
@@ -204,7 +233,7 @@ export default function EngineerDashboard() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {tickets.map(ticket => (
+          {tickets.map((ticket) => (
             <div
               key={ticket.id}
               onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
