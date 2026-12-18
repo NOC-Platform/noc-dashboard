@@ -95,7 +95,7 @@ function JobCard({ ticket, layout, onOpen }) {
     <button onClick={onOpen}
       className={`${card} ${focusRing} group flex w-full overflow-hidden text-left transition hover:border-indigo-400 active:scale-[0.99] dark:hover:border-indigo-500 ${isList ? '' : 'h-full'}`}>
       <span className={`w-1.5 shrink-0 ${bar}`} aria-hidden="true" />
-      <span className={`flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4 ${isList ? 'sm:gap-2' : ''}`}>
+      <span className={`flex min-w-0 flex-1 flex-col gap-2 ${isList ? 'p-3.5 sm:p-5' : 'p-3 sm:gap-2.5 sm:p-4'}`}>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:text-xs ${badge}`}>
             {ticket.severity || 'Warning'}
@@ -110,12 +110,19 @@ function JobCard({ ticket, layout, onOpen }) {
           )}
         </span>
 
-        <span className={`text-sm font-semibold leading-snug sm:text-base ${heading} ${isList ? 'line-clamp-1' : 'line-clamp-2'}`}>
+        <span className={`font-bold leading-snug sm:text-lg ${isList ? 'text-base' : 'text-sm'} ${heading} ${isList ? 'line-clamp-1' : 'line-clamp-2'}`}>
           {ticket.title}
         </span>
-        <span className={`text-sm leading-relaxed ${muted} ${isList ? 'line-clamp-2' : 'line-clamp-3'}`}>
+        <span className={`text-sm leading-relaxed sm:text-base ${muted} ${isList ? 'line-clamp-2' : 'line-clamp-3'}`}>
           {ticket.description || 'No description provided.'}
         </span>
+
+        {!isList && ticket.region && (
+          <span className={`hidden items-center gap-1.5 truncate text-sm sm:flex ${muted}`}>
+            <MapPin size={13} className="shrink-0" />
+            <span className="truncate">{ticket.region}</span>
+          </span>
+        )}
 
         <span className="mt-auto flex items-center justify-between gap-2 pt-1">
           <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -123,7 +130,7 @@ function JobCard({ ticket, layout, onOpen }) {
               {(ticket.status || '').replace(/_/g, ' ')}
             </span>
             {ticket.region && (
-              <span className={`flex min-w-0 items-center gap-1 text-xs ${muted}`}>
+              <span className={`flex min-w-0 items-center gap-1 text-xs ${muted} ${isList ? '' : 'sm:hidden'}`}>
                 <MapPin size={12} className="shrink-0" />
                 <span className="truncate">{ticket.region}</span>
               </span>
@@ -445,17 +452,20 @@ export default function EngineerDashboard() {
 
   /* ---------- dashboard ---------- */
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 pb-24 md:pb-6">
+    <div className="flex w-full flex-col gap-3 pb-24 sm:gap-4 md:pb-6">
       {showWelcome && <WelcomeToast userName={userName} onDismiss={hideWelcome} />}
 
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className={`text-xl font-semibold sm:text-2xl ${heading}`}>My dashboard</h1>
-          <p className={`text-sm ${muted}`}>
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}
+          <h1 className={`text-lg font-bold sm:text-2xl ${heading}`}>My Dashboard</h1>
+          <p className={`text-xs sm:text-sm ${muted}`}>
+            <span className="sm:hidden">
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}
+            </span>
+            <span className="hidden sm:inline">Your assigned jobs and daily workload.</span>
           </p>
         </div>
-        <span className="mt-1 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300">
+        <span className="mt-1 inline-flex items-center gap-2 rounded-full bg-emerald-50 sm:hidden px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300">
           <span className="h-2 w-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />
           On shift
         </span>
@@ -463,13 +473,14 @@ export default function EngineerDashboard() {
 
       <dl className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, Icon, tone }) => (
-          <div key={label} className={`${card} flex items-center gap-3 p-3 sm:p-4`}>
-            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>
-              <Icon size={18} aria-hidden="true" />
+          <div key={label} className={`${card} flex items-center gap-3 p-3 sm:flex-col sm:gap-2 sm:text-center`}>
+            <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-9 sm:w-9 ${tone}`}>
+              <Icon size={16} className="sm:hidden" aria-hidden="true" />
+              <Icon size={18} className="hidden sm:block" aria-hidden="true" />
             </div>
-            <div className="flex min-w-0 flex-col-reverse">
-              <dd className={`text-2xl font-bold leading-tight tabular-nums ${heading}`}>{value}</dd>
-              <dt className={`truncate text-xs font-medium ${muted}`}>{label}</dt>
+            <div className="flex min-w-0 flex-col-reverse sm:items-center sm:gap-2">
+              <dd className={`text-2xl font-extrabold leading-none tracking-tight tabular-nums sm:text-3xl ${heading}`}>{value}</dd>
+              <dt className={`truncate text-[11px] font-medium sm:text-xs ${muted}`}>{label}</dt>
             </div>
           </div>
         ))}
@@ -477,9 +488,9 @@ export default function EngineerDashboard() {
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className={`text-base font-semibold sm:text-lg ${heading}`}>Assigned to you</h2>
+          <h2 className={`text-base font-bold sm:text-lg ${heading}`}>Assigned to you</h2>
           <div className="flex items-center gap-2">
-            {tickets.length > 0 && <ViewToggle value={viewMode} onChange={setViewMode} />}
+            <ViewToggle value={viewMode} onChange={setViewMode} />
             <button onClick={() => navigate('/engineer/jobs')}
               className={`inline-flex min-h-[40px] items-center gap-0.5 rounded-md px-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 ${focusRing}`}>
               View all <ChevronRight size={16} />
