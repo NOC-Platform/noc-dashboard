@@ -93,7 +93,7 @@ function JobCard({ ticket, layout, onOpen }) {
 
   return (
     <button onClick={onOpen}
-      className={`${card} ${focusRing} group flex w-full overflow-hidden text-left transition hover:border-indigo-400 active:scale-[0.99] dark:hover:border-indigo-500 ${isList ? '' : 'h-full'}`}>
+      className={`${card} ${focusRing} group flex w-full overflow-hidden text-left transition hover:border-indigo-400 active:scale-[0.99] dark:hover:border-indigo-500 h-full`}>
       <span className={`w-1.5 shrink-0 ${bar}`} aria-hidden="true" />
       <span className={`flex min-w-0 flex-1 flex-col gap-2 ${isList ? 'p-3.5 sm:p-5' : 'p-3 sm:gap-2.5 sm:p-4'}`}>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -513,7 +513,7 @@ export default function EngineerDashboard() {
             ))}
           </ul>
         ) : (
-          <ul className="flex flex-col gap-2.5 sm:gap-3">
+          <ul className="grid grid-cols-1 gap-2.5 sm:gap-3 md:grid-cols-2">
             {sortedTickets.map((ticket) => (
               <li key={ticket.id}><JobCard ticket={ticket} layout="list" onOpen={open(ticket)} /></li>
             ))}

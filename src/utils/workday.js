@@ -49,3 +49,21 @@ export function broadcastShiftStarted() {
 export function broadcastShiftEnded() {
   window.dispatchEvent(new CustomEvent(SHIFT_EVENT_ENDED));
 }
+
+// ─── Cached shift state (prevents flash on navigation) ───
+const SHIFT_CACHE_KEY = 'eng_shift_active_cached';
+
+export function cacheShiftActive(active) {
+  try {
+    localStorage.setItem(SHIFT_CACHE_KEY, active ? '1' : '0');
+  } catch { /* ignore */ }
+}
+
+export function getCachedShiftActive() {
+  try {
+    const v = localStorage.getItem(SHIFT_CACHE_KEY);
+    if (v === '1') return true;
+    if (v === '0') return false;
+  } catch { /* ignore */ }
+  return null;
+}
