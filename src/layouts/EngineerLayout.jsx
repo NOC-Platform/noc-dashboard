@@ -46,6 +46,7 @@ export default function EngineerLayout({ children }) {
   // 6 PM auto-cutoff (skipped if Admin force-started the shift)
   const [forceShiftDate, setForceShiftDate] = useState(null);
 
+  // 5s poll for force-shift / suspension lockout
   useEffect(() => {
     if (!token) return undefined;
     const fetchProfile = async () => {
@@ -53,14 +54,26 @@ export default function EngineerLayout({ children }) {
         const res = await fetch(`${API_URL}/engineer/me`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (res.status === 403 || res.status === 401) {
+          // Suspended by admin → lock out immediately
+          localStorage.removeItem('token');
+          localStorage.removeItem('user_info_cache');
+          window.location.href = '/';
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
           setForceShiftDate(data.force_shift_date || null);
+          // Also check technician status → if OFFLINE, lockout
+          if ((data.status || '').toLowerCase() === 'offline') {
+            localStorage.removeItem('token');
+            window.location.href = '/';
+          }
         }
       } catch { /* ignore */ }
     };
     fetchProfile();
-    const interval = setInterval(fetchProfile, 30_000);
+    const interval = setInterval(fetchProfile, 5000);
     return () => clearInterval(interval);
   }, [token]);
 

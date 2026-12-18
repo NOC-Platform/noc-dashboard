@@ -1,6 +1,7 @@
 export const KNOWN_ROUTES = [
   { path: '/dashboard', label: 'Dashboard', module: 'dashboard' },
   { path: '/jobs', label: 'Active Jobs', module: 'jobs' },
+  { path: '/updated-jobs', label: 'Updated Jobs', module: 'jobs' },
   { path: '/pending-jobs', label: 'Pending Jobs', module: 'job-archive' },
   { path: '/closed-jobs', label: 'Closed Jobs', module: 'job-archive' },
   { path: '/admin', label: 'Engineers', module: 'engineers' },
@@ -24,6 +25,7 @@ export const KNOWN_ROUTES = [
   // Dispatcher mirrors
   { path: '/dispatcher', label: 'Dashboard', module: 'dashboard' },
   { path: '/dispatcher/jobs', label: 'Active Jobs', module: 'jobs' },
+  { path: '/dispatcher/updated-jobs', label: 'Updated Jobs', module: 'jobs' },
   { path: '/dispatcher/pending-jobs', label: 'Pending Jobs', module: 'job-archive' },
   { path: '/dispatcher/closed-jobs', label: 'Closed Jobs', module: 'job-archive' },
   { path: '/dispatcher/engineers', label: 'Engineers', module: 'engineers' },

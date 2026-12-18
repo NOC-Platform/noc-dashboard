@@ -65,6 +65,7 @@ const getModuleMeta = (t) => ({
 const getRouteMeta = (t) => ({
   '/dashboard': { title: t('dashboard', 'Dashboard'), desc: 'Overview of platform health, metrics, and recent activity.' },
   '/jobs': { title: `Active ${t('jobs', 'Jobs')}`, desc: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
+  '/updated-jobs': { title: 'Updated Jobs', desc: 'Jobs actively being worked by engineers, with live timestamps.' },
   '/pending-jobs': { title: `Pending ${t('jobs', 'Jobs')}`, desc: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
   '/closed-jobs': { title: `Closed ${t('jobs', 'Jobs')}`, desc: `Resolved and archived ${t('jobs', 'jobs')}.` },
   '/admin': { title: t('engineers', 'Engineers'), desc: `Manage field ${t('engineers', 'engineers')}.` },
@@ -220,6 +221,7 @@ const buildNav = (t, access) => {
       {
         name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
           { name: `Active ${t('jobs', 'Jobs')}`, path: '/jobs', description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
+          { name: 'Updated Jobs', path: '/updated-jobs', description: 'Jobs actively being worked by engineers, with live timestamps.' },
         ]
       },
       {
@@ -378,6 +380,7 @@ export default function AdminLayout({ children }) {
     return () => { cancelled = true; };
   }, [token]);
 
+  // 5-second poll for suspension / deactivation lockout
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
@@ -387,10 +390,17 @@ export default function AdminLayout({ children }) {
         const res = await fetch(`${API_URL}/auth/me`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (res.status === 401) return handleLogout();
+        if (res.status === 403 || res.status === 401) {
+          if (!cancelled) handleLogout();
+          return;
+        }
         if (!res.ok || cancelled) return;
         const data = await res.json();
         if (cancelled) return;
+        if (data.is_active === false) {
+          handleLogout();
+          return;
+        }
 
         const next = {
           name: data.full_name || data.email || 'User',
@@ -415,11 +425,13 @@ export default function AdminLayout({ children }) {
     };
 
     loadUser();
+    const interval = setInterval(() => { if (!document.hidden) loadUser(); }, 5000);
     const onProfileUpdated = () => loadUser();
     window.addEventListener('profile-updated', onProfileUpdated);
 
     return () => {
       cancelled = true;
+      clearInterval(interval);
       window.removeEventListener('profile-updated', onProfileUpdated);
     };
   }, [token, handleLogout]);
@@ -430,11 +442,6 @@ export default function AdminLayout({ children }) {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
-  // Nav: strict config. No "always show settings".
-  // Live Map rule: plan-gated, NOT profile-gated.
-  //  - Enterprise tenants ALWAYS see Live Map (auto-enable safety net)
-  //  - Non-Enterprise tenants see Live Map only if explicitly enabled
-  //    in their custom profile (or industry template)
   const nav = useMemo(() => {
     const { modulesConfig, enabledModules, planModules, planTier } = access;
     const hasConfig = modulesConfig.length > 0;
@@ -442,19 +449,16 @@ export default function AdminLayout({ children }) {
 
     return buildNav(t, access)
       .filter((item) => {
-        // ── SPECIAL: Live Map auto-enable for Enterprise ──
         if (item.module === 'map' && isEnterprise) return true;
-        if (!hasConfig) return true; // legacy fallback
+        if (!hasConfig) return true;
         return enabledModules.includes(item.module);
       })
       .filter((item) => {
-        // ── For map, skip plan filter (handled above) ──
         if (item.module === 'map') return true;
         return !planModules || planModules.length === 0 || planModules.includes(item.module);
       });
   }, [access, t]);
 
-  // Whether the "Profile" link in the avatar dropdown is allowed
   const settingsAllowed = useMemo(() => {
     const hasConfig = (access?.modulesConfig?.length ?? 0) > 0;
     if (!hasConfig) return true;

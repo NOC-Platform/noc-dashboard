@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
 import {
   X, Clock, MapPin, User, Wrench, AlertTriangle, ArrowUpRight, UserMinus,
   CheckCircle2, Building, Phone, Mail, FileText, Calendar, Tag, Activity,
   ShieldAlert, Users, ChevronRight, RefreshCw, Search,
 } from 'lucide-react';
+
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
 const TABS = [
   { key: 'overview',   label: 'Overview',   icon: FileText },
@@ -17,10 +20,13 @@ const STATUS_STYLES = {
   open:         'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
   acknowledged: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
   assigned:     'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+  en_route:     'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  on_site:      'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
   in_progress:  'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   pending:      'bg-purple-50 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300',
   resolved:     'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
   closed:       'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+  cancelled:    'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
 };
 
 const PRIORITY_STYLES = {
@@ -30,6 +36,24 @@ const PRIORITY_STYLES = {
   warning:  'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
   info:     'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
   low:      'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+};
+
+const EVENT_LABEL = {
+  CREATED: 'Job created',
+  ACKNOWLEDGED: 'Engineer acknowledged',
+  ASSIGNED: 'Assignment changed',
+  IN_PROGRESS: 'Work started',
+  EN_ROUTE: 'Engineer en route',
+  ON_SITE: 'Engineer arrived on site',
+  PENDING: 'Moved to pending / hold',
+  RESOLVED: 'Job resolved',
+  CANCELLED: 'Job cancelled',
+  CLOSED: 'Job closed',
+  RELEASED: 'Released from pending',
+  ESCALATED: 'Job escalated',
+  SLA_BREACHED: 'SLA breached',
+  COMMENT: 'Comment / note added',
+  DUPLICATE_ALERT: 'Duplicate alert',
 };
 
 const pretty = (s = '') => String(s).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -58,6 +82,10 @@ export default function DispatcherTicketModal({
   onEscalate,
 }) {
   const [tab, setTab] = useState('overview');
+  const [events, setEvents] = useState([]);
+  const [comments, setComments] = useState([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const token = localStorage.getItem('token');
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose?.();
@@ -71,6 +99,35 @@ export default function DispatcherTicketModal({
     return () => { document.body.style.overflow = prev; };
   }, []);
 
+  // Live refresh of full ticket details (events + comments) every 5s while open
+  useEffect(() => {
+    if (!ticket?.id) return undefined;
+    let cancelled = false;
+
+    const load = async () => {
+      setDetailLoading(true);
+      try {
+        const res = await axios.get(`${API_URL}/tickets/${ticket.id}/full`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (cancelled) return;
+        setEvents(res.data.events || []);
+        setComments(res.data.comments || []);
+      } catch (err) {
+        console.error('Failed to load ticket detail:', err);
+      } finally {
+        if (!cancelled) setDetailLoading(false);
+      }
+    };
+
+    load();
+    const id = setInterval(() => { if (!document.hidden) load(); }, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [ticket?.id, token]);
+
   if (!ticket) return null;
 
   const tech = technicians.find((x) => String(x.id) === String(ticket.assigned_technician_id));
@@ -82,7 +139,7 @@ export default function DispatcherTicketModal({
   const priorityClass = PRIORITY_STYLES[priorityKey] || PRIORITY_STYLES.info;
 
   const isAssigned = !!ticket.assigned_technician_id || !!ticket.assigned_team_id;
-  const isClosed = statusKey === 'closed' || statusKey === 'resolved';
+  const isClosed = statusKey === 'closed' || statusKey === 'resolved' || statusKey === 'cancelled';
 
   return (
     <div className="fixed inset-0 z-[90] flex" role="dialog" aria-modal="true" aria-labelledby="ticket-modal-title">
@@ -150,6 +207,11 @@ export default function DispatcherTicketModal({
               >
                 <Icon size={15} />
                 {label}
+                {key === 'updates' && events.length > 0 && (
+                  <span className="ml-1 rounded-full bg-blue-100 px-1.5 text-[11px] font-bold text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+                    {events.length}
+                  </span>
+                )}
                 {active && (
                   <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-t bg-blue-600 dark:bg-blue-400" />
                 )}
@@ -161,7 +223,7 @@ export default function DispatcherTicketModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {tab === 'overview' && <OverviewTab ticket={ticket} tech={tech} team={team} />}
-          {tab === 'updates' && <UpdatesTab ticket={ticket} />}
+          {tab === 'updates' && <UpdatesTab events={events} comments={comments} loading={detailLoading} />}
           {tab === 'assignment' && (
             <AssignmentTab
               ticket={ticket}
@@ -176,7 +238,7 @@ export default function DispatcherTicketModal({
               onUnassign={onUnassign}
             />
           )}
-          {tab === 'timeline' && <TimelineTab ticket={ticket} tech={tech} team={team} />}
+          {tab === 'timeline' && <TimelineTab events={events} ticket={ticket} tech={tech} team={team} />}
         </div>
 
         {/* Footer */}
@@ -265,9 +327,39 @@ function OverviewTab({ ticket, tech, team }) {
   );
 }
 
-function UpdatesTab({ ticket }) {
-  const updates = ticket.updates || ticket.comments || ticket.activity || [];
-  if (!Array.isArray(updates) || updates.length === 0) {
+function UpdatesTab({ events, comments, loading }) {
+  const combined = useMemo(() => {
+    const evs = (events || []).map((e) => ({
+      id: `ev-${e.id}`,
+      type: 'event',
+      event_type: e.event_type,
+      label: EVENT_LABEL[e.event_type] || pretty(e.event_type),
+      actor: e.actor_name || 'System',
+      timestamp: e.timestamp,
+      metadata: e.metadata || {},
+    }));
+    const cms = (comments || []).map((c) => ({
+      id: `cm-${c.id}`,
+      type: 'comment',
+      event_type: 'COMMENT',
+      label: 'Comment added',
+      actor: c.author_name || 'User',
+      timestamp: c.created_at,
+      metadata: { comment: c.comment },
+    }));
+    return [...evs, ...cms].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  }, [events, comments]);
+
+  if (loading && combined.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 py-16 text-center">
+        <RefreshCw size={24} className="animate-spin text-slate-400" />
+        <p className="text-sm text-slate-500 dark:text-slate-400">Loading updates…</p>
+      </div>
+    );
+  }
+
+  if (combined.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 py-16 text-center">
         <Activity size={28} className="text-slate-300 dark:text-slate-600" />
@@ -275,15 +367,45 @@ function UpdatesTab({ ticket }) {
       </div>
     );
   }
+
   return (
     <ul className="space-y-3">
-      {updates.map((u, i) => (
-        <li key={u.id || i} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/60">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-slate-900 dark:text-white">{u.author_name || u.author || 'System'}</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{relative(u.created_at)}</p>
+      {combined.map((item) => (
+        <li
+          key={item.id}
+          className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/60"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                item.type === 'comment'
+                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300'
+                  : 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+              }`}>
+                {item.type === 'comment' ? <FileText size={14} /> : <Activity size={14} />}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.label}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  by <span className="font-medium text-slate-700 dark:text-slate-300">{item.actor}</span>
+                </p>
+                {item.metadata?.comment && (
+                  <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 text-sm text-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
+                    {item.metadata.comment}
+                  </p>
+                )}
+                {item.metadata?.reason_code && (
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+                    Reason: <span className="font-medium">{item.metadata.reason_label || item.metadata.reason_code}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-xs font-medium text-slate-700 dark:text-slate-200">{fmt(item.timestamp)}</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">{relative(item.timestamp)}</p>
+            </div>
           </div>
-          <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300">{u.message || u.text || u.note}</p>
         </li>
       ))}
     </ul>
@@ -299,7 +421,6 @@ function AssignmentTab({
   const q = search.trim().toLowerCase();
 
   const filteredTeams = useMemo(() => {
-    // Exclude suspended teams from the assignable list (but keep the current one visible)
     const assignable = teams.filter(
       (tm) => tm.is_active !== false || String(tm.id) === String(ticket.assigned_team_id)
     );
@@ -313,7 +434,7 @@ function AssignmentTab({
 
   const filteredTechs = useMemo(() => {
     return technicians
-      .filter((x) => (onlyAvailable ? x.status === 'available' : true))
+      .filter((x) => (onlyAvailable ? (x.status || '').toLowerCase() === 'available' : true))
       .filter((x) => {
         if (!q) return true;
         return [x.name, x.email, x.specialty, x.region, x.status]
@@ -323,7 +444,7 @@ function AssignmentTab({
       .slice()
       .sort(
         (a, b) =>
-          Number(b.status === 'available') - Number(a.status === 'available') ||
+          Number((b.status || '').toLowerCase() === 'available') - Number((a.status || '').toLowerCase() === 'available') ||
           String(a.name).localeCompare(String(b.name))
       );
   }, [technicians, q, onlyAvailable]);
@@ -488,7 +609,7 @@ function AssignmentTab({
               <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
                 {filteredTechs.map((x) => {
                   const isCurrent = String(x.id) === String(ticket.assigned_technician_id);
-                  const available = x.status === 'available';
+                  const available = (x.status || '').toLowerCase() === 'available';
                   return (
                     <li key={x.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="flex min-w-0 items-center gap-3">
@@ -529,30 +650,34 @@ function AssignmentTab({
   );
 }
 
-function TimelineTab({ ticket, tech, team }) {
-  const events = [
-    { label: 'Job created', at: ticket.created_at, icon: FileText },
-    ticket.assigned_at && {
-      label: `Assigned to ${team?.name || tech?.name || 'engineer'}`,
-      at: ticket.assigned_at,
-      icon: User,
-    },
-    ticket.pended_at && { label: 'Moved to pending', at: ticket.pended_at, icon: Clock },
-    ticket.resolved_at && { label: 'Resolved', at: ticket.resolved_at, icon: CheckCircle2 },
-    ticket.updated_at && { label: 'Last updated', at: ticket.updated_at, icon: RefreshCw },
-  ].filter(Boolean);
+function TimelineTab({ events, ticket, tech, team }) {
+  const sorted = [...(events || [])].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+  if (sorted.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 py-16 text-center">
+        <Clock size={28} className="text-slate-300 dark:text-slate-600" />
+        <p className="text-sm text-slate-500 dark:text-slate-400">No timeline events yet.</p>
+      </div>
+    );
+  }
 
   return (
     <ol className="relative space-y-4 border-l-2 border-slate-200 pl-5 dark:border-slate-700">
-      {events.map(({ label, at, icon: Icon }, i) => (
-        <li key={i} className="relative">
-          <span className="absolute -left-[27px] flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white dark:border-slate-800">
-            <Icon size={10} />
-          </span>
-          <p className="text-sm font-medium text-slate-900 dark:text-white">{label}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{fmt(at)} · {relative(at)}</p>
-        </li>
-      ))}
+      {sorted.map((ev) => {
+        const label = EVENT_LABEL[ev.event_type] || pretty(ev.event_type);
+        return (
+          <li key={ev.id} className="relative">
+            <span className="absolute -left-[27px] flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white dark:border-slate-800">
+              <CheckCircle2 size={10} />
+            </span>
+            <p className="text-sm font-medium text-slate-900 dark:text-white">{label}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {fmt(ev.timestamp)} · {relative(ev.timestamp)} · {ev.actor_name || 'System'}
+            </p>
+          </li>
+        );
+      })}
     </ol>
   );
 }

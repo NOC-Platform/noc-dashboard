@@ -14,6 +14,7 @@ const ACCESS_CACHE_KEY = 'nav_access_v2';
 const ROUTE_META = {
   '/dispatcher': { title: 'Dashboard', description: 'Live overview of dispatch workload, engineer availability, and SLA risk.' },
   '/dispatcher/jobs': { title: 'Active Jobs', description: 'Open tickets across all regions, ready to assign or track.' },
+  '/dispatcher/updated-jobs': { title: 'Updated Jobs', description: 'Jobs actively being worked by engineers, with live timestamps.' },
   '/dispatcher/pending-jobs': { title: 'Pending Site Jobs', description: 'Incidents awaiting parts, vendor response, or customer action.' },
   '/dispatcher/engineers': { title: 'Engineers', description: 'Manage field engineers, availability, and assignments.' },
   '/dispatcher/closed-jobs': { title: 'Closed Jobs', description: 'Resolved and archived tickets.' },
@@ -34,6 +35,9 @@ export default function DispatcherLayout({ children }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(location.pathname.startsWith('/dispatcher/settings'));
+  const [jobsMenuOpen, setJobsMenuOpen] = useState(
+    location.pathname.startsWith('/dispatcher/jobs') || location.pathname.startsWith('/dispatcher/updated-jobs')
+  );
   const [jobArchiveOpen, setJobArchiveOpen] = useState(
     location.pathname.startsWith('/dispatcher/pending-jobs') || location.pathname.startsWith('/dispatcher/closed-jobs')
   );
@@ -126,14 +130,26 @@ export default function DispatcherLayout({ children }) {
     if (token) fetchTenant();
   }, [token]);
 
+  // 5-second poll for suspension / deactivation lockout
   useEffect(() => {
     const fetchProfile = async () => {
       try {
         const res = await fetch(`${API_URL}/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
+        if (res.status === 403 || res.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user_info_cache');
+          window.location.href = '/';
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
+          if (data.is_active === false) {
+            localStorage.removeItem('token');
+            window.location.href = '/';
+            return;
+          }
           const normalizedRole = (data.role || '').toLowerCase();
           const next = {
             name: data.name || data.full_name || 'User',
@@ -153,9 +169,14 @@ export default function DispatcherLayout({ children }) {
             localStorage.removeItem('avatar');
           }
         }
-      } catch (err) { }
+      } catch (err) { /* ignore */ }
     };
-    if (token) fetchProfile();
+    if (token) {
+      fetchProfile();
+      const interval = setInterval(fetchProfile, 5000);
+      return () => clearInterval(interval);
+    }
+    return undefined;
   }, [token]);
 
   useEffect(() => {
@@ -168,6 +189,10 @@ export default function DispatcherLayout({ children }) {
   const wasInArchiveRef = useRef(
     location.pathname.startsWith('/dispatcher/pending-jobs') ||
     location.pathname.startsWith('/dispatcher/closed-jobs')
+  );
+  const wasInJobsRef = useRef(
+    location.pathname.startsWith('/dispatcher/jobs') ||
+    location.pathname.startsWith('/dispatcher/updated-jobs')
   );
 
   useEffect(() => {
@@ -184,6 +209,14 @@ export default function DispatcherLayout({ children }) {
       setJobArchiveOpen(true);
     }
     wasInArchiveRef.current = inArchive;
+
+    const inJobs =
+      location.pathname.startsWith('/dispatcher/jobs') ||
+      location.pathname.startsWith('/dispatcher/updated-jobs');
+    if (inJobs && !wasInJobsRef.current) {
+      setJobsMenuOpen(true);
+    }
+    wasInJobsRef.current = inJobs;
   }, [location.pathname]);
 
   const handleLogout = useCallback(async () => {
@@ -212,7 +245,18 @@ export default function DispatcherLayout({ children }) {
 
   const allDispatcherNav = useMemo(() => [
     { name: 'Dashboard', path: '/dispatcher', icon: <LayoutDashboard size={20} />, module: 'dashboard' },
-    { name: 'Active Jobs', path: '/dispatcher/jobs', icon: <Wrench size={20} />, module: 'jobs' },
+    {
+      name: 'Active Jobs',
+      icon: <Wrench size={20} />,
+      module: 'jobs',
+      isCollapsible: true,
+      isOpen: jobsMenuOpen,
+      toggle: () => setJobsMenuOpen(v => !v),
+      subItems: [
+        { name: 'Active Jobs', path: '/dispatcher/jobs' },
+        { name: 'Updated Jobs', path: '/dispatcher/updated-jobs' },
+      ],
+    },
     {
       name: 'Job Archive',
       icon: <Archive size={20} />,
@@ -244,12 +288,11 @@ export default function DispatcherLayout({ children }) {
         { name: 'Security & MFA', path: '/dispatcher/settings/security' },
       ],
     },
-  ], [jobArchiveOpen, settingsMenuOpen]);
+  ], [jobsMenuOpen, jobArchiveOpen, settingsMenuOpen]);
 
   const dispatcherNav = useMemo(() => {
     const hasConfig = modulesConfig.length > 0;
 
-    // Extract plan tier from localStorage cache
     let planTier = null;
     try {
       const cached = JSON.parse(localStorage.getItem(ACCESS_CACHE_KEY) || '{}');
@@ -260,9 +303,7 @@ export default function DispatcherLayout({ children }) {
 
     return allDispatcherNav
       .filter((item) => {
-        // ── SPECIAL: Live Map is auto-enabled for Enterprise ──
         if (item.module === 'map' && isEnterprise) return true;
-
         if (!hasConfig) return true;
         return enabledModules.includes(item.module);
       })
@@ -272,7 +313,6 @@ export default function DispatcherLayout({ children }) {
       });
   }, [allDispatcherNav, modulesConfig, enabledModules, planModules]);
 
-  // Hide "Profile" link in the avatar menu when settings is disabled
   const settingsAllowed = useMemo(() => {
     const hasConfig = modulesConfig.length > 0;
     if (!hasConfig) return true;
@@ -333,11 +373,16 @@ export default function DispatcherLayout({ children }) {
                 item.module === 'job-archive' &&
                 (location.pathname.startsWith('/dispatcher/pending-jobs') ||
                   location.pathname.startsWith('/dispatcher/closed-jobs'));
+              const isJobsActive =
+                item.module === 'jobs' && item.isCollapsible &&
+                (location.pathname.startsWith('/dispatcher/jobs') ||
+                  location.pathname.startsWith('/dispatcher/updated-jobs'));
               const isGroup = item.isSettingsDropdown || item.isCollapsible;
               const subItems = item.subItems || [];
               const isGroupActive =
                 isSettingsActive ||
                 isArchiveActive ||
+                isJobsActive ||
                 subItems.some(s => location.pathname === s.path);
 
               if (isGroup) {

@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeContext';
-import { Clock, ChevronRight, CheckCircle, Play } from 'lucide-react';
+import { Clock, ChevronRight, CheckCircle, Play, MapPin } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
   isBeforeStart, isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
@@ -14,13 +14,76 @@ export default function EngineerJobs() {
   const [loading, setLoading] = useState(true);
   const [forceShiftDate, setForceShiftDate] = useState(null);
   const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
+  const [tracking, setTracking] = useState(false);
   const navigate = useNavigate();
+
+  const watchIdRef = useRef(null);
+  const pingTimerRef = useRef(null);
+  const lastPosRef = useRef(null);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
+  const pingServer = async (lat, lng, accuracy) => {
+    if (!token) return;
+    try {
+      await axios.post(
+        `${API_URL}/engineer/location`,
+        { lat, lng, accuracy_m: accuracy, is_tracking: true },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+    } catch { /* silent */ }
+  };
+
+  const startTracking = () => {
+    if (tracking) return;
+    if (!navigator.geolocation) return;
+    setTracking(true);
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        lastPosRef.current = { lat: latitude, lng: longitude, accuracy };
+      },
+      (err) => console.warn('Geo watch error:', err),
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+    );
+    // Send initial ping + periodic pings every 15s
+    const send = () => {
+      const p = lastPosRef.current;
+      if (p) pingServer(p.lat, p.lng, p.accuracy);
+    };
+    send();
+    pingTimerRef.current = setInterval(send, 15000);
+  };
+
+  const stopTracking = async () => {
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    if (pingTimerRef.current) {
+      clearInterval(pingTimerRef.current);
+      pingTimerRef.current = null;
+    }
+    setTracking(false);
+    try {
+      await axios.post(
+        `${API_URL}/engineer/location/stop`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+    } catch { /* silent */ }
+  };
+
   useEffect(() => {
-    const onEnd = () => { setShiftActive(false); setTickets([]); };
+    return () => {
+      if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
+      if (pingTimerRef.current) clearInterval(pingTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onEnd = () => { setShiftActive(false); setTickets([]); stopTracking(); };
     const onStart = () => setShiftActive(true);
     window.addEventListener(SHIFT_EVENT_ENDED, onEnd);
     window.addEventListener(SHIFT_EVENT_STARTED, onStart);
@@ -28,6 +91,7 @@ export default function EngineerJobs() {
       window.removeEventListener(SHIFT_EVENT_ENDED, onEnd);
       window.removeEventListener(SHIFT_EVENT_STARTED, onStart);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -39,7 +103,7 @@ export default function EngineerJobs() {
     return () => window.removeEventListener('job-pending', onPending);
   }, []);
 
-  // Poll /engineer/me for force-shift override
+  // Poll /engineer/me every 5 seconds for force-shift changes
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -48,18 +112,31 @@ export default function EngineerJobs() {
         });
         const forced = res.data?.force_shift_date || null;
         setForceShiftDate(forced);
-        if (forced && isShiftStarted(forced)) setShiftActive(true);
+
+        const forcedToday = forced && isShiftStarted(forced);
+        if (forcedToday) {
+          setShiftActive(true);
+          startTracking();
+        } else if (shiftActive && !forcedToday && !isShiftStarted()) {
+          // Admin force-ended the shift → drop jobs immediately
+          setShiftActive(false);
+          setTickets([]);
+          stopTracking();
+        }
       } catch (err) {
         console.error(err);
       }
     };
     fetchProfile();
-    const interval = setInterval(fetchProfile, 30000);
+    const interval = setInterval(fetchProfile, 5000);
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, API_URL]);
 
   useEffect(() => {
     if (!shiftActive) { setLoading(false); return undefined; }
+    // Start tracking if shift is active and not already tracking
+    if (!tracking) startTracking();
     const fetchData = async () => {
       try {
         const res = await axios.get(`${API_URL}/engineer/tickets/`, {
@@ -73,12 +150,14 @@ export default function EngineerJobs() {
     fetchData();
     const interval = setInterval(fetchData, 5000);
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shiftActive, token, API_URL]);
 
   const handleBeginShift = () => {
     startShift();
     broadcastShiftStarted();
     setShiftActive(true);
+    startTracking();
   };
 
   const getSeverityColor = (severity) => {
@@ -135,6 +214,12 @@ export default function EngineerJobs() {
       {forceShiftDate && (
         <div className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-600 dark:text-emerald-400">
           <strong>Admin has started your shift.</strong> You can access your jobs now.
+        </div>
+      )}
+
+      {tracking && (
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-blue-500/40 bg-blue-500/10 p-3 text-xs text-blue-600 dark:text-blue-400">
+          <MapPin size={14} /> Live location tracking active for your safety.
         </div>
       )}
 

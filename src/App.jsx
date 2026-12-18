@@ -45,6 +45,9 @@ import ModuleGuard from './ModuleGuard';
 import LiveMapPage from './pages/admin/LiveMapPage';
 import DispatcherLiveMapPage from './pages/dispatcher/LiveMapPage';
 
+import UpdatedJobs from './pages/admin/UpdatedJobs';
+import DispatcherUpdatedJobs from './pages/dispatcher/UpdatedJobs';
+
 import IndustryProfiles from './pages/super-admin/IndustryProfiles';
 import CustomIndustryProfiles from './pages/super-admin/CustomIndustryProfiles';
 
@@ -130,6 +133,7 @@ function App() {
             <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
             <Route path="/profile" element={<Navigate to="/settings/profile" replace />} />
             <Route path="/map" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><LiveMapPage /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/updated-jobs" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><UpdatedJobs /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
 
             {/* DISPATCHER ROUTES */}
             <Route path="/dispatcher" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><DispatcherDashboard /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
@@ -146,6 +150,7 @@ function App() {
             <Route path="/dispatcher/settings/profile" element={<RoleRoute allow={['dispatcher']}><DispatcherLayout><ModuleGuard><StaffSettings /></ModuleGuard></DispatcherLayout></RoleRoute>} />
             <Route path="/dispatcher/settings/security" element={<RoleRoute allow={['dispatcher']}><DispatcherLayout><ModuleGuard><StaffSettings /></ModuleGuard></DispatcherLayout></RoleRoute>} />
             <Route path="/dispatcher/map" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><PlanGuard><ModuleGuard><DispatcherLiveMapPage /></ModuleGuard></PlanGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/dispatcher/updated-jobs" element={<RoleRoute allow={['dispatcher']}><MaintenanceGuard><DispatcherLayout><ModuleGuard><DispatcherUpdatedJobs /></ModuleGuard></DispatcherLayout></MaintenanceGuard></RoleRoute>} />
 
             {/* ENGINEER ROUTES */}
             <Route path="/engineer" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><EngineerDashboard /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />

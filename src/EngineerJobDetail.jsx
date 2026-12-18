@@ -39,20 +39,45 @@ export default function EngineerJobDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
-  // Status flow
-  const [panel, setPanel] = useState(null);            // null | 'resolution' | 'cancel' | 'pending'
+  const [panel, setPanel] = useState(null);
   const [selectedStatus, setSelectedStatus] = useState(null);
   const [selectedReason, setSelectedReason] = useState(null);
   const [reasonQuery, setReasonQuery] = useState('');
 
-  // Comment / photos / materials
   const [comment, setComment] = useState('');
-  const [photos, setPhotos] = useState([]);            // [{id, name, dataUrl, size}]
-  const [materials, setMaterials] = useState([]);      // [{name, quantity}]
+  const [photos, setPhotos] = useState([]);
+  const [materials, setMaterials] = useState([]);
   const [originalMaterials, setOriginalMaterials] = useState([]);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
+
+  const getPosition = () => new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+    );
+  });
+
+  const sendLocationPing = async (lat, lng, accuracy, ticketId = null) => {
+    try {
+      await axios.post(
+        `${API_URL}/engineer/location`,
+        {
+          lat,
+          lng,
+          accuracy_m: accuracy,
+          ticket_id: ticketId,
+          is_tracking: true,
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+    } catch (err) {
+      console.warn('Location ping failed:', err);
+    }
+  };
 
   const loadTicket = async () => {
     try {
@@ -61,7 +86,6 @@ export default function EngineerJobDetail() {
       });
       setTicket(res.data.ticket);
       setHistory(res.data.comments || []);
-      // Backend field is `materials_used`, not `materials`
       const existingMaterials = res.data.ticket.materials_used || [];
       setMaterials(existingMaterials.map((m) => ({ ...m })));
       setOriginalMaterials(existingMaterials.map((m) => ({ ...m })));
@@ -93,7 +117,6 @@ export default function EngineerJobDetail() {
     return false;
   }, [panel, selectedReason]);
 
-  // ─── MATERIALS HANDLING ───
   const addMaterial = () => setMaterials((prev) => [...prev, { name: '', quantity: 1 }]);
 
   const updateMaterial = (index, field, value) => {
@@ -110,8 +133,7 @@ export default function EngineerJobDetail() {
     setMaterials((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // ─── STATUS TAP ───
-  const handleStatusTap = (status) => {
+  const handleStatusTap = async (status) => {
     if (submitting) return;
     setError(null);
     setSelectedStatus(status);
@@ -120,12 +142,30 @@ export default function EngineerJobDetail() {
     setComment('');
     setPhotos([]);
 
-    // For resolved / cancel / pending → open reason picker.
-    // For acknowledged / en_route / on_site → submit immediately.
     if (status === 'resolved') setPanel('resolution');
     else if (status === 'cancelled') setPanel('cancel');
     else if (status === 'pending') setPanel('pending');
-    else submitStatus(status);
+    else {
+      // Capture GPS before submitting en_route / on_site / acknowledged
+      let pos = null;
+      if (status === 'en_route' || status === 'on_site') {
+        pos = await getPosition();
+        if (pos) {
+          await sendLocationPing(pos.lat, pos.lng, pos.accuracy, id);
+          // Also send transition with coordinates so tickets table stores lat/lng
+          try {
+            await axios.post(
+              `${API_URL}/tickets/${id}/transition`,
+              { status: status === 'on_site' ? 'on_site' : status, lat: pos.lat, lng: pos.lng },
+              { headers: { Authorization: `Bearer ${token}` } }
+            );
+          } catch (e) {
+            console.warn('Transition with GPS failed, falling through to resolve endpoint:', e);
+          }
+        }
+      }
+      submitStatus(status, pos ? { lat: pos.lat, lng: pos.lng } : {});
+    }
   };
 
   const submitStatus = async (status, extra = {}) => {
@@ -144,7 +184,6 @@ export default function EngineerJobDetail() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      // Pending / cancelled / resolved → drop from engineer's active list
       if (status === 'pending' || status === 'cancelled' || status === 'resolved') {
         window.dispatchEvent(new CustomEvent('job-pending', { detail: id }));
       }
@@ -158,7 +197,7 @@ export default function EngineerJobDetail() {
     }
   };
 
-  const confirmReasonStatus = () => {
+  const confirmReasonStatus = async () => {
     if (!selectedReason) {
       setError('Please select a reason.');
       return;
@@ -179,7 +218,6 @@ export default function EngineerJobDetail() {
       return;
     }
 
-    // Look up the human-readable label from the reason lists
     const allReasons = [...RESOLUTION_REASONS, ...CANCEL_REASONS, ...PENDING_REASONS];
     const reasonObj = allReasons.find((r) => r.code === selectedReason);
 
@@ -189,7 +227,6 @@ export default function EngineerJobDetail() {
     });
   };
 
-  // ─── SAVE MATERIAL CORRECTION (no status change) ───
   const saveMaterialCorrection = async () => {
     setSubmitting(true);
     setError(null);
@@ -257,7 +294,7 @@ export default function EngineerJobDetail() {
         <ArrowLeft size={16} /> Back to Jobs
       </button>
 
-      {/* ═══ TICKET HEADER ═══ */}
+      {/* Ticket Header */}
       <div className="mb-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 md:p-6">
         <div className="mb-3 flex flex-wrap gap-2">
           <span className={`rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${getSeverityColor(ticket.severity)}`}>
@@ -284,7 +321,7 @@ export default function EngineerJobDetail() {
         )}
       </div>
 
-      {/* ═══ STATUS BUTTONS ═══ */}
+      {/* Status Buttons */}
       {!isClosed && (
         <div className="mb-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 md:p-6">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white md:text-base">
@@ -315,7 +352,7 @@ export default function EngineerJobDetail() {
 
       {error && <p className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">{error}</p>}
 
-      {/* ═══ MATERIALS ═══ */}
+      {/* Materials */}
       <div className="mb-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 md:p-6">
         <div className="mb-3 flex items-start justify-between">
           <div>
@@ -387,7 +424,7 @@ export default function EngineerJobDetail() {
         )}
       </div>
 
-      {/* ═══ HISTORY ═══ */}
+      {/* History */}
       <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 md:p-6">
         <h2 className="mb-4 text-sm font-bold text-gray-900 dark:text-white md:text-base">History & Comments</h2>
         {history.length === 0 ? (
@@ -404,7 +441,7 @@ export default function EngineerJobDetail() {
         )}
       </div>
 
-      {/* ═══ REASON PICKER PANEL ═══ */}
+      {/* Reason Picker Panel */}
       {panel && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/60 sm:items-center sm:justify-center">
           <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 dark:bg-gray-800 sm:rounded-2xl">
