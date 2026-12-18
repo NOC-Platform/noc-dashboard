@@ -20,8 +20,23 @@ export default function EngineerDashboard() {
   const token = localStorage.getItem('token');
   const hadForceShiftRef = useRef(false);
 
+  const stopLocalTracking = () => {
+    try { sessionStorage.removeItem('loc_tracking'); } catch { /* ignore */ }
+    if (window.__engWatchId && navigator.geolocation) {
+      navigator.geolocation.clearWatch(window.__engWatchId);
+      window.__engWatchId = null;
+    }
+    // Tell backend to stop tracking
+    if (token) {
+      fetch(`${API_URL}/engineer/location/stop`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+  };
+
   useEffect(() => {
-    const onEnd = () => { setShiftActive(false); setTickets([]); };
+    const onEnd = () => { setShiftActive(false); setTickets([]); stopLocalTracking(); };
     const onStart = () => setShiftActive(true);
     window.addEventListener(SHIFT_EVENT_ENDED, onEnd);
     window.addEventListener(SHIFT_EVENT_STARTED, onStart);
@@ -29,45 +44,87 @@ export default function EngineerDashboard() {
       window.removeEventListener(SHIFT_EVENT_ENDED, onEnd);
       window.removeEventListener(SHIFT_EVENT_STARTED, onStart);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 5-second poll for force-shift / suspension / tracking control
   useEffect(() => {
+    if (!token) return undefined;
+    let cancelled = false;
+
+    const forceLogout = () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user_info_cache');
+      window.location.href = '/';
+    };
+
     const fetchProfile = async () => {
       try {
         const res = await axios.get(`${API_URL}/engineer/me`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        const forced = res.data?.force_shift_date || null;
-        const locked = res.data?.force_shift_locked === true;
-        const shiftActiveFromApi = res.data?.shift_active;
+        if (cancelled) return;
+
+        const data = res.data || {};
+        const forced = data.force_shift_date || null;
+        const locked = data.force_shift_locked === true;
+        const shiftActiveFromApi = data.shift_active;
+        const techStatus = (data.status || '').toLowerCase();
 
         setForceShiftDate(forced);
         setForceLocked(locked);
 
+        // Suspended technician → instant logout
+        if (techStatus === 'offline') {
+          stopLocalTracking();
+          forceLogout();
+          return;
+        }
+
         const forcedToday = forced && isShiftStarted(forced);
 
-        if (forcedToday && !locked) {
-          hadForceShiftRef.current = true;
-          setShiftActive(true);
-        } else if (hadForceShiftRef.current && !forcedToday) {
+        if (locked) {
+          // Admin force-ended the shift → drop jobs immediately & stop tracking
           hadForceShiftRef.current = false;
           setShiftActive(false);
           setTickets([]);
-        } else if (shiftActiveFromApi === false) {
+          stopLocalTracking();
+        } else if (forcedToday) {
+          hadForceShiftRef.current = true;
+          setShiftActive(true);
+        } else if (hadForceShiftRef.current && !forcedToday) {
+          // Force-shift disappeared → end shift
+          hadForceShiftRef.current = false;
           setShiftActive(false);
           setTickets([]);
+          stopLocalTracking();
+        } else if (shiftActiveFromApi === false) {
+          // Backend says shift is not active → clear jobs
+          setShiftActive(false);
+          setTickets([]);
+          stopLocalTracking();
         } else if (shiftActive && !forcedToday && !isShiftStarted()) {
           setShiftActive(false);
           setTickets([]);
+          stopLocalTracking();
         }
       } catch (err) {
-        console.error(err);
+        if (err?.response?.status === 401 || err?.response?.status === 403) {
+          forceLogout();
+        } else {
+          console.error(err);
+        }
       }
     };
+
     fetchProfile();
     const interval = setInterval(fetchProfile, 5000);
-    return () => clearInterval(interval);
-  }, [token, API_URL, shiftActive]);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, API_URL]);
 
   useEffect(() => {
     if (!shiftActive) { setLoading(false); return undefined; }

@@ -40,7 +40,9 @@ const isActive = (e) => (e.status || '').toLowerCase() === 'available';
 
 // On Shift = forced today OR (status available AND current time in shift window)
 const isOnShift = (e) => {
+  if ((e.status || '').toLowerCase() === 'offline') return false;
   if (e.on_shift !== undefined) return e.on_shift === true;
+  if (e.force_shift_locked === true) return false;
   const now = new Date();
   const inWindow = now.getHours() >= 6 && now.getHours() < 18;
   const forcedToday = e.forced_today === true || e.force_shift_date === todayISO();
@@ -73,9 +75,8 @@ function Avatar({ name }) {
 function StatusPill({ status }) {
   const active = (status || '').toLowerCase() === 'available';
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-      active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400'
-    }`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400'
+      }`}>
       <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-red-500'}`} />
       {active ? 'Active' : 'Suspended'}
     </span>
@@ -84,11 +85,10 @@ function StatusPill({ status }) {
 
 function ShiftPill({ onShift }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-      onShift
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${onShift
         ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
         : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
-    }`}>
+      }`}>
       <span className={`h-1.5 w-1.5 rounded-full ${onShift ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
       {onShift ? 'On Shift' : 'Off Shift'}
     </span>
@@ -431,16 +431,19 @@ export default function AdminSettings() {
 
   const rowActions = (eng) => {
     const isForcedToday = isForcedTodayDate(eng.force_shift_date);
+    const isSuspended = (eng.status || '').toLowerCase() === 'offline';
     return (
       <div className="flex justify-end gap-2">
-        <IconButton
-          title={isForcedToday ? `Force-end shift for ${eng.name}` : `Start ${eng.name}'s shift now`}
-          tone={isForcedToday ? 'orange' : 'green'}
-          disabled={busyIds.has(eng.id)}
-          onClick={() => handleForceShift(eng)}
-        >
-          {isForcedToday ? <PowerOff size={16} /> : <Play size={16} />}
-        </IconButton>
+        {!isSuspended && (
+          <IconButton
+            title={isForcedToday ? `Force-end shift for ${eng.name}` : `Start ${eng.name}'s shift now`}
+            tone={isForcedToday ? 'orange' : 'green'}
+            disabled={busyIds.has(eng.id)}
+            onClick={() => handleForceShift(eng)}
+          >
+            {isForcedToday ? <PowerOff size={16} /> : <Play size={16} />}
+          </IconButton>
+        )}
         <IconButton title="Edit" tone="blue" onClick={() => openEditModal(eng)}><Edit size={16} /></IconButton>
         <IconButton
           title={isActive(eng) ? `Suspend ${engineerWord}` : `Activate ${engineerWord}`}
@@ -462,11 +465,10 @@ export default function AdminSettings() {
         <div className="inline-flex w-fit rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
           {STATUS_TABS.map((tab) => (
             <button key={tab.id} onClick={() => setStatusFilter(tab.id)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                statusFilter === tab.id
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${statusFilter === tab.id
                   ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
                   : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-              }`}
+                }`}
             >
               {tab.label} <span className="ml-1 text-xs opacity-60">{tab.count}</span>
             </button>
@@ -503,11 +505,10 @@ export default function AdminSettings() {
 
       {message.text && (
         <div role={message.type === 'error' ? 'alert' : 'status'}
-          className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
-            message.type === 'success'
+          className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm ${message.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400'
               : 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'
-          }`}
+            }`}
         >
           {message.type === 'success' ? <CheckCircle size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
           <span className="flex-1">{message.text}</span>

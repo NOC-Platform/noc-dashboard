@@ -131,23 +131,33 @@ export default function DispatcherLayout({ children }) {
   }, [token]);
 
   // 5-second poll for suspension / deactivation lockout
+  // 5-second poll for suspension / deactivation lockout
   useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) return undefined;
+
+    const forceLogout = () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('tenant_branding');
+      localStorage.removeItem('avatar');
+      localStorage.removeItem('nav_access_v2');
+      localStorage.removeItem('user_info_cache');
+      window.location.href = '/';
+    };
+
     const fetchProfile = async () => {
       try {
         const res = await fetch(`${API_URL}/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        if (res.status === 403 || res.status === 401) {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user_info_cache');
-          window.location.href = '/';
+        if (res.status === 401 || res.status === 403) {
+          forceLogout();
           return;
         }
         if (res.ok) {
           const data = await res.json();
           if (data.is_active === false) {
-            localStorage.removeItem('token');
-            window.location.href = '/';
+            forceLogout();
             return;
           }
           const normalizedRole = (data.role || '').toLowerCase();
@@ -169,15 +179,12 @@ export default function DispatcherLayout({ children }) {
             localStorage.removeItem('avatar');
           }
         }
-      } catch (err) { /* ignore */ }
+      } catch { /* ignore */ }
     };
-    if (token) {
-      fetchProfile();
-      const interval = setInterval(fetchProfile, 5000);
-      return () => clearInterval(interval);
-    }
-    return undefined;
-  }, [token]);
+    fetchProfile();
+    const interval = setInterval(fetchProfile, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const handler = () => setAvatar(localStorage.getItem('avatar'));

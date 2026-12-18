@@ -46,45 +46,72 @@ export default function EngineerLayout({ children }) {
   // 6 PM auto-cutoff (skipped if Admin force-started the shift)
   const [forceShiftDate, setForceShiftDate] = useState(null);
 
-  // 5s poll for force-shift / suspension lockout
   // 5-second poll for force-shift + auto-start tracking
+  // 5-second poll for suspension / force-shift / auto-tracking
   useEffect(() => {
     if (!token) return undefined;
+    let cancelled = false;
+
+    const forceLogout = () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('tenant_branding');
+      localStorage.removeItem('avatar');
+      localStorage.removeItem('nav_access_v2');
+      localStorage.removeItem('user_info_cache');
+      window.location.href = '/';
+    };
+
     const fetchProfile = async () => {
       try {
         const res = await fetch(`${API_URL}/engineer/me`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (cancelled) return;
+
+        // Suspended or unauthorized → instant logout
+        if (res.status === 401 || res.status === 403) {
+          forceLogout();
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
+          const locked = data.force_shift_locked === true;
+          const techStatus = (data.status || '').toLowerCase();
+          const shiftActive = data.shift_active === true;
+
+          // Suspended technician → logout immediately
+          if (techStatus === 'offline' || locked) {
+            forceLogout();
+            return;
+          }
+
           setForceShiftDate(data.force_shift_date || null);
-          const isActive = data.shift_active === true;
-          if (isActive && !sessionStorage.getItem('loc_tracking')) {
-            // Start geolocation tracking within 5s of shift start
+
+          // Start tracking if shift active and not already
+          if (shiftActive && !sessionStorage.getItem('loc_tracking')) {
             if (navigator.geolocation) {
               sessionStorage.setItem('loc_tracking', '1');
-              const watchId = navigator.geolocation.watchPosition(
-                (pos) => {
-                  fetch(`${API_URL}/engineer/location`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                    body: JSON.stringify({
-                      lat: pos.coords.latitude,
-                      lng: pos.coords.longitude,
-                      accuracy_m: pos.coords.accuracy,
-                      is_tracking: true,
-                    }),
-                  }).catch(() => { });
-                },
-                () => { },
-                { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
-              );
+              const send = (pos) => {
+                fetch(`${API_URL}/engineer/location`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    accuracy_m: pos.coords.accuracy,
+                    is_tracking: true,
+                  }),
+                }).catch(() => { });
+              };
+              navigator.geolocation.getCurrentPosition(send, () => { }, { enableHighAccuracy: true, timeout: 5000 });
+              const watchId = navigator.geolocation.watchPosition(send, () => { }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
               window.__engWatchId = watchId;
             }
-          } else if (!isActive && sessionStorage.getItem('loc_tracking')) {
+          } else if (!shiftActive && sessionStorage.getItem('loc_tracking')) {
             sessionStorage.removeItem('loc_tracking');
             if (window.__engWatchId && navigator.geolocation) {
               navigator.geolocation.clearWatch(window.__engWatchId);
+              window.__engWatchId = null;
             }
             fetch(`${API_URL}/engineer/location/stop`, {
               method: 'POST',
@@ -92,11 +119,12 @@ export default function EngineerLayout({ children }) {
             }).catch(() => { });
           }
         }
-      } catch { /* ignore */ }
+      } catch { /* network error — ignore */ }
     };
+
     fetchProfile();
     const interval = setInterval(fetchProfile, 5000);
-    return () => clearInterval(interval);
+    return () => { cancelled = true; clearInterval(interval); };
   }, [token]);
 
   useEffect(() => {
