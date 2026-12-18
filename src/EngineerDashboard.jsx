@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -21,11 +21,12 @@ const heading = 'text-slate-900 dark:text-white';
 const focusRing = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
 
 const SEVERITY = {
-  disaster: { bar: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300' },
-  high: { bar: 'bg-orange-500', badge: 'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300' },
-  average: { bar: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300' },
-  warning: { bar: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300' },
+  disaster: { rank: 0, bar: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300' },
+  high: { rank: 1, bar: 'bg-orange-500', badge: 'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300' },
+  average: { rank: 2, bar: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300' },
+  warning: { rank: 3, bar: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300' },
 };
+const severityOf = (ticket) => SEVERITY[(ticket.severity || '').toLowerCase()] || SEVERITY.warning;
 
 const greeting = (name) => {
   const h = new Date().getHours();
@@ -43,93 +44,88 @@ const timeAgo = (value) => {
   return `${Math.floor(s / 86400)}d ago`;
 };
 
+/** Welcome toast. Keeps its own timer, so parent re-renders (5s polling) can't restart it. */
 function WelcomeToast({ userName, onDismiss }) {
-  const [visible, setVisible] = useState(true);
+  const [leaving, setLeaving] = useState(false);
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+  const close = useCallback(() => setLeaving(true), []);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setVisible(false);
-      setTimeout(() => onDismiss?.(), 400);
-    }, GREETING_DURATION_MS);
+    const timer = setTimeout(close, GREETING_DURATION_MS);
     return () => clearTimeout(timer);
-  }, [onDismiss]);
+  }, [close]);
 
-  if (!visible) return null;
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const timer = setTimeout(() => dismissRef.current?.(), 300);
+    return () => clearTimeout(timer);
+  }, [leaving]);
 
   return (
     <div
-      className="fixed inset-x-0 top-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-500 via-indigo-600 to-violet-600 px-4 py-3 text-white shadow-xl transition-all duration-500 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
       role="status"
       aria-live="polite"
+      className={`fixed inset-x-4 top-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 pr-2 shadow-xl transition-all duration-300 dark:border-slate-700 dark:bg-slate-800 ${
+        leaving ? '-translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
+      }`}
     >
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
         <Sparkles size={18} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-bold">{greeting(userName)}</p>
-        <p className="truncate text-xs text-indigo-100">Have a productive day ahead.</p>
+        <p className={`truncate text-sm font-semibold ${heading}`}>{greeting(userName)}</p>
+        <p className={`truncate text-xs ${muted}`}>Have a productive day ahead.</p>
       </div>
-      <button
-        onClick={() => {
-          setVisible(false);
-          setTimeout(() => onDismiss?.(), 400);
-        }}
-        aria-label="Dismiss greeting"
-        className="rounded-full p-1 text-white/80 hover:bg-white/10 hover:text-white"
-      >
+      <button onClick={close} aria-label="Dismiss greeting"
+        className={`rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-white ${focusRing}`}>
         <X size={16} />
       </button>
     </div>
   );
 }
 
-/** Grid card — 2-col mobile / 4-col desktop */
-function JobCardGrid({ ticket, onOpen }) {
-  const sev = (ticket.severity || '').toLowerCase();
-  const style = SEVERITY[sev] || SEVERITY.warning;
+/** One job card. layout="grid" is a compact tile; layout="list" is a full-width row. */
+function JobCard({ ticket, layout, onOpen }) {
+  const isList = layout === 'list';
+  const { bar, badge } = severityOf(ticket);
   const age = timeAgo(ticket.created_at);
 
   return (
-    <button
-      onClick={onOpen}
-      className={`${card} ${focusRing} group relative flex h-full w-full overflow-hidden text-left transition active:scale-[0.99] hover:border-indigo-400 dark:hover:border-indigo-500`}
-    >
-      <span className={`w-1.5 shrink-0 ${style.bar}`} aria-hidden="true" />
-      <span className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
-        <span className="flex items-center justify-between gap-2">
-          <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:text-xs ${style.badge}`}>
+    <button onClick={onOpen}
+      className={`${card} ${focusRing} group flex w-full overflow-hidden text-left transition hover:border-indigo-400 active:scale-[0.99] dark:hover:border-indigo-500 ${isList ? '' : 'h-full'}`}>
+      <span className={`w-1.5 shrink-0 ${bar}`} aria-hidden="true" />
+      <span className={`flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4 ${isList ? 'sm:gap-2' : ''}`}>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:text-xs ${badge}`}>
             {ticket.severity || 'Warning'}
           </span>
-          {age && (
-            <span className={`flex items-center gap-1 text-xs ${muted}`}>
-              <Clock size={12} /> {age}
+          {ticket.sla_breached && (
+            <span className="flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+              <ShieldAlert size={12} /> SLA risk
             </span>
+          )}
+          {age && (
+            <span className={`ml-auto flex items-center gap-1 text-xs ${muted}`}><Clock size={12} /> {age}</span>
           )}
         </span>
 
-        <span className={`line-clamp-2 text-sm font-bold leading-snug sm:text-lg ${heading}`}>
+        <span className={`text-sm font-semibold leading-snug sm:text-base ${heading} ${isList ? 'line-clamp-1' : 'line-clamp-2'}`}>
           {ticket.title}
         </span>
-
-        <span className={`line-clamp-3 text-sm leading-relaxed sm:text-base ${muted}`}>
+        <span className={`text-sm leading-relaxed ${muted} ${isList ? 'line-clamp-2' : 'line-clamp-3'}`}>
           {ticket.description || 'No description provided.'}
         </span>
 
-        {ticket.region && (
-          <span className={`flex items-center gap-1.5 truncate text-xs sm:text-sm ${muted}`}>
-            <MapPin size={13} className="shrink-0" />
-            <span className="truncate">{ticket.region}</span>
-          </span>
-        )}
-
         <span className="mt-auto flex items-center justify-between gap-2 pt-1">
-          <span className="flex items-center gap-2">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300">
               {(ticket.status || '').replace(/_/g, ' ')}
             </span>
-            {ticket.sla_breached && (
-              <span className="flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                <ShieldAlert size={12} /> SLA
+            {ticket.region && (
+              <span className={`flex min-w-0 items-center gap-1 text-xs ${muted}`}>
+                <MapPin size={12} className="shrink-0" />
+                <span className="truncate">{ticket.region}</span>
               </span>
             )}
           </span>
@@ -140,59 +136,21 @@ function JobCardGrid({ ticket, onOpen }) {
   );
 }
 
-/** List row — full-width single column */
-function JobCardList({ ticket, onOpen }) {
-  const sev = (ticket.severity || '').toLowerCase();
-  const style = SEVERITY[sev] || SEVERITY.warning;
-  const age = timeAgo(ticket.created_at);
-
+function ViewToggle({ value, onChange }) {
+  const options = [['grid', 'Grid view', LayoutGrid], ['list', 'List view', List]];
   return (
-    <button
-      onClick={onOpen}
-      className={`${card} ${focusRing} group relative flex w-full overflow-hidden text-left transition active:scale-[0.995] hover:border-indigo-400 dark:hover:border-indigo-500`}
-    >
-      <span className={`w-1.5 shrink-0 ${style.bar}`} aria-hidden="true" />
-      <span className="flex min-w-0 flex-1 items-center gap-3 p-3.5 sm:gap-4 sm:p-5">
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:text-xs ${style.badge}`}>
-              {ticket.severity || 'Warning'}
-            </span>
-            {age && (
-              <span className={`flex items-center gap-1 text-xs sm:text-sm ${muted}`}>
-                <Clock size={12} /> {age}
-              </span>
-            )}
-            {ticket.sla_breached && (
-              <span className="flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400 sm:text-sm">
-                <ShieldAlert size={12} /> SLA risk
-              </span>
-            )}
-          </span>
-
-          <span className={`line-clamp-1 text-base font-bold sm:text-lg ${heading}`}>
-            {ticket.title}
-          </span>
-
-          <span className={`line-clamp-2 text-sm leading-relaxed sm:text-base ${muted}`}>
-            {ticket.description || 'No description provided.'}
-          </span>
-
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
-            {ticket.region && (
-              <span className={`flex items-center gap-1.5 text-xs sm:text-sm ${muted}`}>
-                <MapPin size={13} className="shrink-0" />
-                {ticket.region}
-              </span>
-            )}
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-              {(ticket.status || '').replace(/_/g, ' ')}
-            </span>
-          </span>
-        </span>
-        <ChevronRight size={20} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden="true" />
-      </span>
-    </button>
+    <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-700" role="group" aria-label="Job view mode">
+      {options.map(([mode, label, Icon]) => (
+        <button key={mode} type="button" onClick={() => onChange(mode)} aria-label={label} aria-pressed={value === mode} title={label}
+          className={`inline-flex h-9 w-9 items-center justify-center rounded-md transition ${focusRing} ${
+            value === mode
+              ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400'
+              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+          }`}>
+          <Icon size={18} />
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -204,12 +162,11 @@ export default function EngineerDashboard() {
   const [forceShiftDate, setForceShiftDate] = useState(null);
   const [forceLocked, setForceLocked] = useState(false);
   const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
-  const [userName, setUserName] = useState('Engineer');
+  const [userName, setUserName] = useState('');
   const [showWelcome, setShowWelcome] = useState(false);
   const [viewMode, setViewMode] = useState(() => {
     try {
-      const saved = localStorage.getItem(VIEW_KEY);
-      return saved === 'list' ? 'list' : 'grid';
+      return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
     } catch { return 'grid'; }
   });
   const navigate = useNavigate();
@@ -225,8 +182,7 @@ export default function EngineerDashboard() {
   useEffect(() => {
     try {
       const key = `${GREETING_SHOWN_KEY}_${new Date().toISOString().slice(0, 10)}`;
-      const alreadyShown = sessionStorage.getItem(key);
-      if (!alreadyShown) {
+      if (!sessionStorage.getItem(key)) {
         setShowWelcome(true);
         sessionStorage.setItem(key, '1');
       }
@@ -236,6 +192,8 @@ export default function EngineerDashboard() {
       if (cached.name) setUserName(cached.name);
     } catch { /* ignore */ }
   }, []);
+
+  const hideWelcome = useCallback(() => setShowWelcome(false), []);
 
   const stopLocalTracking = () => {
     try { sessionStorage.removeItem('loc_tracking'); } catch { /* ignore */ }
@@ -406,6 +364,15 @@ export default function EngineerDashboard() {
     return () => clearInterval(interval);
   }, [shiftActive, token]);
 
+  // Most urgent first: SLA breaches, then severity, then newest
+  const sortedTickets = useMemo(
+    () => [...tickets].sort((a, b) =>
+      (b.sla_breached ? 1 : 0) - (a.sla_breached ? 1 : 0) ||
+      severityOf(a).rank - severityOf(b).rank ||
+      new Date(b.created_at || 0) - new Date(a.created_at || 0)),
+    [tickets]
+  );
+
   const handleBeginShift = () => {
     if (forceLocked) return;
     startShift();
@@ -459,7 +426,7 @@ export default function EngineerDashboard() {
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800 sm:h-24" />)}
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 sm:gap-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />)}
         </div>
         <span className="sr-only">Loading your jobs…</span>
@@ -474,104 +441,70 @@ export default function EngineerDashboard() {
     { label: 'Total resolved', value: totalResolved, Icon: TrendingUp, tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300' },
     { label: 'SLA risk', value: slaRisk, Icon: ShieldAlert, tone: slaRisk ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300' },
   ];
+  const open = (ticket) => () => navigate(`/engineer/jobs/${ticket.id}`);
 
   /* ---------- dashboard ---------- */
   return (
-    <div className="flex w-full flex-col gap-3 pb-24 sm:gap-4 md:pb-6">
-      {showWelcome && (
-        <WelcomeToast userName={userName} onDismiss={() => setShowWelcome(false)} />
-      )}
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 pb-24 md:pb-6">
+      {showWelcome && <WelcomeToast userName={userName} onDismiss={hideWelcome} />}
 
-      {/* Header */}
-      <header className="flex items-center justify-between gap-3">
+      <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className={`text-lg font-bold sm:text-2xl ${heading}`}>My Dashboard</h1>
-          <p className={`text-xs sm:text-sm ${muted}`}>Your assigned jobs and daily workload.</p>
+          <h1 className={`text-xl font-semibold sm:text-2xl ${heading}`}>My dashboard</h1>
+          <p className={`text-sm ${muted}`}>
+            {new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
         </div>
+        <span className="mt-1 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <span className="h-2 w-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden="true" />
+          On shift
+        </span>
       </header>
 
-      {/* Stats — compact, centered */}
       <dl className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, Icon, tone }) => (
-          <div key={label} className={`${card} flex flex-col items-center gap-1.5 p-2.5 text-center sm:gap-2 sm:p-3`}>
-            <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${tone} sm:h-9 sm:w-9`}>
-              <Icon size={16} className="sm:hidden" aria-hidden="true" />
-              <Icon size={18} className="hidden sm:block" aria-hidden="true" />
+          <div key={label} className={`${card} flex items-center gap-3 p-3 sm:p-4`}>
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+              <Icon size={18} aria-hidden="true" />
             </div>
-            <dd className={`text-2xl font-extrabold leading-none tracking-tight tabular-nums sm:text-3xl ${heading}`}>{value}</dd>
-            <dt className={`text-[11px] font-medium sm:text-xs ${muted}`}>{label}</dt>
+            <div className="flex min-w-0 flex-col-reverse">
+              <dd className={`text-2xl font-bold leading-tight tabular-nums ${heading}`}>{value}</dd>
+              <dt className={`truncate text-xs font-medium ${muted}`}>{label}</dt>
+            </div>
           </div>
         ))}
       </dl>
 
-      {/* Tickets with view toggle */}
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className={`text-base font-bold sm:text-lg ${heading}`}>Assigned to you</h2>
-
+          <h2 className={`text-base font-semibold sm:text-lg ${heading}`}>Assigned to you</h2>
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-700" role="group" aria-label="Job view mode">
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                aria-label="Grid view"
-                aria-pressed={viewMode === 'grid'}
-                title="Grid view"
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-md transition ${focusRing} ${
-                  viewMode === 'grid'
-                    ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-                }`}
-              >
-                <LayoutGrid size={18} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                aria-label="List view"
-                aria-pressed={viewMode === 'list'}
-                title="List view"
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-md transition ${focusRing} ${
-                  viewMode === 'list'
-                    ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-                }`}
-              >
-                <List size={18} />
-              </button>
-            </div>
-
-            <button
-              onClick={() => navigate('/engineer/jobs')}
-              className={`inline-flex min-h-[40px] items-center gap-0.5 rounded-md px-2 py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400 ${focusRing}`}
-            >
+            {tickets.length > 0 && <ViewToggle value={viewMode} onChange={setViewMode} />}
+            <button onClick={() => navigate('/engineer/jobs')}
+              className={`inline-flex min-h-[40px] items-center gap-0.5 rounded-md px-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 ${focusRing}`}>
               View all <ChevronRight size={16} />
             </button>
           </div>
         </div>
 
         {tickets.length === 0 ? (
-          <div className={`${card} flex flex-col items-center px-6 py-12 text-center sm:py-14`}>
+          <div className={`${card} flex flex-col items-center px-6 py-14 text-center`}>
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-500 dark:bg-emerald-500/10">
               <CheckCircle size={24} />
             </div>
-            <p className={`text-sm font-medium sm:text-base ${heading}`}>You're all caught up</p>
-            <p className={`mt-1 text-xs sm:text-sm ${muted}`}>No jobs are assigned to you right now.</p>
+            <p className={`font-medium ${heading}`}>You’re all caught up</p>
+            <p className={`mt-1 text-sm ${muted}`}>No jobs are assigned to you right now.</p>
           </div>
         ) : viewMode === 'grid' ? (
           <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-            {tickets.slice(0, 8).map((ticket) => (
-              <li key={ticket.id}>
-                <JobCardGrid ticket={ticket} onOpen={() => navigate(`/engineer/jobs/${ticket.id}`)} />
-              </li>
+            {sortedTickets.slice(0, 8).map((ticket) => (
+              <li key={ticket.id}><JobCard ticket={ticket} layout="grid" onOpen={open(ticket)} /></li>
             ))}
           </ul>
         ) : (
           <ul className="flex flex-col gap-2.5 sm:gap-3">
-            {tickets.map((ticket) => (
-              <li key={ticket.id}>
-                <JobCardList ticket={ticket} onOpen={() => navigate(`/engineer/jobs/${ticket.id}`)} />
-              </li>
+            {sortedTickets.map((ticket) => (
+              <li key={ticket.id}><JobCard ticket={ticket} layout="list" onOpen={open(ticket)} /></li>
             ))}
           </ul>
         )}
