@@ -3,13 +3,14 @@ import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutGrid, List, ListChecks,
-  Loader2, MapPin, Play, ShieldAlert, Sparkles, TrendingUp, X,
+  Loader2, MapPin, Play, ShieldAlert, Sparkles, TrendingUp, X, WifiOff,
 } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
   isBeforeStart, isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
   cacheShiftActive, getCachedShiftActive,
 } from './utils/workday';
+import { useOffline } from './hooks/useOffline';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const GREETING_SHOWN_KEY = 'eng_greeting_shown_at';
@@ -161,7 +162,6 @@ function ViewToggle({ value, onChange }) {
 }
 
 export default function EngineerDashboard() {
-  // Hydrate shift state from cache to prevent false "Begin Shift" flash
   const cachedActive = getCachedShiftActive();
   const initialShiftActive = cachedActive !== null ? cachedActive : isShiftStarted();
 
@@ -179,6 +179,7 @@ export default function EngineerDashboard() {
     try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
   });
   const navigate = useNavigate();
+  const { isOffline } = useOffline();
 
   const token = localStorage.getItem('token');
   const hadForceShiftRef = useRef(false);
@@ -353,7 +354,7 @@ export default function EngineerDashboard() {
   );
 
   const handleBeginShift = () => {
-    if (forceLocked) return;
+    if (forceLocked || isOffline) return;
     startShift();
     broadcastShiftStarted();
     setShiftActive(true);
@@ -396,12 +397,18 @@ export default function EngineerDashboard() {
         </div>
         <h1 className={`text-2xl font-semibold ${heading}`}>{headline}</h1>
         <p className={`mb-8 mt-2 text-sm leading-relaxed ${muted}`}>{body}</p>
-        {canBegin && (
+        {canBegin && !isOffline && (
           <button onClick={handleBeginShift}
             className={`w-full rounded-2xl py-4 text-base font-semibold text-white shadow-lg transition active:scale-[0.98] ${focusRing}`}
             style={{ backgroundColor: 'var(--tenant-primary)' }}>
             Begin shift
           </button>
+        )}
+        {canBegin && isOffline && (
+          <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+            <WifiOff size={14} className="mt-0.5 shrink-0" />
+            <span>You're offline. Reconnect to the internet to begin your shift.</span>
+          </div>
         )}
       </div>
     );
@@ -482,7 +489,7 @@ export default function EngineerDashboard() {
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-500 dark:bg-emerald-500/10">
               <CheckCircle size={24} />
             </div>
-            <p className={`font-medium ${heading}`}>You’re all caught up</p>
+            <p className={`font-medium ${heading}`}>You're all caught up</p>
             <p className={`mt-1 text-sm ${muted}`}>No jobs are assigned to you right now.</p>
           </div>
         ) : viewMode === 'grid' ? (

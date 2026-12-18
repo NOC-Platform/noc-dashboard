@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun, Key, AlertTriangle } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun, Key, AlertTriangle, WifiOff } from 'lucide-react';
 
 const ROLE_HOME = {
   admin: '/dashboard',
@@ -32,13 +32,23 @@ export default function Login() {
   const [maintenance, setMaintenance] = useState(null);
   const [checkingMaintenance, setCheckingMaintenance] = useState(true);
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
+  const [isOffline, setIsOffline] = useState(() => (typeof navigator !== 'undefined' ? !navigator.onLine : false));
   const navigate = useNavigate();
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
   useEffect(() => {
-    if (TENANT_ID) localStorage.setItem('last_tenant_id', TENANT_ID);
-  }, [TENANT_ID]);
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => { if (TENANT_ID) localStorage.setItem('last_tenant_id', TENANT_ID); }, [TENANT_ID]);
 
   useEffect(() => {
     if (isDark) { document.documentElement.classList.add('dark'); localStorage.setItem('theme', 'dark'); }
@@ -98,7 +108,6 @@ export default function Login() {
         } catch (e) { console.error(e); }
       }
 
-      // First-login flow: redirect to set-password page
       if (FIRST_LOGIN) {
         localStorage.setItem('first_login_email', PREFILLED_EMAIL || email);
         localStorage.setItem('first_login_tenant', TENANT_ID || '');
@@ -106,7 +115,6 @@ export default function Login() {
         return;
       }
 
-      // Canonical role normalization and cache prime
       const rawRole = meRes.data.role || '';
       const normalizedRole = normalizeFrontendRole(rawRole);
       const fullName = meRes.data.full_name || meRes.data.name || email.split('@')[0];
@@ -129,6 +137,7 @@ export default function Login() {
       }
       if (err.response?.status === 403) setError(err.response.data.detail || 'Your account has been suspended.');
       else if (err.response?.status === 401) setError(err.response?.data?.detail || 'Incorrect email or password.');
+      else if (!err.response) setError('Cannot reach server. Check your internet connection and try again.');
       else setError('Login failed. Please try again.');
       setLoading(false);
     }
@@ -267,6 +276,16 @@ export default function Login() {
             </p>
           </div>
 
+          {isOffline && !mfaRequired && (
+            <div className={`mb-5 p-3 rounded-lg border flex items-start gap-2 ${isDark ? 'bg-amber-900/20 border-amber-500/40 text-amber-300' : 'bg-amber-50 border-amber-300 text-amber-800'}`}>
+              <WifiOff size={16} className="shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-bold">You're offline</p>
+                <p className="text-xs mt-0.5">Check your internet connection. You can still sign in once reconnected.</p>
+              </div>
+            </div>
+          )}
+
           {FIRST_LOGIN && !mfaRequired && (
             <div className={`mb-5 p-3 rounded-lg border flex items-start gap-2 ${isDark ? 'bg-blue-900/20 border-blue-500/40 text-blue-300' : 'bg-blue-50 border-blue-300 text-blue-700'
               }`}>
@@ -366,7 +385,7 @@ export default function Login() {
             )}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || isOffline}
               className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20"
             >
               {loading ? (

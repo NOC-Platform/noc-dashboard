@@ -11,6 +11,8 @@ import {
   isAfterCutoff, endShift, broadcastShiftEnded,
   cacheShiftActive,
 } from '../utils/workday';
+import { useOffline } from '../hooks/useOffline';
+import OfflineBanner from '../components/OfflineBanner';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const ACCESS_CACHE_KEY = 'nav_access_v2';
@@ -49,6 +51,7 @@ export default function EngineerLayout({ children }) {
 
   const { isDark, toggleTheme } = useTheme();
   const token = localStorage.getItem('token');
+  const { isOffline, browserOffline, retryCheck } = useOffline();
 
   // 6 PM auto-cutoff (skipped if Admin force-started the shift)
   const [forceShiftDate, setForceShiftDate] = useState(null);
@@ -81,7 +84,7 @@ export default function EngineerLayout({ children }) {
     };
 
     const startTracking = () => {
-      if (window.__engWatchId) return; // already tracking
+      if (window.__engWatchId) return;
       if (!navigator.geolocation) return;
       try { sessionStorage.setItem('loc_tracking', '1'); } catch { /* ignore */ }
 
@@ -98,7 +101,6 @@ export default function EngineerLayout({ children }) {
         }).catch(() => { });
       };
 
-      // Fire immediately — location appears within 10s
       navigator.geolocation.getCurrentPosition(
         send, () => { }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
       );
@@ -124,10 +126,8 @@ export default function EngineerLayout({ children }) {
           const techStatus = (data.status || '').toLowerCase();
           const shiftActive = data.shift_active === true;
 
-          // ─── Hydration cache sync ───
           cacheShiftActive(shiftActive && !locked);
 
-          // Suspended → logout
           if (techStatus === 'offline') {
             stopTracking();
             forceLogout();
@@ -137,13 +137,10 @@ export default function EngineerLayout({ children }) {
           setForceShiftDate(data.force_shift_date || null);
 
           if (locked) {
-            // Force-end → stop tracking, do NOT log out
             stopTracking();
           } else if (shiftActive) {
-            // Shift active (auto or forced) → ensure tracking starts within 10s
             startTracking();
           } else {
-            // Shift ended (past cutoff, no force)
             stopTracking();
           }
         }
@@ -396,6 +393,8 @@ export default function EngineerLayout({ children }) {
 
   return (
     <div className="h-screen flex overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-white">
+      <OfflineBanner isOffline={isOffline} browserOffline={browserOffline} onRetry={retryCheck} />
+
       {sidebarOpen && (
         <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
       )}
@@ -540,7 +539,7 @@ export default function EngineerLayout({ children }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6 overflow-y-auto bg-slate-100 dark:bg-slate-900 pb-24 md:pb-6">
+        <main className={`flex-1 p-4 md:p-6 overflow-y-auto bg-slate-100 dark:bg-slate-900 md:pb-6 ${isOffline ? 'pt-16 pb-28' : 'pb-24'}`}>
           {children}
         </main>
 
