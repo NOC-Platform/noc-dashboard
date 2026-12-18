@@ -1,13 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, CheckCircle, ChevronRight, Clock, ListChecks, Play, ShieldAlert, TrendingUp } from 'lucide-react';
+import {
+  AlertTriangle, CheckCircle, ChevronRight, Clock, ListChecks,
+  Play, ShieldAlert, TrendingUp, MapPin, Sparkles,
+} from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
   isBeforeStart, isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
 } from './utils/workday';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const GREETING_SHOWN_KEY = 'eng_greeting_shown_at';
+const GREETING_DURATION_MS = 10_000;
 
 const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800';
 const muted = 'text-slate-500 dark:text-slate-400';
@@ -21,9 +26,11 @@ const SEVERITY = {
   warning: { bar: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300' },
 };
 
-const greeting = () => {
+const greeting = (name) => {
   const h = new Date().getHours();
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const salutation = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const firstName = (name || '').trim().split(' ')[0] || '';
+  return firstName ? `${salutation}, ${firstName}` : salutation;
 };
 
 const timeAgo = (value) => {
@@ -42,11 +49,65 @@ function LiveClock() {
     return () => clearInterval(id);
   }, []);
   return (
-    <div className="sm:text-right">
-      <p className={`text-xs ${muted}`}>
-        {now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-      </p>
-      <p className={`text-2xl font-semibold tabular-nums ${heading}`}>{now.toLocaleTimeString('en-US', { hour12: false })}</p>
+    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm dark:border-slate-700 dark:bg-slate-800">
+      <Clock size={14} className="text-slate-400" />
+      <div className="flex flex-col leading-tight">
+        <span className={`text-[10px] font-medium uppercase tracking-wide ${muted}`}>
+          {now.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}
+        </span>
+        <span className={`text-sm font-semibold tabular-nums ${heading}`}>
+          {now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Greeting banner that displays for 10 seconds after a fresh login.
+ * Persists "shown" state in sessionStorage so it only appears once per session.
+ */
+function WelcomeBanner({ userName, onDismiss }) {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setVisible(false);
+      // Let parent know after fade animation
+      setTimeout(() => onDismiss?.(), 400);
+    }, GREETING_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [onDismiss]);
+
+  if (!visible) return null;
+
+  const initials = (userName || 'E').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'E';
+
+  return (
+    <div
+      className={`relative overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 p-5 text-white shadow-lg transition-all duration-500 ${
+        visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
+      }`}
+      role="status"
+      aria-live="polite"
+    >
+      <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
+      <div className="pointer-events-none absolute -bottom-10 -left-6 h-28 w-28 rounded-full bg-white/10" />
+
+      <div className="relative flex items-center gap-4">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/20 text-xl font-bold backdrop-blur-sm ring-2 ring-white/40">
+          {initials}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-indigo-100">
+            <Sparkles size={13} /> Welcome back
+          </p>
+          <h2 className="mt-1 truncate text-xl font-bold sm:text-2xl">
+            {greeting(userName)}
+          </h2>
+          <p className="mt-0.5 text-sm text-indigo-100">Have a productive day ahead.</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -59,12 +120,30 @@ export default function EngineerDashboard() {
   const [forceShiftDate, setForceShiftDate] = useState(null);
   const [forceLocked, setForceLocked] = useState(false);
   const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
-  const [showAdminNotice, setShowAdminNotice] = useState(false);
+  const [userName, setUserName] = useState('Engineer');
+  const [showWelcome, setShowWelcome] = useState(false);
   const navigate = useNavigate();
 
   const token = localStorage.getItem('token');
   const hadForceShiftRef = useRef(false);
   const trackingStartedRef = useRef(false);
+
+  // ─── First-login greeting logic ───
+  useEffect(() => {
+    try {
+      const key = `${GREETING_SHOWN_KEY}_${new Date().toISOString().slice(0, 10)}`;
+      const alreadyShown = sessionStorage.getItem(key);
+      if (!alreadyShown) {
+        setShowWelcome(true);
+        sessionStorage.setItem(key, '1');
+      }
+    } catch { /* ignore */ }
+    // Try to hydrate name from cache immediately
+    try {
+      const cached = JSON.parse(localStorage.getItem('user_info_cache') || '{}');
+      if (cached.name) setUserName(cached.name);
+    } catch { /* ignore */ }
+  }, []);
 
   const stopLocalTracking = () => {
     try { sessionStorage.removeItem('loc_tracking'); } catch { /* ignore */ }
@@ -100,7 +179,6 @@ export default function EngineerDashboard() {
       }).catch(() => {});
     };
 
-    // Fire immediately — within 10s the location will be posted
     navigator.geolocation.getCurrentPosition(
       send,
       (err) => console.warn('Geo initial error:', err),
@@ -151,10 +229,11 @@ export default function EngineerDashboard() {
         const shiftActiveFromApi = data.shift_active;
         const techStatus = (data.status || '').toLowerCase();
 
+        if (data.name) setUserName(data.name);
+
         setForceShiftDate(forced);
         setForceLocked(locked);
 
-        // Suspended → logout (this is the ONLY case we log out)
         if (techStatus === 'offline') {
           stopLocalTracking();
           forceLogout();
@@ -164,13 +243,11 @@ export default function EngineerDashboard() {
         const forcedToday = forced && isShiftStarted(forced);
 
         if (locked) {
-          // Force-end: clear jobs, stop tracking, do NOT log out
           hadForceShiftRef.current = false;
           setShiftActive(false);
           setTickets([]);
           stopLocalTracking();
         } else if (forcedToday) {
-          // Force-start or auto-shift → start tracking within 5s
           hadForceShiftRef.current = true;
           setShiftActive(true);
           startLocalTracking();
@@ -180,7 +257,6 @@ export default function EngineerDashboard() {
           setTickets([]);
           stopLocalTracking();
         } else if (shiftActiveFromApi === true) {
-          // Backend says active → start tracking if not yet
           setShiftActive(true);
           startLocalTracking();
         } else if (shiftActiveFromApi === false) {
@@ -239,14 +315,6 @@ export default function EngineerDashboard() {
     return () => clearInterval(interval);
   }, [shiftActive, token]);
 
-  // Show the admin-started notice for 7 seconds, then hide it
-  useEffect(() => {
-    if (!forceShiftDate) { setShowAdminNotice(false); return undefined; }
-    setShowAdminNotice(true);
-    const id = setTimeout(() => setShowAdminNotice(false), 7000);
-    return () => clearTimeout(id);
-  }, [forceShiftDate]);
-
   const handleBeginShift = () => {
     if (forceLocked) return;
     startShift();
@@ -274,7 +342,7 @@ export default function EngineerDashboard() {
       : 'Start your workday to see your assigned jobs. Your location is shared while your shift is active.';
 
     return (
-      <div className="mx-auto flex min-h-[70vh] max-w-sm flex-col items-center justify-center px-2 text-center">
+      <div className="mx-auto flex min-h-[70vh] max-w-sm flex-col items-center justify-center px-4 text-center">
         <div className={`mb-6 flex h-20 w-20 items-center justify-center rounded-full ${
           forceLocked ? 'bg-orange-50 text-orange-500 dark:bg-orange-500/10' : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300'
         }`}>
@@ -296,8 +364,8 @@ export default function EngineerDashboard() {
   /* ---------- loading ---------- */
   if (loading) {
     return (
-      <div className="flex flex-col gap-4" aria-busy="true">
-        <div className="h-14 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+      <div className="mx-auto flex max-w-5xl flex-col gap-4 pb-24" aria-busy="true">
+        <div className="h-24 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />)}
         </div>
@@ -317,31 +385,37 @@ export default function EngineerDashboard() {
 
   /* ---------- dashboard ---------- */
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      {showAdminNotice && (
-        <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-          <CheckCircle size={16} className="shrink-0" />
+    <div className="mx-auto flex max-w-5xl flex-col gap-4 pb-24 md:pb-6">
+      {showWelcome && (
+        <WelcomeBanner userName={userName} onDismiss={() => setShowWelcome(false)} />
+      )}
+
+      {forceShiftDate && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <MapPin size={16} className="shrink-0" />
           <span><strong>Your admin started your shift.</strong> Your jobs are ready.</span>
         </div>
       )}
 
-      <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className={`text-2xl font-semibold ${heading}`}>{greeting()}</h1>
-          <p className={`text-sm ${muted}`}>Here’s your workload for today.</p>
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className={`truncate text-xl font-semibold sm:text-2xl ${heading}`}>
+            {greeting(userName)}
+          </h1>
+          <p className={`truncate text-xs sm:text-sm ${muted}`}>Here's your workload for today.</p>
         </div>
         <LiveClock />
       </header>
 
-      <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, Icon, tone }) => (
-          <div key={label} className={`${card} flex items-center gap-3 px-3 py-2.5`}>
-            <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tone}`}>
-              <Icon size={16} aria-hidden="true" />
+          <div key={label} className={`${card} flex flex-col gap-3 p-4`}>
+            <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}>
+              <Icon size={18} aria-hidden="true" />
             </div>
-            <div className="min-w-0">
-              <dd className={`text-xl font-semibold leading-tight tabular-nums ${heading}`}>{value}</dd>
-              <dt className={`truncate text-[11px] font-medium ${muted}`}>{label}</dt>
+            <div>
+              <dd className={`text-2xl font-semibold tabular-nums sm:text-3xl ${heading}`}>{value}</dd>
+              <dt className={`text-xs font-medium ${muted}`}>{label}</dt>
             </div>
           </div>
         ))}
@@ -349,9 +423,9 @@ export default function EngineerDashboard() {
 
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className={`text-lg font-semibold ${heading}`}>Assigned to you</h2>
+          <h2 className={`text-base font-semibold sm:text-lg ${heading}`}>Assigned to you</h2>
           <button onClick={() => navigate('/engineer/jobs')}
-            className={`inline-flex items-center gap-0.5 rounded-md px-1 py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400 ${focusRing}`}>
+            className={`inline-flex min-h-[40px] items-center gap-0.5 rounded-md px-2 py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400 ${focusRing}`}>
             View all <ChevronRight size={16} />
           </button>
         </div>
@@ -361,7 +435,7 @@ export default function EngineerDashboard() {
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-500 dark:bg-emerald-500/10">
               <CheckCircle size={24} />
             </div>
-            <p className={`font-medium ${heading}`}>You’re all caught up</p>
+            <p className={`font-medium ${heading}`}>You're all caught up</p>
             <p className={`mt-1 text-sm ${muted}`}>No jobs are assigned to you right now.</p>
           </div>
         ) : (
@@ -387,7 +461,7 @@ export default function EngineerDashboard() {
                       <span className={`truncate font-semibold ${heading}`}>{ticket.title}</span>
                       <span className={`line-clamp-2 text-sm ${muted}`}>{ticket.description}</span>
                       <span className="flex items-center justify-between">
-                        <span className="flex items-center gap-2">
+                        <span className="flex flex-wrap items-center gap-2">
                           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                             {(ticket.status || '').replace(/_/g, ' ')}
                           </span>
@@ -397,7 +471,7 @@ export default function EngineerDashboard() {
                             </span>
                           )}
                         </span>
-                        <ChevronRight size={18} className="text-slate-400 transition group-hover:translate-x-0.5" aria-hidden="true" />
+                        <ChevronRight size={18} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden="true" />
                       </span>
                     </span>
                   </button>
