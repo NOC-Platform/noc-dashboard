@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LogOut, Moon, Sun, UserCircle, Menu, X,
   History, TrendingUp, Home, ListTodo, AlertTriangle, Settings, ChevronDown, ShieldOff,
+  Search, ClipboardList, Leaf,
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
@@ -22,6 +23,9 @@ const ROUTE_META = {
   '/engineer/profile': { title: 'Profile', description: 'Your personal details and account preferences.' },
   '/engineer/settings/profile': { title: 'Profile & Branding', description: 'Manage your personal details.' },
   '/engineer/settings/security': { title: 'Security & MFA', description: 'Manage security settings and multi-factor authentication.' },
+  '/engineer/sdfa': { title: 'SDFA Access', description: 'Search and manage subscribers.' },
+  '/engineer/data-capture': { title: 'Data Capture', description: 'Capture new customer details.' },
+  '/engineer/green': { title: 'Project Green', description: 'Customer prospect leads.' },
 };
 
 export default function EngineerLayout({ children }) {
@@ -73,7 +77,7 @@ export default function EngineerLayout({ children }) {
       fetch(`${API_URL}/engineer/location/stop`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
-      }).catch(() => {});
+      }).catch(() => { });
     };
 
     const startTracking = () => {
@@ -91,15 +95,15 @@ export default function EngineerLayout({ children }) {
             accuracy_m: pos.coords.accuracy,
             is_tracking: true,
           }),
-        }).catch(() => {});
+        }).catch(() => { });
       };
 
       // Fire immediately — location appears within 10s
       navigator.geolocation.getCurrentPosition(
-        send, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+        send, () => { }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
       );
       window.__engWatchId = navigator.geolocation.watchPosition(
-        send, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+        send, () => { }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
       );
     };
 
@@ -167,7 +171,7 @@ export default function EngineerLayout({ children }) {
           fetch(`${API_URL}/engineer/location/stop`, {
             method: 'POST',
             headers: { Authorization: `Bearer ${token}` },
-          }).catch(() => {});
+          }).catch(() => { });
         }
       }
     };
@@ -321,6 +325,9 @@ export default function EngineerLayout({ children }) {
     { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} />, module: 'jobs' },
     { name: 'History', path: '/engineer/history', icon: <History size={20} />, module: 'job-archive' },
     { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} />, module: 'performance' },
+    { name: 'SDFA Access', path: '/engineer/sdfa', icon: <Search size={20} />, module: 'sdfa' },
+    { name: 'Data Capture', path: '/engineer/data-capture', icon: <ClipboardList size={20} />, module: 'data-capture' },
+    { name: 'Project Green', path: '/engineer/green', icon: <Leaf size={20} />, module: 'green' },
     {
       name: 'Settings',
       icon: <Settings size={20} />,

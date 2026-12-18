@@ -47,6 +47,11 @@ export const KNOWN_ROUTES = [
   { path: '/engineer/profile', label: 'Profile', module: 'settings' },
   { path: '/engineer/settings/profile', label: 'Profile', module: 'settings' },
   { path: '/engineer/settings/security', label: 'Security & MFA', module: 'settings' },
+
+  // ─── NEW ENGINEER TOOLS (each optional via Super Admin) ───
+  { path: '/engineer/sdfa', label: 'SDFA Access', module: 'sdfa' },
+  { path: '/engineer/data-capture', label: 'Data Capture', module: 'data-capture' },
+  { path: '/engineer/green', label: 'Project Green', module: 'green' },
 ];
 
 export const GROUP_MODULES = {

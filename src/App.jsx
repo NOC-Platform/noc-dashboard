@@ -44,6 +44,9 @@ import RoleRoute from './RoleRoute';
 import ModuleGuard from './ModuleGuard';
 import LiveMapPage from './pages/admin/LiveMapPage';
 import DispatcherLiveMapPage from './pages/dispatcher/LiveMapPage';
+import SdfaAccess from './pages/engineer/SdfaAccess';
+import DataCapture from './pages/engineer/DataCapture';
+import ProjectGreen from './pages/engineer/ProjectGreen';
 
 import UpdatedJobs from './pages/admin/UpdatedJobs';
 import DispatcherUpdatedJobs from './pages/dispatcher/UpdatedJobs';
@@ -171,6 +174,10 @@ function App() {
             <Route path="/performance/general" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><EngineerPerformanceAdmin /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
             <Route path="/performance/engineers" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><EngineerKPI /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
             <Route path="/performance/teams" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><PlanGuard><ModuleGuard><TeamKPI /></ModuleGuard></PlanGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
+
+            <Route path="/engineer/sdfa" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><SdfaAccess /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/engineer/data-capture" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><DataCapture /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
+            <Route path="/engineer/green" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><ProjectGreen /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
 
             {/* Keep the old /performance route as an alias for the general page */}
             <Route path="/performance" element={<Navigate to="/performance/general" replace />} />

@@ -21,6 +21,9 @@ const BASE_MODULES = [
   { key: 'logs', label: 'System Logs', defaultDesc: 'View system audit logs and events.' },
   { key: 'support', label: 'Support', defaultDesc: 'Manage support tickets and requests.' },
   { key: 'settings', label: 'Settings', defaultDesc: 'Configure account and platform settings.' },
+  { key: 'sdfa', label: 'SDFA Access', defaultDesc: 'Search and manage subscriber accounts.' },
+  { key: 'data-capture', label: 'Data Capture', defaultDesc: 'Capture new customer details in the field.' },
+  { key: 'green', label: 'Project Green', defaultDesc: 'Customer prospect leads.' },
 ];
 
 const ROUTE_META = {

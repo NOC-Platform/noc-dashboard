@@ -35,6 +35,9 @@ const ALL_MODULES = [
   { key: 'logs', label: 'System Logs' },
   { key: 'support', label: 'Support' },
   { key: 'settings', label: 'Settings' },
+  { key: 'sdfa', label: 'SDFA Access (Engineer)' },
+  { key: 'data-capture', label: 'Data Capture (Engineer)' },
+  { key: 'green', label: 'Project Green (Engineer)' },
 ];
 
 const TERMS = [
