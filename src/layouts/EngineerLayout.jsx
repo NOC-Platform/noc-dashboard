@@ -325,6 +325,7 @@ export default function EngineerLayout({ children }) {
     { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} />, module: 'jobs' },
     { name: 'History', path: '/engineer/history', icon: <History size={20} />, module: 'job-archive' },
     { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} />, module: 'performance' },
+    // ─── NEW Engineer tools ───
     { name: 'SDFA Access', path: '/engineer/sdfa', icon: <Search size={20} />, module: 'sdfa' },
     { name: 'Data Capture', path: '/engineer/data-capture', icon: <ClipboardList size={20} />, module: 'data-capture' },
     { name: 'Project Green', path: '/engineer/green', icon: <Leaf size={20} />, module: 'green' },
