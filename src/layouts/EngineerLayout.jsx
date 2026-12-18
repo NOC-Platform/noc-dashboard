@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LogOut, Moon, Sun, UserCircle, Menu, X,
   History, TrendingUp, Home, ListTodo, AlertTriangle, Settings, ChevronDown, ShieldOff,
-  Search, ClipboardList, Leaf,
+  Search, ClipboardList, Leaf, FileText,
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
@@ -28,6 +28,7 @@ const ROUTE_META = {
   '/engineer/sdfa': { title: 'SDFA Access', description: 'Search and manage subscribers.' },
   '/engineer/data-capture': { title: 'Data Capture', description: 'Capture new customer details.' },
   '/engineer/green': { title: 'Project Green', description: 'Customer prospect leads.' },
+  '/engineer/today-report': { title: "Today's Report", description: 'Jobs resolved today, materials summary, and distance.' },
 };
 
 export default function EngineerLayout({ children }) {
@@ -321,6 +322,7 @@ export default function EngineerLayout({ children }) {
     { name: 'Dashboard', path: '/engineer', icon: <Home size={20} />, module: 'dashboard' },
     { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} />, module: 'jobs' },
     { name: 'History', path: '/engineer/history', icon: <History size={20} />, module: 'job-archive' },
+    { name: "Today's Report", path: '/engineer/today-report', icon: <FileText size={20} />, module: 'job-archive' },
     { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} />, module: 'performance' },
     { name: 'SDFA Access', path: '/engineer/sdfa', icon: <Search size={20} />, module: 'sdfa' },
     { name: 'Data Capture', path: '/engineer/data-capture', icon: <ClipboardList size={20} />, module: 'data-capture' },

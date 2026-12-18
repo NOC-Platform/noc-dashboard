@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutGrid, List, ListChecks,
   Loader2, MapPin, Play, ShieldAlert, Sparkles, TrendingUp, X, WifiOff,
+  Users, FileText, Radio, Cable, Wifi, HelpCircle,
 } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
@@ -29,6 +30,19 @@ const SEVERITY = {
   warning: { rank: 3, bar: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300' },
 };
 const severityOf = (ticket) => SEVERITY[(ticket.severity || '').toLowerCase()] || SEVERITY.warning;
+
+const PRODUCT_LINES = [
+  { key: 'ftth',   label: 'FTTH',   Icon: Cable,       tone: 'text-indigo-600 dark:text-indigo-300',    bg: 'bg-indigo-50 dark:bg-indigo-500/10' },
+  { key: 'copper', label: 'Copper', Icon: Wifi,        tone: 'text-amber-600 dark:text-amber-300',      bg: 'bg-amber-50 dark:bg-amber-500/10' },
+  { key: 'radio',  label: 'Radio',  Icon: Radio,       tone: 'text-sky-600 dark:text-sky-300',          bg: 'bg-sky-50 dark:bg-sky-500/10' },
+  { key: 'unknown', label: 'Other', Icon: HelpCircle,  tone: 'text-slate-500 dark:text-slate-300',      bg: 'bg-slate-100 dark:bg-slate-700' },
+];
+
+const JOB_TYPES = [
+  { key: 'installation', label: 'Installation' },
+  { key: 'faults',       label: 'Faults' },
+  { key: 'survey',       label: 'Survey' },
+];
 
 const greeting = (name) => {
   const h = new Date().getHours();
@@ -161,6 +175,149 @@ function ViewToggle({ value, onChange }) {
   );
 }
 
+/* ─── NEW: Job Summary Card (FTTH/Copper/Radio × Installation/Faults/Survey) ─── */
+function JobSummaryCard({ summary, loading }) {
+  if (loading) {
+    return (
+      <div className={`${card} p-5`}>
+        <div className="mb-4 h-5 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-32 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-700/50" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`${card} p-5`}>
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className={`flex items-center gap-2 text-base font-bold ${heading}`}>
+          <FileText size={16} className="text-indigo-500" />
+          Job Summary
+        </h3>
+        <span className={`text-xs ${muted}`}>by product line</span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {PRODUCT_LINES.map(({ key, label, Icon, tone, bg }) => {
+          const counts = summary?.[key] || { installation: 0, faults: 0, survey: 0 };
+          const total = counts.installation + counts.faults + counts.survey;
+          return (
+            <div key={key} className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800/60">
+              <div className="mb-3 flex items-center justify-between">
+                <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${bg} ${tone}`}>
+                  <Icon size={16} />
+                </div>
+                <span className={`text-2xl font-extrabold tabular-nums leading-none ${heading}`}>{total}</span>
+              </div>
+              <p className={`mb-3 text-xs font-semibold uppercase tracking-wide ${muted}`}>{label}</p>
+              <div className="space-y-1.5">
+                {JOB_TYPES.map(({ key: jtKey, label: jtLabel }) => (
+                  <div key={jtKey} className="flex items-center justify-between text-xs">
+                    <span className={muted}>{jtLabel}</span>
+                    <span className={`font-semibold tabular-nums ${heading}`}>{counts[jtKey] || 0}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ─── NEW: Team Card ─── */
+function TeamCard({ teamData, loading }) {
+  if (loading) {
+    return (
+      <div className={`${card} p-5`}>
+        <div className="mb-4 h-5 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+        <div className="flex items-center gap-3">
+          <div className="h-12 w-12 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+          <div className="flex-1 space-y-2">
+            <div className="h-4 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="h-3 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const team = teamData?.team;
+  const members = teamData?.members || [];
+
+  if (!team) {
+    return (
+      <div className={`${card} p-5`}>
+        <h3 className={`mb-3 flex items-center gap-2 text-base font-bold ${heading}`}>
+          <Users size={16} className="text-indigo-500" />
+          My Team
+        </h3>
+        <p className={`text-sm ${muted}`}>You're not currently assigned to a team.</p>
+      </div>
+    );
+  }
+
+  const AVATAR_COLORS = [
+    'from-indigo-500 to-violet-600',
+    'from-emerald-500 to-teal-600',
+    'from-amber-500 to-orange-600',
+    'from-rose-500 to-pink-600',
+    'from-sky-500 to-cyan-600',
+  ];
+
+  return (
+    <div className={`${card} p-5`}>
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className={`flex items-center gap-2 text-base font-bold ${heading}`}>
+          <Users size={16} className="text-indigo-500" />
+          {team.name}
+        </h3>
+        <span className={`text-xs ${muted}`}>
+          {members.length} member{members.length !== 1 ? 's' : ''}
+        </span>
+      </div>
+
+      {team.description && (
+        <p className={`mb-4 text-sm ${muted}`}>{team.description}</p>
+      )}
+
+      <ul className="space-y-3">
+        {members.map((m, i) => (
+          <li key={m.technician_id} className="flex items-center gap-3">
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${AVATAR_COLORS[i % AVATAR_COLORS.length]} text-sm font-bold text-white`}>
+              {m.initials || '?'}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className={`truncate text-sm font-semibold ${heading}`}>
+                {m.name}
+                {m.role === 'Lead' && (
+                  <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                    Lead
+                  </span>
+                )}
+              </p>
+              <p className={`truncate text-xs ${muted}`}>{m.specialty || 'General'}</p>
+            </div>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+              (m.status || '').toLowerCase() === 'available'
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                : (m.status || '').toLowerCase() === 'on_job'
+                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+                  : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
+            }`}>
+              {m.status || 'Unknown'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function EngineerDashboard() {
   const cachedActive = getCachedShiftActive();
   const initialShiftActive = cachedActive !== null ? cachedActive : isShiftStarted();
@@ -178,6 +335,13 @@ export default function EngineerDashboard() {
   const [viewMode, setViewMode] = useState(() => {
     try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
   });
+
+  // ─── Phase B new state ───
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [teamData, setTeamData] = useState(null);
+  const [teamLoading, setTeamLoading] = useState(true);
+
   const navigate = useNavigate();
   const { isOffline } = useOffline();
 
@@ -345,6 +509,43 @@ export default function EngineerDashboard() {
     return () => clearInterval(interval);
   }, [shiftActive, token]);
 
+  // ─── Phase B: fetch Job Summary + Team ───
+  useEffect(() => {
+    if (!shiftActive || !token) return undefined;
+    let cancelled = false;
+
+    const fetchSummary = async () => {
+      try {
+        const res = await axios.get(`${API_URL}/engineer/jobs/summary`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!cancelled) setSummary(res.data || null);
+      } catch (err) {
+        if (!cancelled) console.warn('summary fetch failed', err?.response?.status);
+      } finally {
+        if (!cancelled) setSummaryLoading(false);
+      }
+    };
+
+    const fetchTeam = async () => {
+      try {
+        const res = await axios.get(`${API_URL}/engineer/team`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!cancelled) setTeamData(res.data || null);
+      } catch (err) {
+        if (!cancelled) console.warn('team fetch failed', err?.response?.status);
+      } finally {
+        if (!cancelled) setTeamLoading(false);
+      }
+    };
+
+    fetchSummary();
+    fetchTeam();
+    const interval = setInterval(() => { if (!document.hidden) { fetchSummary(); fetchTeam(); } }, 15000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [shiftActive, token]);
+
   const sortedTickets = useMemo(
     () => [...tickets].sort((a, b) =>
       (b.sla_breached ? 1 : 0) - (a.sla_breached ? 1 : 0) ||
@@ -361,7 +562,7 @@ export default function EngineerDashboard() {
     startLocalTracking();
   };
 
-  // ─── Hydration guard: silent loader while checking shift ───
+  // ─── Hydration guard ───
   if (!profileChecked && !shiftActive) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
@@ -472,11 +673,23 @@ export default function EngineerDashboard() {
         ))}
       </dl>
 
+      {/* ─── Phase B: Job Summary + Team row ─── */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <JobSummaryCard summary={summary} loading={summaryLoading} />
+        </div>
+        <TeamCard teamData={teamData} loading={teamLoading} />
+      </div>
+
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className={`text-base font-bold sm:text-lg ${heading}`}>Assigned to you</h2>
           <div className="flex items-center gap-2">
             <ViewToggle value={viewMode} onChange={setViewMode} />
+            <button onClick={() => navigate('/engineer/today-report')}
+              className={`hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-md px-3 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 ${focusRing}`}>
+              <FileText size={16} /> Today's report
+            </button>
             <button onClick={() => navigate('/engineer/jobs')}
               className={`inline-flex min-h-[40px] items-center gap-0.5 rounded-md px-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 ${focusRing}`}>
               View all <ChevronRight size={16} />

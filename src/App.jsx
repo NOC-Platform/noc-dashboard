@@ -47,6 +47,7 @@ import DispatcherLiveMapPage from './pages/dispatcher/LiveMapPage';
 import SdfaAccess from './pages/engineer/SdfaAccess';
 import DataCapture from './pages/engineer/DataCapture';
 import ProjectGreen from './pages/engineer/ProjectGreen';
+import EngineerTodayReport from './pages/engineer/EngineerTodayReport';
 
 import UpdatedJobs from './pages/admin/UpdatedJobs';
 import DispatcherUpdatedJobs from './pages/dispatcher/UpdatedJobs';
@@ -184,6 +185,8 @@ function App() {
 
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+
+            <Route path="/engineer/today-report" element={<RoleRoute allow={['engineer']}><MaintenanceGuard><EngineerLayout><ModuleGuard><EngineerTodayReport /></ModuleGuard></EngineerLayout></MaintenanceGuard></RoleRoute>} />
 
             <Route path="/custom/:moduleKey" element={<RoleRoute allow={['admin']}><MaintenanceGuard><AdminLayout><ModuleGuard><CustomModulePlaceholder /></ModuleGuard></AdminLayout></MaintenanceGuard></RoleRoute>} />
             <Route path="*" element={<Navigate to="/" replace />} />
