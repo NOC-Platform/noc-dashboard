@@ -12,6 +12,7 @@ export default function EngineerDashboard() {
   const [resolvedCount, setResolvedCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [forceShiftDate, setForceShiftDate] = useState(null);
+  const [forceLocked, setForceLocked] = useState(false);
   const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
   const navigate = useNavigate();
 
@@ -30,7 +31,6 @@ export default function EngineerDashboard() {
     };
   }, []);
 
-  // 5-second poll for force-shift overrides / end
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -38,22 +38,22 @@ export default function EngineerDashboard() {
           headers: { Authorization: `Bearer ${token}` },
         });
         const forced = res.data?.force_shift_date || null;
+        const locked = res.data?.force_shift_locked === true;
         const shiftActiveFromApi = res.data?.shift_active;
 
         setForceShiftDate(forced);
+        setForceLocked(locked);
 
         const forcedToday = forced && isShiftStarted(forced);
 
-        if (forcedToday) {
+        if (forcedToday && !locked) {
           hadForceShiftRef.current = true;
           setShiftActive(true);
         } else if (hadForceShiftRef.current && !forcedToday) {
-          // Admin force-ended the shift → clear jobs immediately
           hadForceShiftRef.current = false;
           setShiftActive(false);
           setTickets([]);
         } else if (shiftActiveFromApi === false) {
-          // Backend says shift is not active → clear jobs
           setShiftActive(false);
           setTickets([]);
         } else if (shiftActive && !forcedToday && !isShiftStarted()) {
@@ -95,14 +95,12 @@ export default function EngineerDashboard() {
     };
     fetchData();
     fetchResolved();
-    const interval = setInterval(() => {
-      fetchData();
-      fetchResolved();
-    }, 5000);
+    const interval = setInterval(() => { fetchData(); fetchResolved(); }, 5000);
     return () => clearInterval(interval);
   }, [shiftActive, token, API_URL]);
 
   const handleBeginShift = () => {
+    if (forceLocked) return;
     startShift();
     broadcastShiftStarted();
     setShiftActive(true);
@@ -113,28 +111,33 @@ export default function EngineerDashboard() {
     const beforeStart = isBeforeStart(now, forceShiftDate);
     const afterCutoff = isAfterCutoff(now, forceShiftDate);
 
-    const headline = afterCutoff
-      ? 'Shift Ended'
-      : beforeStart
-        ? 'Shift Not Yet Started'
-        : 'Ready to Begin Your Shift?';
+    const headline = forceLocked
+      ? 'Shift Ended by Admin'
+      : afterCutoff
+        ? 'Shift Ended'
+        : beforeStart
+          ? 'Shift Not Yet Started'
+          : 'Ready to Begin Your Shift?';
 
-    const body = afterCutoff
-      ? 'Your workday has ended. Jobs will be available again tomorrow.'
-      : beforeStart
-        ? 'Your shift starts at 6:00 AM. Please come back then — or ask your admin to start your shift early.'
-        : 'Tap the button below to start your workday and see your assigned jobs.';
+    const body = forceLocked
+      ? 'Your administrator has ended your shift. You will be able to begin again tomorrow or when admin reactivates.'
+      : afterCutoff
+        ? 'Your workday has ended. Jobs will be available again tomorrow.'
+        : beforeStart
+          ? 'Your shift starts at 6:00 AM. Please come back then — or ask your admin to start your shift early.'
+          : 'Tap the button below to start your workday and see your assigned jobs.';
 
     return (
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
-        <div className="w-20 h-20 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mb-5">
-          <Play size={34} className="text-blue-600" />
+        <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-5 ${
+          forceLocked ? 'bg-orange-100 dark:bg-orange-900/30' : 'bg-blue-100 dark:bg-blue-900/30'
+        }`}>
+          {forceLocked ? <AlertTriangle size={34} className="text-orange-500" /> : <Play size={34} className="text-blue-600" />}
         </div>
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{headline}</h2>
         <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">{body}</p>
-        {!afterCutoff && !beforeStart && (
-          <button
-            onClick={handleBeginShift}
+        {!forceLocked && !afterCutoff && !beforeStart && (
+          <button onClick={handleBeginShift}
             className="w-full max-w-xs py-3.5 rounded-xl font-bold text-white shadow-lg active:scale-95 transition"
             style={{ backgroundColor: 'var(--tenant-primary)' }}
           >
@@ -148,13 +151,10 @@ export default function EngineerDashboard() {
   if (loading) return <p className="p-6 text-gray-500">Loading...</p>;
 
   const now = new Date();
-  const dateStr = now.toLocaleDateString('en-US', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  });
+  const dateStr = now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const timeStr = now.toLocaleTimeString('en-US', { hour12: false });
 
   const activeCount = tickets.length;
-  const totalResolved = resolvedCount;
 
   return (
     <div className="space-y-6">
@@ -164,12 +164,9 @@ export default function EngineerDashboard() {
         </div>
       )}
 
-      {/* Greeting */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
-            Good morning! 👋
-          </h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Good morning! 👋</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">Here's your workload for today.</p>
         </div>
         <div className="text-right">
@@ -178,49 +175,31 @@ export default function EngineerDashboard() {
         </div>
       </div>
 
-      {/* KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400">
-            <Clock size={14} /> Active Jobs
-          </div>
+          <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400"><Clock size={14} /> Active Jobs</div>
           <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{activeCount}</p>
         </div>
-
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-            <CheckCircle size={14} /> Resolved Today
-          </div>
+          <div className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400"><CheckCircle size={14} /> Resolved Today</div>
           <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{resolvedCount}</p>
         </div>
-
         <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-orange-600 dark:text-orange-400">
-            <TrendingUp size={14} /> Total Resolved
-          </div>
-          <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{totalResolved}</p>
+          <div className="flex items-center gap-2 text-xs font-medium text-orange-600 dark:text-orange-400"><TrendingUp size={14} /> Total Resolved</div>
+          <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{resolvedCount}</p>
         </div>
-
         <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400">
-            <AlertTriangle size={14} /> SLA Risk
-          </div>
+          <div className="flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400"><AlertTriangle size={14} /> SLA Risk</div>
           <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">
             {tickets.filter((t) => t.sla_breached).length}
           </p>
         </div>
       </div>
 
-      {/* Assigned to You */}
       <div>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">Assigned to You</h2>
-          <button
-            onClick={() => navigate('/engineer/jobs')}
-            className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
-          >
-            View All →
-          </button>
+          <button onClick={() => navigate('/engineer/jobs')} className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline">View All →</button>
         </div>
 
         {tickets.length === 0 ? (
@@ -239,27 +218,16 @@ export default function EngineerDashboard() {
                 warning: 'bg-blue-500/20 text-blue-400 border-blue-500/50',
               };
               const colorClass = sevColors[sev] || sevColors.warning;
-
               return (
-                <div
-                  key={ticket.id}
-                  onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
+                <div key={ticket.id} onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
                   className="rounded-xl border border-gray-200 bg-white dark:bg-gray-800 dark:border-gray-700 p-4 cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
                 >
                   <div className="flex justify-between items-start mb-2">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${colorClass}`}>
-                      {ticket.severity || 'WARNING'}
-                    </span>
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 flex items-center gap-1">
-                      <Clock size={10} /> 7h ago
-                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${colorClass}`}>{ticket.severity || 'WARNING'}</span>
+                    <span className="text-[10px] text-gray-500 dark:text-gray-400 flex items-center gap-1"><Clock size={10} /> 7h ago</span>
                   </div>
-                  <h3 className="font-bold text-sm text-gray-900 dark:text-white mb-1 truncate">
-                    {ticket.title}
-                  </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mb-3">
-                    {ticket.description}
-                  </p>
+                  <h3 className="font-bold text-sm text-gray-900 dark:text-white mb-1 truncate">{ticket.title}</h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mb-3">{ticket.description}</p>
                   <div className="flex justify-between items-center">
                     <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
                       {(ticket.status || '').replace('_', ' ')}

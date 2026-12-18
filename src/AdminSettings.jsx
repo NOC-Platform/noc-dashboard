@@ -40,9 +40,9 @@ const isActive = (e) => (e.status || '').toLowerCase() === 'available';
 
 // On Shift = forced today OR (status available AND current time in shift window)
 const isOnShift = (e) => {
+  if (e.on_shift !== undefined) return e.on_shift === true;
   const now = new Date();
-  const hour = now.getHours();
-  const inWindow = hour >= 6 && hour < 18;
+  const inWindow = now.getHours() >= 6 && now.getHours() < 18;
   const forcedToday = e.forced_today === true || e.force_shift_date === todayISO();
   return forcedToday || ((e.status || '').toLowerCase() === 'available' && inWindow);
 };

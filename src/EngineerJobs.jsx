@@ -8,24 +8,14 @@ import {
   isBeforeStart, isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
 } from './utils/workday';
 
-const FORCE_ENDED_KEY = 'shift_force_ended_at';
-
 export default function EngineerJobs() {
   const { isDark } = useTheme();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [forceShiftDate, setForceShiftDate] = useState(null);
+  const [forceLocked, setForceLocked] = useState(false);
   const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
   const [tracking, setTracking] = useState(false);
-  const [forceEndedByAdmin, setForceEndedByAdmin] = useState(() => {
-    try {
-      const raw = localStorage.getItem(FORCE_ENDED_KEY);
-      if (!raw) return false;
-      const { date } = JSON.parse(raw);
-      const today = new Date().toISOString().slice(0, 10);
-      return date === today;
-    } catch { return false; }
-  });
   const navigate = useNavigate();
 
   const watchIdRef = useRef(null);
@@ -35,17 +25,6 @@ export default function EngineerJobs() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
-
-  const markForceEnded = () => {
-    const today = new Date().toISOString().slice(0, 10);
-    localStorage.setItem(FORCE_ENDED_KEY, JSON.stringify({ date: today }));
-    setForceEndedByAdmin(true);
-  };
-
-  const clearForceEnded = () => {
-    localStorage.removeItem(FORCE_ENDED_KEY);
-    setForceEndedByAdmin(false);
-  };
 
   const pingServer = async (lat, lng, accuracy) => {
     if (!token) return;
@@ -65,15 +44,22 @@ export default function EngineerJobs() {
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
         lastPosRef.current = { lat: latitude, lng: longitude, accuracy };
+        // Send initial ping IMMEDIATELY on first fix for instant map appearance
+        pingServer(latitude, longitude, accuracy);
       },
       (err) => console.warn('Geo watch error:', err),
-      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
     const send = () => {
       const p = lastPosRef.current;
       if (p) pingServer(p.lat, p.lng, p.accuracy);
     };
-    send();
+    // Fallback initial ping
+    navigator.geolocation.getCurrentPosition(
+      (pos) => pingServer(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+      () => {},
+      { enableHighAccuracy: true, timeout: 5000, maximumAge: 5000 }
+    );
     pingTimerRef.current = setInterval(send, 15000);
   };
 
@@ -129,19 +115,23 @@ export default function EngineerJobs() {
           headers: { Authorization: `Bearer ${token}` },
         });
         const forced = res.data?.force_shift_date || null;
-        const forcedToday = forced && isShiftStarted(forced);
+        const locked = res.data?.force_shift_locked === true;
+        const shiftActiveFromApi = res.data?.shift_active;
 
         setForceShiftDate(forced);
+        setForceLocked(locked);
+        const forcedToday = forced && isShiftStarted(forced);
 
-        if (forcedToday) {
+        if (forcedToday && !locked) {
           hadForceShiftRef.current = true;
-          clearForceEnded();
           setShiftActive(true);
-          startTracking();
+          if (!tracking) startTracking();
         } else if (hadForceShiftRef.current && !forcedToday) {
-          // Admin just force-ended the shift
           hadForceShiftRef.current = false;
-          markForceEnded();
+          setShiftActive(false);
+          setTickets([]);
+          stopTracking();
+        } else if (shiftActiveFromApi === false) {
           setShiftActive(false);
           setTickets([]);
           stopTracking();
@@ -157,7 +147,8 @@ export default function EngineerJobs() {
     fetchProfile();
     const interval = setInterval(fetchProfile, 5000);
     return () => clearInterval(interval);
-  }, [token, API_URL]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, API_URL, shiftActive, tracking]);
 
   useEffect(() => {
     if (!shiftActive) { setLoading(false); return undefined; }
@@ -178,7 +169,7 @@ export default function EngineerJobs() {
   }, [shiftActive, token, API_URL]);
 
   const handleBeginShift = () => {
-    if (forceEndedByAdmin) return;
+    if (forceLocked) return;  // Guard: admin locked it
     startShift();
     broadcastShiftStarted();
     setShiftActive(true);
@@ -198,9 +189,8 @@ export default function EngineerJobs() {
     const now = new Date();
     const beforeStart = isBeforeStart(now, forceShiftDate);
     const afterCutoff = isAfterCutoff(now, forceShiftDate);
-    const blockedByAdmin = forceEndedByAdmin;
 
-    const headline = blockedByAdmin
+    const headline = forceLocked
       ? 'Shift Ended by Admin'
       : afterCutoff
         ? 'Shift Ended'
@@ -208,8 +198,8 @@ export default function EngineerJobs() {
           ? 'Shift Not Yet Started'
           : 'Ready to Begin Your Shift?';
 
-    const body = blockedByAdmin
-      ? 'Your administrator has ended your shift for today. You will be able to start your shift again tomorrow.'
+    const body = forceLocked
+      ? 'Your administrator has ended your shift. You will be able to begin again tomorrow or when admin reactivates.'
       : afterCutoff
         ? 'Your workday has ended. Jobs will be available again tomorrow.'
         : beforeStart
@@ -219,14 +209,14 @@ export default function EngineerJobs() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
         <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-5 ${
-          blockedByAdmin ? 'bg-orange-100 dark:bg-orange-900/30' : 'bg-blue-100 dark:bg-blue-900/30'
+          forceLocked ? 'bg-orange-100 dark:bg-orange-900/30' : 'bg-blue-100 dark:bg-blue-900/30'
         }`}>
-          {blockedByAdmin ? <AlertTriangle size={34} className="text-orange-500" /> : <Play size={34} className="text-blue-600" />}
+          {forceLocked ? <AlertTriangle size={34} className="text-orange-500" /> : <Play size={34} className="text-blue-600" />}
         </div>
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{headline}</h2>
         <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">{body}</p>
 
-        {!afterCutoff && !beforeStart && !blockedByAdmin && (
+        {!forceLocked && !afterCutoff && !beforeStart && (
           <button onClick={handleBeginShift}
             className="w-full max-w-xs py-3.5 rounded-xl font-bold text-white shadow-lg active:scale-95 transition"
             style={{ backgroundColor: 'var(--tenant-primary)' }}
