@@ -54,10 +54,8 @@ export default function EngineerLayout({ children }) {
   const token = localStorage.getItem('token');
   const { isOffline, browserOffline, retryCheck } = useOffline();
 
-  // 6 PM auto-cutoff (skipped if Admin force-started the shift)
   const [forceShiftDate, setForceShiftDate] = useState(null);
 
-  // ─── 5-second poll for suspension / force-shift / auto-tracking + cache sync ───
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
@@ -156,7 +154,6 @@ export default function EngineerLayout({ children }) {
     };
   }, [token]);
 
-  // ─── 6 PM auto-cutoff watcher ───
   useEffect(() => {
     const check = () => {
       const now = new Date();
@@ -178,7 +175,6 @@ export default function EngineerLayout({ children }) {
     return () => clearInterval(interval);
   }, [forceShiftDate]);
 
-  // ─── Tenant branding + module access ───
   useEffect(() => {
     const fetchTenant = async () => {
       try {
@@ -247,7 +243,6 @@ export default function EngineerLayout({ children }) {
     if (token) fetchTenant();
   }, [token]);
 
-  // ─── User profile ───
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -357,7 +352,6 @@ export default function EngineerLayout({ children }) {
     return enabledModules.includes('settings');
   }, [modulesConfig, enabledModules]);
 
-  // ─── Mobile bottom nav: Home / Jobs / History / SDFA ───
   const sdfaEnabled = useMemo(() => {
     const hasConfig = modulesConfig.length > 0;
     if (!hasConfig) return true;
@@ -394,173 +388,176 @@ export default function EngineerLayout({ children }) {
   }, [location.pathname, engineerNav]);
 
   return (
-    <div className="h-screen flex overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-white">
+    <div className="h-screen flex flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-white">
+      {/* Offline banner in normal document flow — pushes header down instead of covering it */}
       <OfflineBanner isOffline={isOffline} browserOffline={browserOffline} onRetry={retryCheck} />
 
-      {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
-      )}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {sidebarOpen && (
+          <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
+        )}
 
-      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-slate-200 shadow-sm dark:bg-slate-800 dark:border-slate-700`}>
-        <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
-          <div className="flex items-center gap-3 min-w-0">
-            {tenant.logo_url ? (
-              <img src={tenant.logo_url} alt={tenant.company_name} className="w-9 h-9 rounded-lg object-contain flex-shrink-0" />
-            ) : (
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'var(--tenant-primary)' }}>
-                <span className="text-white font-bold text-sm">
-                  {(tenant.company_name || 'N').charAt(0).toUpperCase()}
-                </span>
-              </div>
-            )}
-            <h1 className="text-sm font-black tracking-wider truncate" style={{ color: 'var(--tenant-primary)' }}>
-              {(tenant.company_name || 'NOC PLATFORM').toUpperCase()}
-            </h1>
-          </div>
-          <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(false)}>
-            <X size={20} />
-          </button>
-        </div>
-
-        <nav className="p-4 space-y-1">
-          {engineerNav.length === 0 && modulesConfig.length > 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-              <ShieldOff size={20} className="mx-auto mb-2 text-slate-400" />
-              No modules are enabled for your workspace.
+        <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-slate-200 shadow-sm dark:bg-slate-800 dark:border-slate-700`}>
+          <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+            <div className="flex items-center gap-3 min-w-0">
+              {tenant.logo_url ? (
+                <img src={tenant.logo_url} alt={tenant.company_name} className="w-9 h-9 rounded-lg object-contain flex-shrink-0" />
+              ) : (
+                <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'var(--tenant-primary)' }}>
+                  <span className="text-white font-bold text-sm">
+                    {(tenant.company_name || 'N').charAt(0).toUpperCase()}
+                  </span>
+                </div>
+              )}
+              <h1 className="text-sm font-black tracking-wider truncate" style={{ color: 'var(--tenant-primary)' }}>
+                {(tenant.company_name || 'NOC PLATFORM').toUpperCase()}
+              </h1>
             </div>
-          ) : (
-            engineerNav.map((item) => {
-              if (item.isSettingsDropdown) {
+            <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(false)}>
+              <X size={20} />
+            </button>
+          </div>
+
+          <nav className="p-4 space-y-1">
+            {engineerNav.length === 0 && modulesConfig.length > 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                <ShieldOff size={20} className="mx-auto mb-2 text-slate-400" />
+                No modules are enabled for your workspace.
+              </div>
+            ) : (
+              engineerNav.map((item) => {
+                if (item.isSettingsDropdown) {
+                  return (
+                    <div key={item.name} className="pt-1">
+                      <button
+                        onClick={item.toggle}
+                        className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/engineer/settings') ? 'text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700'}`}
+                        style={location.pathname.startsWith('/engineer/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                      >
+                        <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
+                        <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      {item.isOpen && (
+                        <div className="mt-1 ml-4 pl-4 border-l-2 border-slate-200 dark:border-slate-700 space-y-1">
+                          {item.subItems.map(sub => (
+                            <button
+                              key={sub.name}
+                              onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
+                              className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                              style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
+                            >
+                              <span>{sub.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 return (
-                  <div key={item.name} className="pt-1">
-                    <button
-                      onClick={item.toggle}
-                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/engineer/settings') ? 'text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700'}`}
-                      style={location.pathname.startsWith('/engineer/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}
-                    >
-                      <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
-                      <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    {item.isOpen && (
-                      <div className="mt-1 ml-4 pl-4 border-l-2 border-slate-200 dark:border-slate-700 space-y-1">
-                        {item.subItems.map(sub => (
-                          <button
-                            key={sub.name}
-                            onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
-                            className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700'}`}
-                            style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
-                          >
-                            <span>{sub.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    key={item.name}
+                    onClick={() => { navigate(item.path); setSidebarOpen(false); }}
+                    className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700'}`}
+                    style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                  >
+                    {item.icon}
+                    <span>{item.name}</span>
+                  </button>
                 );
-              }
+              })
+            )}
+          </nav>
+        </aside>
+
+        <div className="flex-1 flex flex-col min-w-0 h-full">
+          <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 shrink-0">
+            <div className="flex items-center gap-4 min-w-0">
+              <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(true)}>
+                <Menu size={24} />
+              </button>
+              <div className="hidden md:block min-w-0">
+                <h1 className="text-base md:text-lg font-bold text-slate-900 dark:text-white leading-tight truncate">
+                  {currentPage.title}
+                </h1>
+                {currentPage.description && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {currentPage.description}
+                  </p>
+                )}
+              </div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white md:hidden truncate">
+                {currentPage.title}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 md:gap-4 shrink-0">
+              <button
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-slate-700 text-yellow-400' : 'hover:bg-slate-200'}`}
+                style={!isDark ? { color: 'var(--tenant-primary)' } : {}}
+              >
+                {isDark ? <Sun size={20} /> : <Moon size={20} />}
+              </button>
+
+              <div className="relative">
+                <button
+                  onClick={() => setShowProfileMenu(!showProfileMenu)}
+                  className="flex items-center gap-2 focus:outline-none"
+                >
+                  {avatar ? (
+                    <img src={avatar} alt="Profile" className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover shadow-lg border-2" style={{ borderColor: 'var(--tenant-primary)' }} />
+                  ) : (
+                    <div className="w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center text-white font-bold shadow-lg" style={{ backgroundColor: 'var(--tenant-primary)' }}>
+                      E
+                    </div>
+                  )}
+                </button>
+
+                {showProfileMenu && (
+                  <div className="absolute right-0 mt-2 w-56 rounded-xl shadow-xl z-50 overflow-hidden border bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700">
+                    <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                      <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{userInfo.name}</p>
+                      <p className="text-xs text-slate-500 truncate">{userInfo.email}</p>
+                    </div>
+                    {settingsAllowed && (
+                      <button onClick={() => navigate('/engineer/settings/profile')}
+                        className="w-full text-left px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2">
+                        <UserCircle size={16} /> Profile
+                      </button>
+                    )}
+                    <button onClick={handleLogout}
+                      className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
+                      <LogOut size={16} /> Logout
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </header>
+
+          <main className="flex-1 p-4 md:p-6 overflow-y-auto bg-slate-100 dark:bg-slate-900 pb-24 md:pb-6">
+            {children}
+          </main>
+
+          <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 dark:bg-slate-800 dark:border-slate-700 flex justify-around items-center h-16 z-30">
+            {engineerMobileNav.map((item) => {
+              const isActive = location.pathname === item.path;
               return (
                 <button
                   key={item.name}
-                  onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700'}`}
-                  style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
+                  onClick={() => navigate(item.path)}
+                  className="flex flex-col items-center justify-center gap-1 flex-1 h-full"
+                  style={isActive ? { color: 'var(--tenant-primary)' } : { color: '#9CA3AF' }}
                 >
                   {item.icon}
-                  <span>{item.name}</span>
+                  <span className="text-[10px] font-medium">{item.name}</span>
                 </button>
               );
-            })
-          )}
-        </nav>
-      </aside>
-
-      <div className="flex-1 flex flex-col min-w-0 h-full">
-        <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 shrink-0">
-          <div className="flex items-center gap-4 min-w-0">
-            <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(true)}>
-              <Menu size={24} />
-            </button>
-            <div className="hidden md:block min-w-0">
-              <h1 className="text-base md:text-lg font-bold text-slate-900 dark:text-white leading-tight truncate">
-                {currentPage.title}
-              </h1>
-              {currentPage.description && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  {currentPage.description}
-                </p>
-              )}
-            </div>
-            <div className="text-sm font-bold text-slate-900 dark:text-white md:hidden truncate">
-              {currentPage.title}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 md:gap-4 shrink-0">
-            <button
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-slate-700 text-yellow-400' : 'hover:bg-slate-200'}`}
-              style={!isDark ? { color: 'var(--tenant-primary)' } : {}}
-            >
-              {isDark ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
-
-            <div className="relative">
-              <button
-                onClick={() => setShowProfileMenu(!showProfileMenu)}
-                className="flex items-center gap-2 focus:outline-none"
-              >
-                {avatar ? (
-                  <img src={avatar} alt="Profile" className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover shadow-lg border-2" style={{ borderColor: 'var(--tenant-primary)' }} />
-                ) : (
-                  <div className="w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center text-white font-bold shadow-lg" style={{ backgroundColor: 'var(--tenant-primary)' }}>
-                    E
-                  </div>
-                )}
-              </button>
-
-              {showProfileMenu && (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl shadow-xl z-50 overflow-hidden border bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700">
-                  <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{userInfo.name}</p>
-                    <p className="text-xs text-slate-500 truncate">{userInfo.email}</p>
-                  </div>
-                  {settingsAllowed && (
-                    <button onClick={() => navigate('/engineer/settings/profile')}
-                      className="w-full text-left px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2">
-                      <UserCircle size={16} /> Profile
-                    </button>
-                  )}
-                  <button onClick={handleLogout}
-                    className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
-                    <LogOut size={16} /> Logout
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </header>
-
-        <main className={`flex-1 p-4 md:p-6 overflow-y-auto bg-slate-100 dark:bg-slate-900 md:pb-6 ${isOffline ? 'pt-16 pb-28' : 'pb-24'}`}>
-          {children}
-        </main>
-
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 dark:bg-slate-800 dark:border-slate-700 flex justify-around items-center h-16 z-30">
-          {engineerMobileNav.map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <button
-                key={item.name}
-                onClick={() => navigate(item.path)}
-                className="flex flex-col items-center justify-center gap-1 flex-1 h-full"
-                style={isActive ? { color: 'var(--tenant-primary)' } : { color: '#9CA3AF' }}
-              >
-                {item.icon}
-                <span className="text-[10px] font-medium">{item.name}</span>
-              </button>
-            );
-          })}
-        </nav>
+            })}
+          </nav>
+        </div>
       </div>
 
       {showWarning && (
