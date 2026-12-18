@@ -3,6 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun, Key, AlertTriangle } from 'lucide-react';
 
+const ROLE_HOME = {
+  admin: '/dashboard',
+  dispatcher: '/dispatcher',
+  engineer: '/engineer',
+  technician: '/engineer',
+};
+
+const normalizeFrontendRole = (role) => {
+  const key = String(role || '').trim().toLowerCase();
+  return ROLE_HOME[key] ? (key === 'technician' ? 'engineer' : key) : 'admin';
+};
+
 export default function Login() {
   const params = new URLSearchParams(window.location.search);
   const TENANT_ID = params.get('tenant');
@@ -94,9 +106,22 @@ export default function Login() {
         return;
       }
 
-      if (meRes.data.role === 'technician') window.location.href = '/engineer';
-      else if (meRes.data.role === 'dispatcher') window.location.href = '/dispatcher';
-      else window.location.href = '/dashboard';
+      // Canonical role normalization and cache prime
+      const rawRole = meRes.data.role || '';
+      const normalizedRole = normalizeFrontendRole(rawRole);
+      const fullName = meRes.data.full_name || meRes.data.name || email.split('@')[0];
+
+      try {
+        localStorage.setItem('user_info_cache', JSON.stringify({
+          name: fullName,
+          email: meRes.data.email || email,
+          role: normalizedRole,
+        }));
+      } catch { /* ignore */ }
+
+      const roleKey = String(rawRole).trim().toLowerCase();
+      const destination = ROLE_HOME[roleKey] || '/dashboard';
+      window.location.href = destination;
     } catch (err) {
       if (err.response?.status === 503) {
         const detail = err.response.data.detail;
