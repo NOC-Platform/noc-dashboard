@@ -59,6 +59,7 @@ export default function EngineerDashboard() {
   const [forceShiftDate, setForceShiftDate] = useState(null);
   const [forceLocked, setForceLocked] = useState(false);
   const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
+  const [showAdminNotice, setShowAdminNotice] = useState(false);
   const navigate = useNavigate();
 
   const token = localStorage.getItem('token');
@@ -238,6 +239,14 @@ export default function EngineerDashboard() {
     return () => clearInterval(interval);
   }, [shiftActive, token]);
 
+  // Show the admin-started notice for 7 seconds, then hide it
+  useEffect(() => {
+    if (!forceShiftDate) { setShowAdminNotice(false); return undefined; }
+    setShowAdminNotice(true);
+    const id = setTimeout(() => setShowAdminNotice(false), 7000);
+    return () => clearTimeout(id);
+  }, [forceShiftDate]);
+
   const handleBeginShift = () => {
     if (forceLocked) return;
     startShift();
@@ -309,8 +318,8 @@ export default function EngineerDashboard() {
   /* ---------- dashboard ---------- */
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      {forceShiftDate && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+      {showAdminNotice && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
           <CheckCircle size={16} className="shrink-0" />
           <span><strong>Your admin started your shift.</strong> Your jobs are ready.</span>
         </div>
@@ -324,15 +333,15 @@ export default function EngineerDashboard() {
         <LiveClock />
       </header>
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {stats.map(({ label, value, Icon, tone }) => (
-          <div key={label} className={`${card} flex flex-col gap-3 p-4`}>
-            <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}>
-              <Icon size={18} aria-hidden="true" />
+          <div key={label} className={`${card} flex items-center gap-3 px-3 py-2.5`}>
+            <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+              <Icon size={16} aria-hidden="true" />
             </div>
-            <div>
-              <dd className={`text-3xl font-semibold tabular-nums ${heading}`}>{value}</dd>
-              <dt className={`text-xs font-medium ${muted}`}>{label}</dt>
+            <div className="min-w-0">
+              <dd className={`text-xl font-semibold leading-tight tabular-nums ${heading}`}>{value}</dd>
+              <dt className={`truncate text-[11px] font-medium ${muted}`}>{label}</dt>
             </div>
           </div>
         ))}
