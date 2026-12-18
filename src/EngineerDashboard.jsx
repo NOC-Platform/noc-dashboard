@@ -42,31 +42,6 @@ const timeAgo = (value) => {
   return `${Math.floor(s / 86400)}d ago`;
 };
 
-function LiveClock() {
-  const [now, setNow] = useState(new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return (
-    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm dark:border-slate-700 dark:bg-slate-800">
-      <Clock size={14} className="text-slate-400" />
-      <div className="flex flex-col leading-tight">
-        <span className={`text-[10px] font-medium uppercase tracking-wide ${muted}`}>
-          {now.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}
-        </span>
-        <span className={`text-sm font-semibold tabular-nums ${heading}`}>
-          {now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/**
- * One-time welcome toast that appears for 10 seconds after a fresh login.
- * Dismisses automatically and never appears again in the same day/session.
- */
 function WelcomeToast({ userName, onDismiss }) {
   const [visible, setVisible] = useState(true);
 
@@ -123,7 +98,6 @@ export default function EngineerDashboard() {
   const hadForceShiftRef = useRef(false);
   const trackingStartedRef = useRef(false);
 
-  // ─── First-login greeting logic ───
   useEffect(() => {
     try {
       const key = `${GREETING_SHOWN_KEY}_${new Date().toISOString().slice(0, 10)}`;
@@ -199,7 +173,6 @@ export default function EngineerDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 5-second poll for force-shift / suspension / tracking control
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
@@ -358,12 +331,12 @@ export default function EngineerDashboard() {
   /* ---------- loading ---------- */
   if (loading) {
     return (
-      <div className="flex w-full flex-col gap-4" aria-busy="true">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />)}
+      <div className="flex w-full flex-col gap-3" aria-busy="true">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-16 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800 sm:h-24" />)}
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />)}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 sm:gap-3">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800 sm:h-32" />)}
         </div>
         <span className="sr-only">Loading your jobs…</span>
       </div>
@@ -380,62 +353,64 @@ export default function EngineerDashboard() {
 
   /* ---------- dashboard ---------- */
   return (
-    <div className="flex w-full flex-col gap-4 pb-24 md:pb-6">
+    <div className="flex w-full flex-col gap-3 pb-24 sm:gap-4 md:pb-6">
       {showWelcome && (
         <WelcomeToast userName={userName} onDismiss={() => setShowWelcome(false)} />
       )}
 
       {forceShiftDate && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-          <MapPin size={16} className="shrink-0" />
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 sm:px-4 sm:py-3 sm:text-sm">
+          <MapPin size={14} className="shrink-0" />
           <span><strong>Your admin started your shift.</strong> Your jobs are ready.</span>
         </div>
       )}
 
-      {/* Header: clock only on right, no greeting repetition */}
+      {/* Header — no clock */}
       <header className="flex items-center justify-between gap-3">
         <div>
-          <h1 className={`text-xl font-bold sm:text-2xl ${heading}`}>My Dashboard</h1>
+          <h1 className={`text-lg font-bold sm:text-2xl ${heading}`}>My Dashboard</h1>
           <p className={`text-xs sm:text-sm ${muted}`}>Your assigned jobs and daily workload.</p>
         </div>
-        <LiveClock />
       </header>
 
-      {/* Stats: 2 cols mobile, 4 cols desktop */}
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Stats — compact on mobile */}
+      <dl className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, Icon, tone }) => (
-          <div key={label} className={`${card} flex flex-col gap-2 p-4`}>
-            <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}>
-              <Icon size={18} aria-hidden="true" />
+          <div key={label} className={`${card} flex flex-col gap-1.5 p-3 sm:gap-2 sm:p-4`}>
+            <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${tone} sm:h-9 sm:w-9 sm:rounded-xl`}>
+              <Icon size={15} className="sm:hidden" aria-hidden="true" />
+              <Icon size={18} className="hidden sm:block" aria-hidden="true" />
             </div>
             <div>
-              <dd className={`text-2xl font-bold tabular-nums sm:text-3xl ${heading}`}>{value}</dd>
-              <dt className={`text-xs font-medium ${muted}`}>{label}</dt>
+              <dd className={`text-lg font-bold tabular-nums sm:text-2xl md:text-3xl ${heading}`}>{value}</dd>
+              <dt className={`text-[10px] font-medium sm:text-xs ${muted}`}>{label}</dt>
             </div>
           </div>
         ))}
       </dl>
 
-      {/* Tickets: 2 cols mobile, 4 cols desktop */}
+      {/* Tickets — 2 cols on mobile, 4 cols on desktop */}
       <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className={`text-base font-bold sm:text-lg ${heading}`}>Assigned to you</h2>
+        <div className="mb-2.5 flex items-center justify-between sm:mb-3">
+          <h2 className={`text-sm font-bold sm:text-lg ${heading}`}>Assigned to you</h2>
           <button onClick={() => navigate('/engineer/jobs')}
-            className={`inline-flex min-h-[40px] items-center gap-0.5 rounded-md px-2 py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400 ${focusRing}`}>
-            View all <ChevronRight size={16} />
+            className={`inline-flex min-h-[36px] items-center gap-0.5 rounded-md px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 sm:min-h-[40px] sm:text-sm ${focusRing}`}>
+            View all <ChevronRight size={14} className="sm:hidden" />
+            <ChevronRight size={16} className="hidden sm:block" />
           </button>
         </div>
 
         {tickets.length === 0 ? (
-          <div className={`${card} flex flex-col items-center px-6 py-14 text-center`}>
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-500 dark:bg-emerald-500/10">
-              <CheckCircle size={24} />
+          <div className={`${card} flex flex-col items-center px-6 py-12 text-center sm:py-14`}>
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-500 dark:bg-emerald-500/10 sm:h-12 sm:w-12">
+              <CheckCircle size={20} className="sm:hidden" />
+              <CheckCircle size={24} className="hidden sm:block" />
             </div>
-            <p className={`font-medium ${heading}`}>You're all caught up</p>
-            <p className={`mt-1 text-sm ${muted}`}>No jobs are assigned to you right now.</p>
+            <p className={`text-sm font-medium sm:text-base ${heading}`}>You're all caught up</p>
+            <p className={`mt-1 text-xs sm:text-sm ${muted}`}>No jobs are assigned to you right now.</p>
           </div>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             {tickets.slice(0, 8).map((ticket) => {
               const sev = (ticket.severity || '').toLowerCase();
               const style = SEVERITY[sev] || SEVERITY.warning;
@@ -444,30 +419,35 @@ export default function EngineerDashboard() {
                 <li key={ticket.id}>
                   <button onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
                     className={`${card} ${focusRing} group relative flex h-full w-full overflow-hidden text-left transition active:scale-[0.99] hover:border-indigo-400 dark:hover:border-indigo-500`}>
-                    <span className={`w-1.5 shrink-0 ${style.bar}`} aria-hidden="true" />
-                    <span className="flex min-w-0 flex-1 flex-col gap-2 p-4">
+                    <span className={`w-1 shrink-0 sm:w-1.5 ${style.bar}`} aria-hidden="true" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1 p-2.5 sm:gap-2 sm:p-4">
                       <span className="flex items-center justify-between gap-2">
-                        <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ring-1 ring-inset ${style.badge}`}>
+                        <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:px-2 sm:text-[11px] ${style.badge}`}>
                           {ticket.severity || 'Warning'}
                         </span>
                         {age && (
-                          <span className={`flex items-center gap-1 text-xs ${muted}`}><Clock size={12} /> {age}</span>
+                          <span className={`hidden items-center gap-1 text-xs sm:flex ${muted}`}>
+                            <Clock size={12} /> {age}
+                          </span>
                         )}
                       </span>
-                      <span className={`line-clamp-2 font-semibold leading-snug ${heading}`}>{ticket.title}</span>
-                      <span className={`line-clamp-2 text-xs ${muted}`}>{ticket.description}</span>
+                      <span className={`line-clamp-2 text-xs font-semibold leading-snug sm:text-sm ${heading}`}>{ticket.title}</span>
+                      <span className={`hidden line-clamp-2 text-xs sm:block ${muted}`}>{ticket.description}</span>
                       <span className="mt-auto flex items-center justify-between pt-1">
-                        <span className="flex items-center gap-2">
-                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                        <span className="flex items-center gap-1.5">
+                          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300 sm:px-2.5 sm:text-xs">
                             {(ticket.status || '').replace(/_/g, ' ')}
                           </span>
                           {ticket.sla_breached && (
-                            <span className="flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                              <ShieldAlert size={12} /> SLA
+                            <span className="flex items-center gap-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400 sm:gap-1 sm:text-xs">
+                              <ShieldAlert size={10} className="sm:hidden" />
+                              <ShieldAlert size={12} className="hidden sm:block" />
+                              <span className="hidden sm:inline">SLA</span>
                             </span>
                           )}
                         </span>
-                        <ChevronRight size={18} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5" aria-hidden="true" />
+                        <ChevronRight size={14} className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 sm:hidden" aria-hidden="true" />
+                        <ChevronRight size={18} className="hidden shrink-0 text-slate-400 transition group-hover:translate-x-0.5 sm:block" aria-hidden="true" />
                       </span>
                     </span>
                   </button>
