@@ -3,7 +3,7 @@ import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, CheckCircle, ChevronRight, Clock, ListChecks,
-  Play, ShieldAlert, TrendingUp, MapPin, Sparkles,
+  Play, ShieldAlert, TrendingUp, MapPin, Sparkles, X,
 } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
@@ -64,16 +64,15 @@ function LiveClock() {
 }
 
 /**
- * Greeting banner that displays for 10 seconds after a fresh login.
- * Persists "shown" state in sessionStorage so it only appears once per session.
+ * One-time welcome toast that appears for 10 seconds after a fresh login.
+ * Dismisses automatically and never appears again in the same day/session.
  */
-function WelcomeBanner({ userName, onDismiss }) {
+function WelcomeToast({ userName, onDismiss }) {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setVisible(false);
-      // Let parent know after fade animation
       setTimeout(() => onDismiss?.(), 400);
     }, GREETING_DURATION_MS);
     return () => clearTimeout(timer);
@@ -81,33 +80,29 @@ function WelcomeBanner({ userName, onDismiss }) {
 
   if (!visible) return null;
 
-  const initials = (userName || 'E').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'E';
-
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 p-5 text-white shadow-lg transition-all duration-500 ${
-        visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
-      }`}
+      className="fixed inset-x-0 top-4 z-50 mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-500 via-indigo-600 to-violet-600 px-4 py-3 text-white shadow-xl transition-all duration-500 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
       role="status"
       aria-live="polite"
     >
-      <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
-      <div className="pointer-events-none absolute -bottom-10 -left-6 h-28 w-28 rounded-full bg-white/10" />
-
-      <div className="relative flex items-center gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/20 text-xl font-bold backdrop-blur-sm ring-2 ring-white/40">
-          {initials}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-indigo-100">
-            <Sparkles size={13} /> Welcome back
-          </p>
-          <h2 className="mt-1 truncate text-xl font-bold sm:text-2xl">
-            {greeting(userName)}
-          </h2>
-          <p className="mt-0.5 text-sm text-indigo-100">Have a productive day ahead.</p>
-        </div>
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/40">
+        <Sparkles size={18} />
       </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold">{greeting(userName)}</p>
+        <p className="truncate text-xs text-indigo-100">Have a productive day ahead.</p>
+      </div>
+      <button
+        onClick={() => {
+          setVisible(false);
+          setTimeout(() => onDismiss?.(), 400);
+        }}
+        aria-label="Dismiss greeting"
+        className="rounded-full p-1 text-white/80 hover:bg-white/10 hover:text-white"
+      >
+        <X size={16} />
+      </button>
     </div>
   );
 }
@@ -138,7 +133,6 @@ export default function EngineerDashboard() {
         sessionStorage.setItem(key, '1');
       }
     } catch { /* ignore */ }
-    // Try to hydrate name from cache immediately
     try {
       const cached = JSON.parse(localStorage.getItem('user_info_cache') || '{}');
       if (cached.name) setUserName(cached.name);
@@ -364,12 +358,13 @@ export default function EngineerDashboard() {
   /* ---------- loading ---------- */
   if (loading) {
     return (
-      <div className="mx-auto flex max-w-5xl flex-col gap-4 pb-24" aria-busy="true">
-        <div className="h-24 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+      <div className="flex w-full flex-col gap-4" aria-busy="true">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />)}
         </div>
-        <div className="h-40 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />)}
+        </div>
         <span className="sr-only">Loading your jobs…</span>
       </div>
     );
@@ -385,9 +380,9 @@ export default function EngineerDashboard() {
 
   /* ---------- dashboard ---------- */
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4 pb-24 md:pb-6">
+    <div className="flex w-full flex-col gap-4 pb-24 md:pb-6">
       {showWelcome && (
-        <WelcomeBanner userName={userName} onDismiss={() => setShowWelcome(false)} />
+        <WelcomeToast userName={userName} onDismiss={() => setShowWelcome(false)} />
       )}
 
       {forceShiftDate && (
@@ -397,33 +392,34 @@ export default function EngineerDashboard() {
         </div>
       )}
 
+      {/* Header: clock only on right, no greeting repetition */}
       <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className={`truncate text-xl font-semibold sm:text-2xl ${heading}`}>
-            {greeting(userName)}
-          </h1>
-          <p className={`truncate text-xs sm:text-sm ${muted}`}>Here's your workload for today.</p>
+        <div>
+          <h1 className={`text-xl font-bold sm:text-2xl ${heading}`}>My Dashboard</h1>
+          <p className={`text-xs sm:text-sm ${muted}`}>Your assigned jobs and daily workload.</p>
         </div>
         <LiveClock />
       </header>
 
+      {/* Stats: 2 cols mobile, 4 cols desktop */}
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, Icon, tone }) => (
-          <div key={label} className={`${card} flex flex-col gap-3 p-4`}>
+          <div key={label} className={`${card} flex flex-col gap-2 p-4`}>
             <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}>
               <Icon size={18} aria-hidden="true" />
             </div>
             <div>
-              <dd className={`text-2xl font-semibold tabular-nums sm:text-3xl ${heading}`}>{value}</dd>
+              <dd className={`text-2xl font-bold tabular-nums sm:text-3xl ${heading}`}>{value}</dd>
               <dt className={`text-xs font-medium ${muted}`}>{label}</dt>
             </div>
           </div>
         ))}
       </dl>
 
+      {/* Tickets: 2 cols mobile, 4 cols desktop */}
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className={`text-base font-semibold sm:text-lg ${heading}`}>Assigned to you</h2>
+          <h2 className={`text-base font-bold sm:text-lg ${heading}`}>Assigned to you</h2>
           <button onClick={() => navigate('/engineer/jobs')}
             className={`inline-flex min-h-[40px] items-center gap-0.5 rounded-md px-2 py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400 ${focusRing}`}>
             View all <ChevronRight size={16} />
@@ -439,15 +435,15 @@ export default function EngineerDashboard() {
             <p className={`mt-1 text-sm ${muted}`}>No jobs are assigned to you right now.</p>
           </div>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {tickets.slice(0, 6).map((ticket) => {
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {tickets.slice(0, 8).map((ticket) => {
               const sev = (ticket.severity || '').toLowerCase();
               const style = SEVERITY[sev] || SEVERITY.warning;
               const age = timeAgo(ticket.created_at);
               return (
                 <li key={ticket.id}>
                   <button onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
-                    className={`${card} ${focusRing} group relative flex w-full overflow-hidden text-left transition active:scale-[0.99] hover:border-indigo-400 dark:hover:border-indigo-500`}>
+                    className={`${card} ${focusRing} group relative flex h-full w-full overflow-hidden text-left transition active:scale-[0.99] hover:border-indigo-400 dark:hover:border-indigo-500`}>
                     <span className={`w-1.5 shrink-0 ${style.bar}`} aria-hidden="true" />
                     <span className="flex min-w-0 flex-1 flex-col gap-2 p-4">
                       <span className="flex items-center justify-between gap-2">
@@ -458,16 +454,16 @@ export default function EngineerDashboard() {
                           <span className={`flex items-center gap-1 text-xs ${muted}`}><Clock size={12} /> {age}</span>
                         )}
                       </span>
-                      <span className={`truncate font-semibold ${heading}`}>{ticket.title}</span>
-                      <span className={`line-clamp-2 text-sm ${muted}`}>{ticket.description}</span>
-                      <span className="flex items-center justify-between">
-                        <span className="flex flex-wrap items-center gap-2">
+                      <span className={`line-clamp-2 font-semibold leading-snug ${heading}`}>{ticket.title}</span>
+                      <span className={`line-clamp-2 text-xs ${muted}`}>{ticket.description}</span>
+                      <span className="mt-auto flex items-center justify-between pt-1">
+                        <span className="flex items-center gap-2">
                           <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                             {(ticket.status || '').replace(/_/g, ' ')}
                           </span>
                           {ticket.sla_breached && (
                             <span className="flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400">
-                              <ShieldAlert size={12} /> SLA risk
+                              <ShieldAlert size={12} /> SLA
                             </span>
                           )}
                         </span>
