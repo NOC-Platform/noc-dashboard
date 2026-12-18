@@ -37,30 +37,37 @@ export default function EngineerJobs() {
   };
 
   const startTracking = () => {
-    if (tracking) return;
+    if (watchIdRef.current !== null) return; // already watching
     if (!navigator.geolocation) return;
     setTracking(true);
+
+    // Immediate first fix — send location within 10s
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        lastPosRef.current = { lat: latitude, lng: longitude, accuracy };
+        pingServer(latitude, longitude, accuracy);
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+    );
+
     watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
         lastPosRef.current = { lat: latitude, lng: longitude, accuracy };
-        // Send initial ping IMMEDIATELY on first fix for instant map appearance
+        // Send on every substantial move
         pingServer(latitude, longitude, accuracy);
       },
       (err) => console.warn('Geo watch error:', err),
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
-    const send = () => {
+
+    // Backup periodic ping every 10s
+    pingTimerRef.current = setInterval(() => {
       const p = lastPosRef.current;
       if (p) pingServer(p.lat, p.lng, p.accuracy);
-    };
-    // Fallback initial ping
-    navigator.geolocation.getCurrentPosition(
-      (pos) => pingServer(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
-      () => {},
-      { enableHighAccuracy: true, timeout: 5000, maximumAge: 5000 }
-    );
-    pingTimerRef.current = setInterval(send, 15000);
+    }, 10000);
   };
 
   const stopTracking = async () => {
@@ -96,6 +103,7 @@ export default function EngineerJobs() {
       window.removeEventListener(SHIFT_EVENT_ENDED, onEnd);
       window.removeEventListener(SHIFT_EVENT_STARTED, onStart);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -107,30 +115,60 @@ export default function EngineerJobs() {
     return () => window.removeEventListener('job-pending', onPending);
   }, []);
 
-  // 5-second poll for force-shift override / end
+  // 5-second poll for force-shift override / end / suspension
   useEffect(() => {
+    if (!token) return undefined;
+    let cancelled = false;
+
+    const forceLogout = () => {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user_info_cache');
+      window.location.href = '/';
+    };
+
     const fetchProfile = async () => {
       try {
         const res = await axios.get(`${API_URL}/engineer/me`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        const forced = res.data?.force_shift_date || null;
-        const locked = res.data?.force_shift_locked === true;
-        const shiftActiveFromApi = res.data?.shift_active;
+        if (cancelled) return;
+
+        const data = res.data || {};
+        const forced = data.force_shift_date || null;
+        const locked = data.force_shift_locked === true;
+        const shiftActiveFromApi = data.shift_active;
+        const techStatus = (data.status || '').toLowerCase();
 
         setForceShiftDate(forced);
         setForceLocked(locked);
+
+        // Suspension → logout (this is the ONLY case we log out)
+        if (techStatus === 'offline') {
+          stopTracking();
+          forceLogout();
+          return;
+        }
+
         const forcedToday = forced && isShiftStarted(forced);
 
-        if (forcedToday && !locked) {
+        if (locked) {
+          // Force-end: clear jobs, stop tracking, do NOT log out
+          hadForceShiftRef.current = false;
+          setShiftActive(false);
+          setTickets([]);
+          stopTracking();
+        } else if (forcedToday) {
           hadForceShiftRef.current = true;
           setShiftActive(true);
-          if (!tracking) startTracking();
+          startTracking();
         } else if (hadForceShiftRef.current && !forcedToday) {
           hadForceShiftRef.current = false;
           setShiftActive(false);
           setTickets([]);
           stopTracking();
+        } else if (shiftActiveFromApi === true) {
+          setShiftActive(true);
+          startTracking();
         } else if (shiftActiveFromApi === false) {
           setShiftActive(false);
           setTickets([]);
@@ -141,18 +179,26 @@ export default function EngineerJobs() {
           stopTracking();
         }
       } catch (err) {
-        console.error(err);
+        if (err?.response?.status === 401 || err?.response?.status === 403) {
+          forceLogout();
+        } else {
+          console.error(err);
+        }
       }
     };
+
     fetchProfile();
     const interval = setInterval(fetchProfile, 5000);
-    return () => clearInterval(interval);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, API_URL, shiftActive, tracking]);
+  }, [token, API_URL]);
 
   useEffect(() => {
     if (!shiftActive) { setLoading(false); return undefined; }
-    if (!tracking) startTracking();
+    if (watchIdRef.current === null) startTracking();
     const fetchData = async () => {
       try {
         const res = await axios.get(`${API_URL}/engineer/tickets/`, {
@@ -166,10 +212,11 @@ export default function EngineerJobs() {
     fetchData();
     const interval = setInterval(fetchData, 5000);
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shiftActive, token, API_URL]);
 
   const handleBeginShift = () => {
-    if (forceLocked) return;  // Guard: admin locked it
+    if (forceLocked) return;
     startShift();
     broadcastShiftStarted();
     setShiftActive(true);
@@ -215,7 +262,6 @@ export default function EngineerJobs() {
         </div>
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{headline}</h2>
         <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">{body}</p>
-
         {!forceLocked && !afterCutoff && !beforeStart && (
           <button onClick={handleBeginShift}
             className="w-full max-w-xs py-3.5 rounded-xl font-bold text-white shadow-lg active:scale-95 transition"

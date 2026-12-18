@@ -19,6 +19,7 @@ export default function EngineerDashboard() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
   const hadForceShiftRef = useRef(false);
+  const trackingStartedRef = useRef(false);
 
   const stopLocalTracking = () => {
     try { sessionStorage.removeItem('loc_tracking'); } catch { /* ignore */ }
@@ -26,13 +27,47 @@ export default function EngineerDashboard() {
       navigator.geolocation.clearWatch(window.__engWatchId);
       window.__engWatchId = null;
     }
-    // Tell backend to stop tracking
+    trackingStartedRef.current = false;
     if (token) {
       fetch(`${API_URL}/engineer/location/stop`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       }).catch(() => {});
     }
+  };
+
+  const startLocalTracking = () => {
+    if (trackingStartedRef.current) return;
+    if (!navigator.geolocation) return;
+    trackingStartedRef.current = true;
+    try { sessionStorage.setItem('loc_tracking', '1'); } catch { /* ignore */ }
+
+    const send = (pos) => {
+      fetch(`${API_URL}/engineer/location`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy_m: pos.coords.accuracy,
+          is_tracking: true,
+        }),
+      }).catch(() => {});
+    };
+
+    // Fire immediately — within 10s the location will be posted
+    navigator.geolocation.getCurrentPosition(
+      send,
+      (err) => console.warn('Geo initial error:', err),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+    );
+
+    const watchId = navigator.geolocation.watchPosition(
+      send,
+      (err) => console.warn('Geo watch error:', err),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+    window.__engWatchId = watchId;
   };
 
   useEffect(() => {
@@ -74,7 +109,7 @@ export default function EngineerDashboard() {
         setForceShiftDate(forced);
         setForceLocked(locked);
 
-        // Suspended technician → instant logout
+        // Suspended → logout (this is the ONLY case we log out)
         if (techStatus === 'offline') {
           stopLocalTracking();
           forceLogout();
@@ -84,22 +119,26 @@ export default function EngineerDashboard() {
         const forcedToday = forced && isShiftStarted(forced);
 
         if (locked) {
-          // Admin force-ended the shift → drop jobs immediately & stop tracking
+          // Force-end: clear jobs, stop tracking, do NOT log out
           hadForceShiftRef.current = false;
           setShiftActive(false);
           setTickets([]);
           stopLocalTracking();
         } else if (forcedToday) {
+          // Force-start or auto-shift → start tracking within 5s
           hadForceShiftRef.current = true;
           setShiftActive(true);
+          startLocalTracking();
         } else if (hadForceShiftRef.current && !forcedToday) {
-          // Force-shift disappeared → end shift
           hadForceShiftRef.current = false;
           setShiftActive(false);
           setTickets([]);
           stopLocalTracking();
+        } else if (shiftActiveFromApi === true) {
+          // Backend says active → start tracking if not yet
+          setShiftActive(true);
+          startLocalTracking();
         } else if (shiftActiveFromApi === false) {
-          // Backend says shift is not active → clear jobs
           setShiftActive(false);
           setTickets([]);
           stopLocalTracking();
@@ -161,6 +200,7 @@ export default function EngineerDashboard() {
     startShift();
     broadcastShiftStarted();
     setShiftActive(true);
+    startLocalTracking();
   };
 
   if (!shiftActive) {

@@ -46,8 +46,8 @@ export default function EngineerLayout({ children }) {
   // 6 PM auto-cutoff (skipped if Admin force-started the shift)
   const [forceShiftDate, setForceShiftDate] = useState(null);
 
-  // 5-second poll for force-shift + auto-start tracking
   // 5-second poll for suspension / force-shift / auto-tracking
+  // 5-second poll for suspension / force-shift / auto-tracking on login
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
@@ -61,6 +61,45 @@ export default function EngineerLayout({ children }) {
       window.location.href = '/';
     };
 
+    const stopTracking = () => {
+      try { sessionStorage.removeItem('loc_tracking'); } catch { /* ignore */ }
+      if (window.__engWatchId && navigator.geolocation) {
+        navigator.geolocation.clearWatch(window.__engWatchId);
+        window.__engWatchId = null;
+      }
+      fetch(`${API_URL}/engineer/location/stop`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    };
+
+    const startTracking = () => {
+      if (window.__engWatchId) return; // already tracking
+      if (!navigator.geolocation) return;
+      try { sessionStorage.setItem('loc_tracking', '1'); } catch { /* ignore */ }
+
+      const send = (pos) => {
+        fetch(`${API_URL}/engineer/location`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy_m: pos.coords.accuracy,
+            is_tracking: true,
+          }),
+        }).catch(() => {});
+      };
+
+      // Fire immediately — location appears within 10s
+      navigator.geolocation.getCurrentPosition(
+        send, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+      );
+      window.__engWatchId = navigator.geolocation.watchPosition(
+        send, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    };
+
     const fetchProfile = async () => {
       try {
         const res = await fetch(`${API_URL}/engineer/me`, {
@@ -68,7 +107,6 @@ export default function EngineerLayout({ children }) {
         });
         if (cancelled) return;
 
-        // Suspended or unauthorized → instant logout
         if (res.status === 401 || res.status === 403) {
           forceLogout();
           return;
@@ -79,44 +117,24 @@ export default function EngineerLayout({ children }) {
           const techStatus = (data.status || '').toLowerCase();
           const shiftActive = data.shift_active === true;
 
-          // Suspended technician → logout immediately
-          if (techStatus === 'offline' || locked) {
+          // Suspended → logout
+          if (techStatus === 'offline') {
+            stopTracking();
             forceLogout();
             return;
           }
 
           setForceShiftDate(data.force_shift_date || null);
 
-          // Start tracking if shift active and not already
-          if (shiftActive && !sessionStorage.getItem('loc_tracking')) {
-            if (navigator.geolocation) {
-              sessionStorage.setItem('loc_tracking', '1');
-              const send = (pos) => {
-                fetch(`${API_URL}/engineer/location`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                  body: JSON.stringify({
-                    lat: pos.coords.latitude,
-                    lng: pos.coords.longitude,
-                    accuracy_m: pos.coords.accuracy,
-                    is_tracking: true,
-                  }),
-                }).catch(() => { });
-              };
-              navigator.geolocation.getCurrentPosition(send, () => { }, { enableHighAccuracy: true, timeout: 5000 });
-              const watchId = navigator.geolocation.watchPosition(send, () => { }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
-              window.__engWatchId = watchId;
-            }
-          } else if (!shiftActive && sessionStorage.getItem('loc_tracking')) {
-            sessionStorage.removeItem('loc_tracking');
-            if (window.__engWatchId && navigator.geolocation) {
-              navigator.geolocation.clearWatch(window.__engWatchId);
-              window.__engWatchId = null;
-            }
-            fetch(`${API_URL}/engineer/location/stop`, {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${token}` },
-            }).catch(() => { });
+          if (locked) {
+            // Force-end → stop tracking, do NOT log out
+            stopTracking();
+          } else if (shiftActive) {
+            // Shift active (auto or forced) → ensure tracking starts within 10s
+            startTracking();
+          } else {
+            // Shift ended (past cutoff, no force)
+            stopTracking();
           }
         }
       } catch { /* network error — ignore */ }
@@ -124,7 +142,10 @@ export default function EngineerLayout({ children }) {
 
     fetchProfile();
     const interval = setInterval(fetchProfile, 5000);
-    return () => { cancelled = true; clearInterval(interval); };
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, [token]);
 
   useEffect(() => {
