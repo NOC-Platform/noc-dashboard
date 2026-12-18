@@ -165,7 +165,7 @@ export default function EngineerLayout({ children }) {
       if (isAfterCutoff(now, forceShiftDate)) {
         endShift();
         broadcastShiftEnded();
-        cacheShiftActive(false); // ← keep hydration cache consistent
+        cacheShiftActive(false);
         const token = localStorage.getItem('token');
         if (token) {
           fetch(`${API_URL}/engineer/location/stop`, {
@@ -325,7 +325,6 @@ export default function EngineerLayout({ children }) {
     { name: 'My Jobs', path: '/engineer/jobs', icon: <ListTodo size={20} />, module: 'jobs' },
     { name: 'History', path: '/engineer/history', icon: <History size={20} />, module: 'job-archive' },
     { name: 'Performance', path: '/engineer/performance', icon: <TrendingUp size={20} />, module: 'performance' },
-    // ─── NEW Engineer tools ───
     { name: 'SDFA Access', path: '/engineer/sdfa', icon: <Search size={20} />, module: 'sdfa' },
     { name: 'Data Capture', path: '/engineer/data-capture', icon: <ClipboardList size={20} />, module: 'data-capture' },
     { name: 'Project Green', path: '/engineer/green', icon: <Leaf size={20} />, module: 'green' },
@@ -359,12 +358,28 @@ export default function EngineerLayout({ children }) {
     return enabledModules.includes('settings');
   }, [modulesConfig, enabledModules]);
 
-  const engineerMobileNav = [
-    { name: 'Home', path: '/engineer', icon: <Home size={22} /> },
-    { name: 'Jobs', path: '/engineer/jobs', icon: <ListTodo size={22} /> },
-    { name: 'History', path: '/engineer/history', icon: <History size={22} /> },
-    { name: 'Profile', path: '/engineer/settings/profile', icon: <UserCircle size={22} /> },
-  ];
+  // ─── Mobile bottom nav: Home / Jobs / History / SDFA ───
+  const sdfaEnabled = useMemo(() => {
+    const hasConfig = modulesConfig.length > 0;
+    if (!hasConfig) return true;
+    const enabled = enabledModules.includes('sdfa');
+    const planOk = !planModules || planModules.length === 0 || planModules.includes('sdfa');
+    return enabled && planOk;
+  }, [modulesConfig, enabledModules, planModules]);
+
+  const engineerMobileNav = useMemo(() => {
+    const base = [
+      { name: 'Home', path: '/engineer', icon: <Home size={22} /> },
+      { name: 'Jobs', path: '/engineer/jobs', icon: <ListTodo size={22} /> },
+      { name: 'History', path: '/engineer/history', icon: <History size={22} /> },
+    ];
+    if (sdfaEnabled) {
+      base.push({ name: 'SDFA', path: '/engineer/sdfa', icon: <Search size={22} /> });
+    } else {
+      base.push({ name: 'Profile', path: '/engineer/settings/profile', icon: <UserCircle size={22} /> });
+    }
+    return base;
+  }, [sdfaEnabled]);
 
   const currentPage = useMemo(() => {
     const meta = ROUTE_META[location.pathname];
