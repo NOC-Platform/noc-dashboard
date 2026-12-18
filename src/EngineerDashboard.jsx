@@ -1,22 +1,66 @@
 import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { Clock, CheckCircle, Play, TrendingUp, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CheckCircle, ChevronRight, Clock, ListChecks, Play, ShieldAlert, TrendingUp } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
   isBeforeStart, isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
 } from './utils/workday';
 
+const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+
+const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800';
+const muted = 'text-slate-500 dark:text-slate-400';
+const heading = 'text-slate-900 dark:text-white';
+const focusRing = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
+
+const SEVERITY = {
+  disaster: { bar: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300' },
+  high: { bar: 'bg-orange-500', badge: 'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300' },
+  average: { bar: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300' },
+  warning: { bar: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-500/10 dark:text-sky-300' },
+};
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+};
+
+const timeAgo = (value) => {
+  if (!value) return '';
+  const s = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  if (s < 60) return 'Just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+};
+
+function LiveClock() {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div className="sm:text-right">
+      <p className={`text-xs ${muted}`}>
+        {now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+      </p>
+      <p className={`text-2xl font-semibold tabular-nums ${heading}`}>{now.toLocaleTimeString('en-US', { hour12: false })}</p>
+    </div>
+  );
+}
+
 export default function EngineerDashboard() {
   const [tickets, setTickets] = useState([]);
-  const [resolvedCount, setResolvedCount] = useState(0);
+  const [resolvedToday, setResolvedToday] = useState(0);
+  const [totalResolved, setTotalResolved] = useState(0);
   const [loading, setLoading] = useState(true);
   const [forceShiftDate, setForceShiftDate] = useState(null);
   const [forceLocked, setForceLocked] = useState(false);
   const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
   const navigate = useNavigate();
 
-  const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
   const hadForceShiftRef = useRef(false);
   const trackingStartedRef = useRef(false);
@@ -163,7 +207,7 @@ export default function EngineerDashboard() {
       clearInterval(interval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, API_URL]);
+  }, [token]);
 
   useEffect(() => {
     if (!shiftActive) { setLoading(false); return undefined; }
@@ -182,18 +226,17 @@ export default function EngineerDashboard() {
         const res = await axios.get(`${API_URL}/engineer/tickets/history`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        const history = res.data || [];
         const today = new Date().toISOString().slice(0, 10);
-        const count = (res.data || []).filter(
-          (t) => t.resolved_at && t.resolved_at.slice(0, 10) === today
-        ).length;
-        setResolvedCount(count);
+        setResolvedToday(history.filter((t) => t.resolved_at && t.resolved_at.slice(0, 10) === today).length);
+        setTotalResolved(history.length);
       } catch { /* silent */ }
     };
     fetchData();
     fetchResolved();
     const interval = setInterval(() => { fetchData(); fetchResolved(); }, 5000);
     return () => clearInterval(interval);
-  }, [shiftActive, token, API_URL]);
+  }, [shiftActive, token]);
 
   const handleBeginShift = () => {
     if (forceLocked) return;
@@ -203,139 +246,158 @@ export default function EngineerDashboard() {
     startLocalTracking();
   };
 
+  /* ---------- shift not active ---------- */
   if (!shiftActive) {
     const now = new Date();
     const beforeStart = isBeforeStart(now, forceShiftDate);
     const afterCutoff = isAfterCutoff(now, forceShiftDate);
+    const canBegin = !forceLocked && !afterCutoff && !beforeStart;
 
-    const headline = forceLocked
-      ? 'Shift Ended by Admin'
-      : afterCutoff
-        ? 'Shift Ended'
-        : beforeStart
-          ? 'Shift Not Yet Started'
-          : 'Ready to Begin Your Shift?';
+    const headline = forceLocked ? 'Shift ended by admin'
+      : afterCutoff ? 'Shift ended'
+      : beforeStart ? 'Shift not yet started'
+      : 'Ready to begin your shift?';
 
     const body = forceLocked
-      ? 'Your administrator has ended your shift. You will be able to begin again tomorrow or when admin reactivates.'
-      : afterCutoff
-        ? 'Your workday has ended. Jobs will be available again tomorrow.'
-        : beforeStart
-          ? 'Your shift starts at 6:00 AM. Please come back then — or ask your admin to start your shift early.'
-          : 'Tap the button below to start your workday and see your assigned jobs.';
+      ? 'Your administrator has ended your shift. You can begin again tomorrow, or when your admin reactivates you.'
+      : afterCutoff ? 'Your workday has ended. Jobs will be available again tomorrow.'
+      : beforeStart ? 'Your shift starts at 6:00 AM. Come back then, or ask your admin to start your shift early.'
+      : 'Start your workday to see your assigned jobs. Your location is shared while your shift is active.';
 
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
-        <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-5 ${
-          forceLocked ? 'bg-orange-100 dark:bg-orange-900/30' : 'bg-blue-100 dark:bg-blue-900/30'
+      <div className="mx-auto flex min-h-[70vh] max-w-sm flex-col items-center justify-center px-2 text-center">
+        <div className={`mb-6 flex h-20 w-20 items-center justify-center rounded-full ${
+          forceLocked ? 'bg-orange-50 text-orange-500 dark:bg-orange-500/10' : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300'
         }`}>
-          {forceLocked ? <AlertTriangle size={34} className="text-orange-500" /> : <Play size={34} className="text-blue-600" />}
+          {forceLocked ? <AlertTriangle size={34} /> : <Play size={34} />}
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{headline}</h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">{body}</p>
-        {!forceLocked && !afterCutoff && !beforeStart && (
+        <h1 className={`text-2xl font-semibold ${heading}`}>{headline}</h1>
+        <p className={`mb-8 mt-2 text-sm leading-relaxed ${muted}`}>{body}</p>
+        {canBegin && (
           <button onClick={handleBeginShift}
-            className="w-full max-w-xs py-3.5 rounded-xl font-bold text-white shadow-lg active:scale-95 transition"
-            style={{ backgroundColor: 'var(--tenant-primary)' }}
-          >
-            Begin Shift
+            className={`w-full rounded-2xl py-4 text-base font-semibold text-white shadow-lg transition active:scale-[0.98] ${focusRing}`}
+            style={{ backgroundColor: 'var(--tenant-primary)' }}>
+            Begin shift
           </button>
         )}
       </div>
     );
   }
 
-  if (loading) return <p className="p-6 text-gray-500">Loading...</p>;
+  /* ---------- loading ---------- */
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-4" aria-busy="true">
+        <div className="h-14 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />)}
+        </div>
+        <div className="h-40 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <span className="sr-only">Loading your jobs…</span>
+      </div>
+    );
+  }
 
-  const now = new Date();
-  const dateStr = now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const timeStr = now.toLocaleTimeString('en-US', { hour12: false });
+  const slaRisk = tickets.filter((t) => t.sla_breached).length;
+  const stats = [
+    { label: 'Active jobs', value: tickets.length, Icon: ListChecks, tone: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300' },
+    { label: 'Resolved today', value: resolvedToday, Icon: CheckCircle, tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300' },
+    { label: 'Total resolved', value: totalResolved, Icon: TrendingUp, tone: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300' },
+    { label: 'SLA risk', value: slaRisk, Icon: ShieldAlert, tone: slaRisk ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300' },
+  ];
 
-  const activeCount = tickets.length;
-
+  /* ---------- dashboard ---------- */
   return (
-    <div className="space-y-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-5">
       {forceShiftDate && (
-        <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-600 dark:text-emerald-400">
-          <strong>Admin has started your shift.</strong> You can access your jobs now.
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <CheckCircle size={16} className="shrink-0" />
+          <span><strong>Your admin started your shift.</strong> Your jobs are ready.</span>
         </div>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Good morning! 👋</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Here's your workload for today.</p>
+          <h1 className={`text-2xl font-semibold ${heading}`}>{greeting()}</h1>
+          <p className={`text-sm ${muted}`}>Here’s your workload for today.</p>
         </div>
-        <div className="text-right">
-          <p className="text-xs text-gray-500 dark:text-gray-400">{dateStr}</p>
-          <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">{timeStr}</p>
-        </div>
-      </div>
+        <LiveClock />
+      </header>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400"><Clock size={14} /> Active Jobs</div>
-          <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{activeCount}</p>
-        </div>
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400"><CheckCircle size={14} /> Resolved Today</div>
-          <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{resolvedCount}</p>
-        </div>
-        <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-orange-600 dark:text-orange-400"><TrendingUp size={14} /> Total Resolved</div>
-          <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">{resolvedCount}</p>
-        </div>
-        <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400"><AlertTriangle size={14} /> SLA Risk</div>
-          <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">
-            {tickets.filter((t) => t.sla_breached).length}
-          </p>
-        </div>
-      </div>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map(({ label, value, Icon, tone }) => (
+          <div key={label} className={`${card} flex flex-col gap-3 p-4`}>
+            <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}>
+              <Icon size={18} aria-hidden="true" />
+            </div>
+            <div>
+              <dd className={`text-3xl font-semibold tabular-nums ${heading}`}>{value}</dd>
+              <dt className={`text-xs font-medium ${muted}`}>{label}</dt>
+            </div>
+          </div>
+        ))}
+      </dl>
 
-      <div>
+      <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white">Assigned to You</h2>
-          <button onClick={() => navigate('/engineer/jobs')} className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline">View All →</button>
+          <h2 className={`text-lg font-semibold ${heading}`}>Assigned to you</h2>
+          <button onClick={() => navigate('/engineer/jobs')}
+            className={`inline-flex items-center gap-0.5 rounded-md px-1 py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400 ${focusRing}`}>
+            View all <ChevronRight size={16} />
+          </button>
         </div>
 
         {tickets.length === 0 ? (
-          <div className="text-center py-12 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
-            <CheckCircle size={48} className="mx-auto mb-3 text-green-500" />
-            <p className="text-sm text-gray-500 dark:text-gray-400">No jobs assigned to you.</p>
+          <div className={`${card} flex flex-col items-center px-6 py-14 text-center`}>
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-500 dark:bg-emerald-500/10">
+              <CheckCircle size={24} />
+            </div>
+            <p className={`font-medium ${heading}`}>You’re all caught up</p>
+            <p className={`mt-1 text-sm ${muted}`}>No jobs are assigned to you right now.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {tickets.slice(0, 6).map((ticket) => {
               const sev = (ticket.severity || '').toLowerCase();
-              const sevColors = {
-                disaster: 'bg-red-500/20 text-red-500 border-red-500/50',
-                high: 'bg-orange-500/20 text-orange-500 border-orange-500/50',
-                average: 'bg-yellow-500/20 text-yellow-500 border-yellow-500/50',
-                warning: 'bg-blue-500/20 text-blue-400 border-blue-500/50',
-              };
-              const colorClass = sevColors[sev] || sevColors.warning;
+              const style = SEVERITY[sev] || SEVERITY.warning;
+              const age = timeAgo(ticket.created_at);
               return (
-                <div key={ticket.id} onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
-                  className="rounded-xl border border-gray-200 bg-white dark:bg-gray-800 dark:border-gray-700 p-4 cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
-                >
-                  <div className="flex justify-between items-start mb-2">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${colorClass}`}>{ticket.severity || 'WARNING'}</span>
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 flex items-center gap-1"><Clock size={10} /> 7h ago</span>
-                  </div>
-                  <h3 className="font-bold text-sm text-gray-900 dark:text-white mb-1 truncate">{ticket.title}</h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mb-3">{ticket.description}</p>
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                      {(ticket.status || '').replace('_', ' ')}
+                <li key={ticket.id}>
+                  <button onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
+                    className={`${card} ${focusRing} group relative flex w-full overflow-hidden text-left transition active:scale-[0.99] hover:border-indigo-400 dark:hover:border-indigo-500`}>
+                    <span className={`w-1.5 shrink-0 ${style.bar}`} aria-hidden="true" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-2 p-4">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ring-1 ring-inset ${style.badge}`}>
+                          {ticket.severity || 'Warning'}
+                        </span>
+                        {age && (
+                          <span className={`flex items-center gap-1 text-xs ${muted}`}><Clock size={12} /> {age}</span>
+                        )}
+                      </span>
+                      <span className={`truncate font-semibold ${heading}`}>{ticket.title}</span>
+                      <span className={`line-clamp-2 text-sm ${muted}`}>{ticket.description}</span>
+                      <span className="flex items-center justify-between">
+                        <span className="flex items-center gap-2">
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                            {(ticket.status || '').replace(/_/g, ' ')}
+                          </span>
+                          {ticket.sla_breached && (
+                            <span className="flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                              <ShieldAlert size={12} /> SLA risk
+                            </span>
+                          )}
+                        </span>
+                        <ChevronRight size={18} className="text-slate-400 transition group-hover:translate-x-0.5" aria-hidden="true" />
+                      </span>
                     </span>
-                  </div>
-                </div>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 }
