@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-// Fix default marker icons in Vite
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
@@ -14,12 +13,19 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
-function makeMarkerIcon(color) {
+function makeMarkerIcon(color, name) {
+  const safeName = (name || 'Engineer')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
   return L.divIcon({
     className: 'custom-marker',
     html: `
       <div style="position: relative; width: 24px; height: 24px;">
         <div style="position: absolute; top: 0; left: 0; width: 24px; height: 24px; border-radius: 50%; background: ${color}; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.4);"></div>
+        <div style="position: absolute; top: -26px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.9); color: #fff; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.3); pointer-events: none;">
+          ${safeName}
+        </div>
       </div>
     `,
     iconSize: [24, 24],
@@ -29,9 +35,9 @@ function makeMarkerIcon(color) {
 }
 
 const STATUS_COLORS = {
-  active: '#f59e0b',    // amber — on route / on job
-  available: '#10b981', // green — idle
-  offline: '#94a3b8',   // grey — no ping in 3+ min
+  active: '#f59e0b',
+  available: '#10b981',
+  offline: '#94a3b8',
 };
 
 export default function MapView({ engineers = [], height = '600px', defaultCenter = [5.6037, -0.1870] }) {
@@ -84,7 +90,7 @@ export default function MapView({ engineers = [], height = '600px', defaultCente
       if (isOffline) color = STATUS_COLORS.offline;
       else if (eng.ticket) color = STATUS_COLORS.active;
 
-      const icon = makeMarkerIcon(color);
+      const icon = makeMarkerIcon(color, eng.name || 'Engineer');
 
       const popupHtml = `
         <div style="min-width: 200px; font-family: sans-serif;">

@@ -20,6 +20,7 @@ export default function EngineerJobs() {
   const watchIdRef = useRef(null);
   const pingTimerRef = useRef(null);
   const lastPosRef = useRef(null);
+  const hadForceShiftRef = useRef(false);
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
@@ -47,7 +48,6 @@ export default function EngineerJobs() {
       (err) => console.warn('Geo watch error:', err),
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
     );
-    // Send initial ping + periodic pings every 15s
     const send = () => {
       const p = lastPosRef.current;
       if (p) pingServer(p.lat, p.lng, p.accuracy);
@@ -91,7 +91,6 @@ export default function EngineerJobs() {
       window.removeEventListener(SHIFT_EVENT_ENDED, onEnd);
       window.removeEventListener(SHIFT_EVENT_STARTED, onStart);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -103,7 +102,7 @@ export default function EngineerJobs() {
     return () => window.removeEventListener('job-pending', onPending);
   }, []);
 
-  // Poll /engineer/me every 5 seconds for force-shift changes
+  // 5-second poll for force-shift override / end
   useEffect(() => {
     const fetchProfile = async () => {
       try {
@@ -114,11 +113,18 @@ export default function EngineerJobs() {
         setForceShiftDate(forced);
 
         const forcedToday = forced && isShiftStarted(forced);
+
         if (forcedToday) {
+          hadForceShiftRef.current = true;
           setShiftActive(true);
           startTracking();
+        } else if (hadForceShiftRef.current && !forcedToday) {
+          // Admin just ended the forced shift → clear jobs and stop tracking immediately
+          hadForceShiftRef.current = false;
+          setShiftActive(false);
+          setTickets([]);
+          stopTracking();
         } else if (shiftActive && !forcedToday && !isShiftStarted()) {
-          // Admin force-ended the shift → drop jobs immediately
           setShiftActive(false);
           setTickets([]);
           stopTracking();
@@ -130,12 +136,10 @@ export default function EngineerJobs() {
     fetchProfile();
     const interval = setInterval(fetchProfile, 5000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, API_URL]);
 
   useEffect(() => {
     if (!shiftActive) { setLoading(false); return undefined; }
-    // Start tracking if shift is active and not already tracking
     if (!tracking) startTracking();
     const fetchData = async () => {
       try {
@@ -150,7 +154,6 @@ export default function EngineerJobs() {
     fetchData();
     const interval = setInterval(fetchData, 5000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shiftActive, token, API_URL]);
 
   const handleBeginShift = () => {

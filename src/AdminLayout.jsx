@@ -47,7 +47,7 @@ const EMPTY_ACCESS = {
 
 const getModuleMeta = (t) => ({
   dashboard: { name: t('dashboard', 'Dashboard'), icon: <LayoutDashboard size={20} />, defaultDesc: 'Real-time snapshot of your network operations.' },
-  jobs: { name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, defaultDesc: `Manage ${t('tickets', 'tickets')}, alerts, and assignments.` },
+  jobs: { name: 'Site Jobs', icon: <Wrench size={20} />, defaultDesc: `Manage ${t('tickets', 'tickets')}, alerts, and assignments.` },
   'job-archive': { name: 'Job Archive', icon: <Archive size={20} />, defaultDesc: 'Pending holds and closed jobs.' },
   engineers: { name: t('engineers', 'Engineers'), icon: <Users size={20} />, defaultDesc: `Manage ${t('engineers', 'engineers')} and assignments.` },
   dispatchers: { name: t('dispatcher', 'Dispatcher'), icon: <UserCog size={20} />, defaultDesc: `Manage ${t('dispatcher', 'dispatcher')} activity.` },
@@ -64,10 +64,10 @@ const getModuleMeta = (t) => ({
 
 const getRouteMeta = (t) => ({
   '/dashboard': { title: t('dashboard', 'Dashboard'), desc: 'Overview of platform health, metrics, and recent activity.' },
-  '/jobs': { title: `Active ${t('jobs', 'Jobs')}`, desc: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
+  '/jobs': { title: `Active ${t('jobs', 'Site Jobs')}`, desc: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
   '/updated-jobs': { title: 'Updated Jobs', desc: 'Jobs actively being worked by engineers, with live timestamps.' },
-  '/pending-jobs': { title: `Pending ${t('jobs', 'Jobs')}`, desc: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
-  '/closed-jobs': { title: `Closed ${t('jobs', 'Jobs')}`, desc: `Resolved and archived ${t('jobs', 'jobs')}.` },
+  '/pending-jobs': { title: `Pending ${t('jobs', 'Site Jobs')}`, desc: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
+  '/closed-jobs': { title: `Closed ${t('jobs', 'Site Jobs')}`, desc: `Resolved and archived ${t('jobs', 'jobs')}.` },
   '/admin': { title: t('engineers', 'Engineers'), desc: `Manage field ${t('engineers', 'engineers')}.` },
   '/dispatchers': { title: t('dispatcher', 'Dispatchers'), desc: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
   '/dispatcher-activity': { title: `${t('dispatcher', 'Dispatcher')} Activity`, desc: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
@@ -219,21 +219,21 @@ const buildNav = (t, access) => {
     navItems = [
       { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },
       {
-        name: t('jobs', 'Jobs'), icon: <Wrench size={20} />, module: 'jobs', subModules: [
-          { name: `Active ${t('jobs', 'Jobs')}`, path: '/jobs', description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
+        name: 'Site Jobs', icon: <Wrench size={20} />, module: 'jobs', subModules: [
+          { name: `Active Site Jobs`, path: '/jobs', description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.` },
           { name: 'Updated Jobs', path: '/updated-jobs', description: 'Jobs actively being worked by engineers, with live timestamps.' },
         ]
       },
       {
         name: 'Job Archive', icon: <Archive size={20} />, module: 'job-archive', subModules: [
-          { name: `Pending ${t('jobs', 'Jobs')}`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
-          { name: `Closed ${t('jobs', 'Jobs')}`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
+          { name: `Pending Site Jobs`, path: '/pending-jobs', description: `${t('jobs', 'Jobs')} waiting to be dispatched.` },
+          { name: `Closed Site Jobs`, path: '/closed-jobs', description: `Resolved and archived ${t('jobs', 'jobs')}.` },
         ]
       },
-      { name: t('engineers', 'Engineers'), path: '/admin', icon: <Users size={20} />, module: 'engineers', title: t('engineers', 'Engineers'), description: `Manage field ${t('engineers', 'engineers')} and assignments.` },
+      { name: t('engineers', 'Field Engineers'), path: '/admin', icon: <Users size={20} />, module: 'engineers', title: t('engineers', 'Field Engineers'), description: `Manage field ${t('engineers', 'engineers')} and assignments.` },
       {
-        name: `${t('dispatcher', 'Dispatcher')} Mgmt`, icon: <UserCog size={20} />, module: 'dispatchers', subModules: [
-          { name: t('dispatcher', 'Dispatchers'), path: '/dispatchers', description: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
+        name: `NOC Dispatcher`, icon: <UserCog size={20} />, module: 'dispatchers', subModules: [
+          { name: t('dispatcher', 'NOC Dispatcher'), path: '/dispatchers', description: `Manage ${t('dispatcher', 'dispatcher')} accounts.` },
           { name: `${t('dispatcher', 'Dispatcher')} Activity`, path: '/dispatcher-activity', description: `Monitor ${t('dispatcher', 'dispatcher')} actions.` },
         ]
       },
@@ -246,7 +246,7 @@ const buildNav = (t, access) => {
         ]
       },
       { name: 'SLA Reports', path: '/sla', icon: <AlertTriangle size={20} />, module: 'sla', title: 'SLA Reports', description: 'View SLA breaches and reports.' },
-      { name: t('customers', 'Customers'), path: '/customers', icon: <Building size={20} />, module: 'customers', title: t('customers', 'Customers'), description: `Manage ${t('customers', 'customer')} accounts and billing.` },
+      { name: t('customers', 'Subscribers'), path: '/customers', icon: <Building size={20} />, module: 'customers', title: t('customers', 'Subscribers'), description: `Manage ${t('customers', 'customer')} accounts and billing.` },
       { name: 'Live Map', path: '/map', icon: <MapPin size={20} />, module: 'map', title: 'Live Map', description: 'See engineers in real time on the map.' },
       { name: 'System Logs', path: '/logs', icon: <FileText size={20} />, module: 'logs', title: 'System Logs', description: 'View system audit logs and events.' },
       { name: 'Support', path: '/support', icon: <LifeBuoy size={20} />, module: 'support', title: 'Support', description: 'Manage support tickets and requests.' },
@@ -380,7 +380,6 @@ export default function AdminLayout({ children }) {
     return () => { cancelled = true; };
   }, [token]);
 
-  // 5-second poll for suspension / deactivation lockout
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
