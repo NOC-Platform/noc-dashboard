@@ -4,8 +4,17 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Content Security Policy (meta fallback)
+         Ensures scripts/styles/APIs load even if a header isn't applied by the host.
+         Must match the policy in vercel.json so header + meta stay consistent. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://noc-api-es41.onrender.com https://*.onrender.com https://*.tile.openstreetmap.org wss://noc-api-es41.onrender.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+
     <title>NOC Platform</title>
-    
+
     <!-- THEME BLOCKING SCRIPT -->
     <script>
       (function() {
@@ -13,7 +22,7 @@
           const saTheme = localStorage.getItem('super_admin_theme');
           const tenantTheme = localStorage.getItem('theme');
           const isDark = saTheme === 'dark' || tenantTheme === 'dark' || (!saTheme && !tenantTheme);
-          
+
           if (isDark) {
             document.documentElement.classList.add('dark');
             document.documentElement.style.backgroundColor = '#0f172a'; // Matches slate-900
