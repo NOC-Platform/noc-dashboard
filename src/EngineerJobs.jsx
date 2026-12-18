@@ -5,7 +5,7 @@ import { useTheme } from './ThemeContext';
 import { Clock, ChevronRight, CheckCircle, Play } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
-  isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
+  isBeforeStart, isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
 } from './utils/workday';
 
 export default function EngineerJobs() {
@@ -91,21 +91,31 @@ export default function EngineerJobs() {
   };
 
   if (!shiftActive) {
-    const afterCutoff = isAfterCutoff(new Date(), forceShiftDate);
+    const now = new Date();
+    const beforeStart = isBeforeStart(now, forceShiftDate);
+    const afterCutoff = isAfterCutoff(now, forceShiftDate);
+
+    const headline = afterCutoff
+      ? 'Shift Ended'
+      : beforeStart
+        ? 'Shift Not Yet Started'
+        : 'Ready to Begin Your Shift?';
+
+    const body = afterCutoff
+      ? 'Your workday has ended. Jobs will be available again tomorrow.'
+      : beforeStart
+        ? 'Your shift starts at 6:00 AM. Please come back then — or ask your admin to start your shift early.'
+        : 'Tap the button below to start your workday and see your assigned jobs.';
+
     return (
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
         <div className="w-20 h-20 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mb-5">
           <Play size={34} className="text-blue-600" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-          {afterCutoff ? 'Shift Ended' : 'Ready to Begin Your Shift?'}
-        </h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">
-          {afterCutoff
-            ? 'Your workday has ended. Jobs will be available again tomorrow.'
-            : 'Tap the button below to start your workday and see your assigned jobs.'}
-        </p>
-        {!afterCutoff && (
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{headline}</h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">{body}</p>
+
+        {!afterCutoff && !beforeStart && (
           <button
             onClick={handleBeginShift}
             className="w-full max-w-xs py-3.5 rounded-xl font-bold text-white shadow-lg active:scale-95 transition"
