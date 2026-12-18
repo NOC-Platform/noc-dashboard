@@ -6,7 +6,10 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../ThemeContext';
 import { useAutoLogout } from '../useAutoLogout';
-import { isAfterCutoff, endShift, broadcastShiftEnded } from '../utils/workday';
+import {
+  isAfterCutoff, endShift, broadcastShiftEnded,
+  cacheShiftActive,
+} from '../utils/workday';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 const ACCESS_CACHE_KEY = 'nav_access_v2';
@@ -36,7 +39,7 @@ export default function EngineerLayout({ children }) {
     try {
       const cached = localStorage.getItem('tenant_branding');
       if (cached) return JSON.parse(cached);
-    } catch (e) { }
+    } catch (e) { /* ignore */ }
     return { company_name: 'NOC Platform', logo_url: null };
   });
 
@@ -46,8 +49,7 @@ export default function EngineerLayout({ children }) {
   // 6 PM auto-cutoff (skipped if Admin force-started the shift)
   const [forceShiftDate, setForceShiftDate] = useState(null);
 
-  // 5-second poll for suspension / force-shift / auto-tracking
-  // 5-second poll for suspension / force-shift / auto-tracking on login
+  // ─── 5-second poll for suspension / force-shift / auto-tracking + cache sync ───
   useEffect(() => {
     if (!token) return undefined;
     let cancelled = false;
@@ -58,6 +60,7 @@ export default function EngineerLayout({ children }) {
       localStorage.removeItem('avatar');
       localStorage.removeItem('nav_access_v2');
       localStorage.removeItem('user_info_cache');
+      cacheShiftActive(false);
       window.location.href = '/';
     };
 
@@ -117,6 +120,9 @@ export default function EngineerLayout({ children }) {
           const techStatus = (data.status || '').toLowerCase();
           const shiftActive = data.shift_active === true;
 
+          // ─── Hydration cache sync ───
+          cacheShiftActive(shiftActive && !locked);
+
           // Suspended → logout
           if (techStatus === 'offline') {
             stopTracking();
@@ -148,18 +154,20 @@ export default function EngineerLayout({ children }) {
     };
   }, [token]);
 
+  // ─── 6 PM auto-cutoff watcher ───
   useEffect(() => {
     const check = () => {
       const now = new Date();
       if (isAfterCutoff(now, forceShiftDate)) {
         endShift();
         broadcastShiftEnded();
+        cacheShiftActive(false); // ← keep hydration cache consistent
         const token = localStorage.getItem('token');
         if (token) {
           fetch(`${API_URL}/engineer/location/stop`, {
             method: 'POST',
             headers: { Authorization: `Bearer ${token}` },
-          }).catch(() => { });
+          }).catch(() => {});
         }
       }
     };
@@ -168,11 +176,12 @@ export default function EngineerLayout({ children }) {
     return () => clearInterval(interval);
   }, [forceShiftDate]);
 
+  // ─── Tenant branding + module access ───
   useEffect(() => {
     const fetchTenant = async () => {
       try {
         const res = await fetch(`${API_URL}/tenants/me`, {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
           const data = await res.json();
@@ -231,16 +240,17 @@ export default function EngineerLayout({ children }) {
             );
           } catch { /* ignore */ }
         }
-      } catch (err) { }
+      } catch (err) { /* ignore */ }
     };
     if (token) fetchTenant();
   }, [token]);
 
+  // ─── User profile ───
   useEffect(() => {
     const fetchProfile = async () => {
       try {
         const res = await fetch(`${API_URL}/engineer/me`, {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
           const data = await res.json();
@@ -263,7 +273,7 @@ export default function EngineerLayout({ children }) {
             localStorage.removeItem('avatar');
           }
         }
-      } catch (err) { }
+      } catch (err) { /* ignore */ }
     };
     if (token) fetchProfile();
   }, [token]);
@@ -298,6 +308,7 @@ export default function EngineerLayout({ children }) {
       localStorage.removeItem('avatar');
       localStorage.removeItem('nav_access_v2');
       localStorage.removeItem('user_info_cache');
+      cacheShiftActive(false);
       try { sessionStorage.removeItem('nav_open_groups_v2'); } catch { /* ignore */ }
       navigate(lastTenant ? `/?tenant=${lastTenant}` : '/');
     }
@@ -320,7 +331,7 @@ export default function EngineerLayout({ children }) {
       subItems: [
         { name: 'Profile', path: '/engineer/settings/profile' },
         { name: 'Security & MFA', path: '/engineer/settings/security' },
-      ]
+      ],
     },
   ], [settingsMenuOpen]);
 
@@ -361,13 +372,13 @@ export default function EngineerLayout({ children }) {
   }, [location.pathname, engineerNav]);
 
   return (
-    <div className="h-screen flex overflow-hidden bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-white">
+    <div className="h-screen flex overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-white">
       {sidebarOpen && (
         <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
-      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700`}>
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 border-r transform transition-transform duration-200 ease-in-out overflow-y-auto flex-shrink-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} bg-white border-slate-200 shadow-sm dark:bg-slate-800 dark:border-slate-700`}>
+        <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
           <div className="flex items-center gap-3 min-w-0">
             {tenant.logo_url ? (
               <img src={tenant.logo_url} alt={tenant.company_name} className="w-9 h-9 rounded-lg object-contain flex-shrink-0" />
@@ -389,8 +400,8 @@ export default function EngineerLayout({ children }) {
 
         <nav className="p-4 space-y-1">
           {engineerNav.length === 0 && modulesConfig.length > 0 ? (
-            <div className="rounded-lg border border-dashed border-gray-300 p-4 text-center text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
-              <ShieldOff size={20} className="mx-auto mb-2 text-gray-400" />
+            <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              <ShieldOff size={20} className="mx-auto mb-2 text-slate-400" />
               No modules are enabled for your workspace.
             </div>
           ) : (
@@ -400,19 +411,19 @@ export default function EngineerLayout({ children }) {
                   <div key={item.name} className="pt-1">
                     <button
                       onClick={item.toggle}
-                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/engineer/settings') ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname.startsWith('/engineer/settings') ? 'text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700'}`}
                       style={location.pathname.startsWith('/engineer/settings') ? { backgroundColor: 'var(--tenant-primary)' } : {}}
                     >
                       <div className="flex items-center gap-3">{item.icon}<span>{item.name}</span></div>
                       <ChevronDown size={16} className={`transition-transform duration-200 ${item.isOpen ? 'rotate-180' : ''}`} />
                     </button>
                     {item.isOpen && (
-                      <div className="mt-1 ml-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700 space-y-1">
+                      <div className="mt-1 ml-4 pl-4 border-l-2 border-slate-200 dark:border-slate-700 space-y-1">
                         {item.subItems.map(sub => (
                           <button
                             key={sub.name}
                             onClick={() => { navigate(sub.path); setSidebarOpen(false); }}
-                            className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                            className={`w-full text-left px-4 py-2 rounded-lg transition-colors text-sm ${location.pathname === sub.path ? 'font-bold' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700'}`}
                             style={location.pathname === sub.path ? { color: 'var(--tenant-primary)' } : {}}
                           >
                             <span>{sub.name}</span>
@@ -427,7 +438,7 @@ export default function EngineerLayout({ children }) {
                 <button
                   key={item.name}
                   onClick={() => { navigate(item.path); setSidebarOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700'}`}
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors font-medium text-sm ${location.pathname === item.path ? 'text-white shadow-md' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700'}`}
                   style={location.pathname === item.path ? { backgroundColor: 'var(--tenant-primary)' } : {}}
                 >
                   {item.icon}
@@ -440,22 +451,22 @@ export default function EngineerLayout({ children }) {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 h-full">
-        <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 shrink-0">
+        <header className="h-16 border-b flex items-center justify-between px-4 md:px-8 bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700 shrink-0">
           <div className="flex items-center gap-4 min-w-0">
             <button className="md:hidden flex-shrink-0" onClick={() => setSidebarOpen(true)}>
               <Menu size={24} />
             </button>
             <div className="hidden md:block min-w-0">
-              <h1 className="text-base md:text-lg font-bold text-gray-900 dark:text-white leading-tight truncate">
+              <h1 className="text-base md:text-lg font-bold text-slate-900 dark:text-white leading-tight truncate">
                 {currentPage.title}
               </h1>
               {currentPage.description && (
-                <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                   {currentPage.description}
                 </p>
               )}
             </div>
-            <div className="text-sm font-bold text-gray-900 dark:text-white md:hidden truncate">
+            <div className="text-sm font-bold text-slate-900 dark:text-white md:hidden truncate">
               {currentPage.title}
             </div>
           </div>
@@ -464,7 +475,7 @@ export default function EngineerLayout({ children }) {
             <button
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-700 text-yellow-400' : 'hover:bg-gray-200'}`}
+              className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-slate-700 text-yellow-400' : 'hover:bg-slate-200'}`}
               style={!isDark ? { color: 'var(--tenant-primary)' } : {}}
             >
               {isDark ? <Sun size={20} /> : <Moon size={20} />}
@@ -485,17 +496,19 @@ export default function EngineerLayout({ children }) {
               </button>
 
               {showProfileMenu && (
-                <div className="absolute right-0 mt-2 w-56 rounded-lg shadow-xl z-50 overflow-hidden border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700">
-                  <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-                    <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{userInfo.name}</p>
-                    <p className="text-xs text-gray-500 truncate">{userInfo.email}</p>
+                <div className="absolute right-0 mt-2 w-56 rounded-xl shadow-xl z-50 overflow-hidden border bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-700">
+                  <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{userInfo.name}</p>
+                    <p className="text-xs text-slate-500 truncate">{userInfo.email}</p>
                   </div>
                   {settingsAllowed && (
-                    <button onClick={() => navigate('/engineer/settings/profile')} className="w-full text-left px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2">
+                    <button onClick={() => navigate('/engineer/settings/profile')}
+                      className="w-full text-left px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2">
                       <UserCircle size={16} /> Profile
                     </button>
                   )}
-                  <button onClick={handleLogout} className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
+                  <button onClick={handleLogout}
+                    className="w-full text-left px-4 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2">
                     <LogOut size={16} /> Logout
                   </button>
                 </div>
@@ -504,11 +517,11 @@ export default function EngineerLayout({ children }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6 overflow-y-auto bg-gray-100 dark:bg-gray-900 pb-24 md:pb-6">
+        <main className="flex-1 p-4 md:p-6 overflow-y-auto bg-slate-100 dark:bg-slate-900 pb-24 md:pb-6">
           {children}
         </main>
 
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 dark:bg-gray-800 dark:border-gray-700 flex justify-around items-center h-16 z-30">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 dark:bg-slate-800 dark:border-slate-700 flex justify-around items-center h-16 z-30">
           {engineerMobileNav.map((item) => {
             const isActive = location.pathname === item.path;
             return (
@@ -528,22 +541,25 @@ export default function EngineerLayout({ children }) {
 
       {showWarning && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 max-w-md w-full border border-gray-200 dark:border-gray-700">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 max-w-md w-full border border-slate-200 dark:border-slate-700">
             <div className="text-center">
               <div className="w-16 h-16 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle className="w-8 h-8 text-orange-500" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Session Expiring</h3>
-              <p className="text-gray-600 dark:text-gray-400 mb-6">
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Session Expiring</h3>
+              <p className="text-slate-600 dark:text-slate-400 mb-6">
                 You'll be logged out automatically in{' '}
                 <span className="font-bold text-orange-500">{countdown}</span>{' '}
                 {countdown === 1 ? 'second' : 'seconds'} due to inactivity.
               </p>
               <div className="flex gap-3">
-                <button onClick={abortLogout} className="flex-1 text-white py-2.5 rounded-lg font-bold transition" style={{ backgroundColor: 'var(--tenant-primary)' }}>
+                <button onClick={abortLogout}
+                  className="flex-1 text-white py-2.5 rounded-xl font-bold transition"
+                  style={{ backgroundColor: 'var(--tenant-primary)' }}>
                   Stay Logged In
                 </button>
-                <button onClick={handleLogout} className="flex-1 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white py-2.5 rounded-lg font-bold transition">
+                <button onClick={handleLogout}
+                  className="flex-1 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-white py-2.5 rounded-xl font-bold transition">
                   Log Out Now
                 </button>
               </div>

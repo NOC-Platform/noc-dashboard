@@ -2,12 +2,13 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutGrid,
-  List, ListChecks, MapPin, Play, ShieldAlert, Sparkles, TrendingUp, X,
+  AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutGrid, List, ListChecks,
+  Loader2, MapPin, Play, ShieldAlert, Sparkles, TrendingUp, X,
 } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
   isBeforeStart, isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
+  cacheShiftActive, getCachedShiftActive,
 } from './utils/workday';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -44,7 +45,6 @@ const timeAgo = (value) => {
   return `${Math.floor(s / 86400)}d ago`;
 };
 
-/** Welcome toast. Keeps its own timer, so parent re-renders (5s polling) can't restart it. */
 function WelcomeToast({ userName, onDismiss }) {
   const [leaving, setLeaving] = useState(false);
   const dismissRef = useRef(onDismiss);
@@ -85,7 +85,6 @@ function WelcomeToast({ userName, onDismiss }) {
   );
 }
 
-/** One job card. layout="grid" is a compact tile; layout="list" is a full-width row. */
 function JobCard({ ticket, layout, onOpen }) {
   const isList = layout === 'list';
   const { bar, badge } = severityOf(ticket);
@@ -162,19 +161,22 @@ function ViewToggle({ value, onChange }) {
 }
 
 export default function EngineerDashboard() {
+  // Hydrate shift state from cache to prevent false "Begin Shift" flash
+  const cachedActive = getCachedShiftActive();
+  const initialShiftActive = cachedActive !== null ? cachedActive : isShiftStarted();
+
   const [tickets, setTickets] = useState([]);
   const [resolvedToday, setResolvedToday] = useState(0);
   const [totalResolved, setTotalResolved] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [profileChecked, setProfileChecked] = useState(false);
   const [forceShiftDate, setForceShiftDate] = useState(null);
   const [forceLocked, setForceLocked] = useState(false);
-  const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
+  const [shiftActive, setShiftActive] = useState(initialShiftActive);
   const [userName, setUserName] = useState('');
   const [showWelcome, setShowWelcome] = useState(false);
   const [viewMode, setViewMode] = useState(() => {
-    try {
-      return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
-    } catch { return 'grid'; }
+    try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
   });
   const navigate = useNavigate();
 
@@ -182,9 +184,8 @@ export default function EngineerDashboard() {
   const hadForceShiftRef = useRef(false);
   const trackingStartedRef = useRef(false);
 
-  useEffect(() => {
-    try { localStorage.setItem(VIEW_KEY, viewMode); } catch { /* ignore */ }
-  }, [viewMode]);
+  useEffect(() => { cacheShiftActive(shiftActive); }, [shiftActive]);
+  useEffect(() => { try { localStorage.setItem(VIEW_KEY, viewMode); } catch { /* ignore */ } }, [viewMode]);
 
   useEffect(() => {
     try {
@@ -211,8 +212,7 @@ export default function EngineerDashboard() {
     trackingStartedRef.current = false;
     if (token) {
       fetch(`${API_URL}/engineer/location/stop`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        method: 'POST', headers: { Authorization: `Bearer ${token}` },
       }).catch(() => {});
     }
   };
@@ -228,26 +228,14 @@ export default function EngineerDashboard() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          accuracy_m: pos.coords.accuracy,
-          is_tracking: true,
+          lat: pos.coords.latitude, lng: pos.coords.longitude,
+          accuracy_m: pos.coords.accuracy, is_tracking: true,
         }),
       }).catch(() => {});
     };
 
-    navigator.geolocation.getCurrentPosition(
-      send,
-      (err) => console.warn('Geo initial error:', err),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
-    );
-
-    const watchId = navigator.geolocation.watchPosition(
-      send,
-      (err) => console.warn('Geo watch error:', err),
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
-    );
-    window.__engWatchId = watchId;
+    navigator.geolocation.getCurrentPosition(send, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 });
+    window.__engWatchId = navigator.geolocation.watchPosition(send, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
   };
 
   useEffect(() => {
@@ -286,9 +274,9 @@ export default function EngineerDashboard() {
         const techStatus = (data.status || '').toLowerCase();
 
         if (data.name) setUserName(data.name);
-
         setForceShiftDate(forced);
         setForceLocked(locked);
+        setProfileChecked(true);
 
         if (techStatus === 'offline') {
           stopLocalTracking();
@@ -300,29 +288,19 @@ export default function EngineerDashboard() {
 
         if (locked) {
           hadForceShiftRef.current = false;
-          setShiftActive(false);
-          setTickets([]);
-          stopLocalTracking();
+          setShiftActive(false); setTickets([]); stopLocalTracking();
         } else if (forcedToday) {
           hadForceShiftRef.current = true;
-          setShiftActive(true);
-          startLocalTracking();
+          setShiftActive(true); startLocalTracking();
         } else if (hadForceShiftRef.current && !forcedToday) {
           hadForceShiftRef.current = false;
-          setShiftActive(false);
-          setTickets([]);
-          stopLocalTracking();
+          setShiftActive(false); setTickets([]); stopLocalTracking();
         } else if (shiftActiveFromApi === true) {
-          setShiftActive(true);
-          startLocalTracking();
+          setShiftActive(true); startLocalTracking();
         } else if (shiftActiveFromApi === false) {
-          setShiftActive(false);
-          setTickets([]);
-          stopLocalTracking();
+          setShiftActive(false); setTickets([]); stopLocalTracking();
         } else if (shiftActive && !forcedToday && !isShiftStarted()) {
-          setShiftActive(false);
-          setTickets([]);
-          stopLocalTracking();
+          setShiftActive(false); setTickets([]); stopLocalTracking();
         }
       } catch (err) {
         if (err?.response?.status === 401 || err?.response?.status === 403) {
@@ -330,15 +308,13 @@ export default function EngineerDashboard() {
         } else {
           console.error(err);
         }
+        if (!cancelled) setProfileChecked(true);
       }
     };
 
     fetchProfile();
     const interval = setInterval(fetchProfile, 5000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
+    return () => { cancelled = true; clearInterval(interval); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -350,9 +326,7 @@ export default function EngineerDashboard() {
           headers: { Authorization: `Bearer ${token}` },
         });
         setTickets(res.data || []);
-      } finally {
-        setLoading(false);
-      }
+      } finally { setLoading(false); }
     };
     const fetchResolved = async () => {
       try {
@@ -365,13 +339,11 @@ export default function EngineerDashboard() {
         setTotalResolved(history.length);
       } catch { /* silent */ }
     };
-    fetchData();
-    fetchResolved();
+    fetchData(); fetchResolved();
     const interval = setInterval(() => { fetchData(); fetchResolved(); }, 5000);
     return () => clearInterval(interval);
   }, [shiftActive, token]);
 
-  // Most urgent first: SLA breaches, then severity, then newest
   const sortedTickets = useMemo(
     () => [...tickets].sort((a, b) =>
       (b.sla_breached ? 1 : 0) - (a.sla_breached ? 1 : 0) ||
@@ -388,7 +360,16 @@ export default function EngineerDashboard() {
     startLocalTracking();
   };
 
-  /* ---------- shift not active ---------- */
+  // ─── Hydration guard: silent loader while checking shift ───
+  if (!profileChecked && !shiftActive) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
+        <Loader2 size={32} className="animate-spin text-slate-400 mb-3" />
+        <p className={`text-sm ${muted}`}>Checking your shift…</p>
+      </div>
+    );
+  }
+
   if (!shiftActive) {
     const now = new Date();
     const beforeStart = isBeforeStart(now, forceShiftDate);
@@ -426,7 +407,6 @@ export default function EngineerDashboard() {
     );
   }
 
-  /* ---------- loading ---------- */
   if (loading) {
     return (
       <div className="flex w-full flex-col gap-3" aria-busy="true">
@@ -450,7 +430,6 @@ export default function EngineerDashboard() {
   ];
   const open = (ticket) => () => navigate(`/engineer/jobs/${ticket.id}`);
 
-  /* ---------- dashboard ---------- */
   return (
     <div className="flex w-full flex-col gap-3 pb-24 sm:gap-4 md:pb-6">
       {showWelcome && <WelcomeToast userName={userName} onDismiss={hideWelcome} />}

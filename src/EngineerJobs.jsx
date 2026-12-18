@@ -2,19 +2,26 @@ import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeContext';
-import { Clock, ChevronRight, CheckCircle, Play, MapPin, AlertTriangle } from 'lucide-react';
+import { Clock, ChevronRight, CheckCircle, Play, MapPin, AlertTriangle, Loader2 } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
   isBeforeStart, isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
+  cacheShiftActive, getCachedShiftActive,
 } from './utils/workday';
 
 export default function EngineerJobs() {
   const { isDark } = useTheme();
+
+  // Hydrate from cache on first render to prevent false "Begin Shift" flash
+  const cachedActive = getCachedShiftActive();
+  const initialShiftActive = cachedActive !== null ? cachedActive : isShiftStarted();
+
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [profileChecked, setProfileChecked] = useState(false); // ← NEW: prevents flash
   const [forceShiftDate, setForceShiftDate] = useState(null);
   const [forceLocked, setForceLocked] = useState(false);
-  const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
+  const [shiftActive, setShiftActive] = useState(initialShiftActive);
   const [tracking, setTracking] = useState(false);
   const navigate = useNavigate();
 
@@ -25,6 +32,11 @@ export default function EngineerJobs() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
+
+  // Persist shiftActive changes to cache for next navigation
+  useEffect(() => {
+    cacheShiftActive(shiftActive);
+  }, [shiftActive]);
 
   const pingServer = async (lat, lng, accuracy) => {
     if (!token) return;
@@ -37,11 +49,10 @@ export default function EngineerJobs() {
   };
 
   const startTracking = () => {
-    if (watchIdRef.current !== null) return; // already watching
+    if (watchIdRef.current !== null) return;
     if (!navigator.geolocation) return;
     setTracking(true);
 
-    // Immediate first fix — send location within 10s
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
@@ -56,14 +67,12 @@ export default function EngineerJobs() {
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
         lastPosRef.current = { lat: latitude, lng: longitude, accuracy };
-        // Send on every substantial move
         pingServer(latitude, longitude, accuracy);
       },
       (err) => console.warn('Geo watch error:', err),
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
 
-    // Backup periodic ping every 10s
     pingTimerRef.current = setInterval(() => {
       const p = lastPosRef.current;
       if (p) pingServer(p.lat, p.lng, p.accuracy);
@@ -141,8 +150,8 @@ export default function EngineerJobs() {
 
         setForceShiftDate(forced);
         setForceLocked(locked);
+        setProfileChecked(true);
 
-        // Suspension → logout (this is the ONLY case we log out)
         if (techStatus === 'offline') {
           stopTracking();
           forceLogout();
@@ -152,7 +161,6 @@ export default function EngineerJobs() {
         const forcedToday = forced && isShiftStarted(forced);
 
         if (locked) {
-          // Force-end: clear jobs, stop tracking, do NOT log out
           hadForceShiftRef.current = false;
           setShiftActive(false);
           setTickets([]);
@@ -184,6 +192,7 @@ export default function EngineerJobs() {
         } else {
           console.error(err);
         }
+        if (!cancelled) setProfileChecked(true);
       }
     };
 
@@ -232,6 +241,16 @@ export default function EngineerJobs() {
     }
   };
 
+  // ─── Loading state: keep silent until profile checked (prevents false flash) ───
+  if (!profileChecked && !shiftActive) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
+        <Loader2 size={32} className="animate-spin text-slate-400 mb-3" />
+        <p className="text-sm text-slate-500 dark:text-slate-400">Checking your shift…</p>
+      </div>
+    );
+  }
+
   if (!shiftActive) {
     const now = new Date();
     const beforeStart = isBeforeStart(now, forceShiftDate);
@@ -262,6 +281,7 @@ export default function EngineerJobs() {
         </div>
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{headline}</h2>
         <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">{body}</p>
+
         {!forceLocked && !afterCutoff && !beforeStart && (
           <button onClick={handleBeginShift}
             className="w-full max-w-xs py-3.5 rounded-xl font-bold text-white shadow-lg active:scale-95 transition"
