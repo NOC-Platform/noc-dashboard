@@ -97,7 +97,7 @@ function JobCardGrid({ ticket, onOpen }) {
       <span className={`w-1.5 shrink-0 ${style.bar}`} aria-hidden="true" />
       <span className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
         <span className="flex items-center justify-between gap-2">
-          <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:text-[11px] ${style.badge}`}>
+          <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:text-xs ${style.badge}`}>
             {ticket.severity || 'Warning'}
           </span>
           {age && (
@@ -107,12 +107,11 @@ function JobCardGrid({ ticket, onOpen }) {
           )}
         </span>
 
-        <span className={`line-clamp-2 text-sm font-bold leading-snug sm:text-base ${heading}`}>
+        <span className={`line-clamp-2 text-sm font-bold leading-snug sm:text-lg ${heading}`}>
           {ticket.title}
         </span>
 
-        {/* Description — bigger and visible */}
-        <span className={`line-clamp-3 text-sm leading-relaxed ${muted}`}>
+        <span className={`line-clamp-3 text-sm leading-relaxed sm:text-base ${muted}`}>
           {ticket.description || 'No description provided.'}
         </span>
 
@@ -156,27 +155,26 @@ function JobCardList({ ticket, onOpen }) {
       <span className="flex min-w-0 flex-1 items-center gap-3 p-3.5 sm:gap-4 sm:p-5">
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex flex-wrap items-center gap-2">
-            <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:text-[11px] ${style.badge}`}>
+            <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset sm:text-xs ${style.badge}`}>
               {ticket.severity || 'Warning'}
             </span>
             {age && (
-              <span className={`flex items-center gap-1 text-xs ${muted}`}>
+              <span className={`flex items-center gap-1 text-xs sm:text-sm ${muted}`}>
                 <Clock size={12} /> {age}
               </span>
             )}
             {ticket.sla_breached && (
-              <span className="flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+              <span className="flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400 sm:text-sm">
                 <ShieldAlert size={12} /> SLA risk
               </span>
             )}
           </span>
 
-          <span className={`line-clamp-1 text-base font-bold ${heading}`}>
+          <span className={`line-clamp-1 text-base font-bold sm:text-lg ${heading}`}>
             {ticket.title}
           </span>
 
-          {/* Description — bigger and visible */}
-          <span className={`line-clamp-2 text-sm leading-relaxed ${muted}`}>
+          <span className={`line-clamp-2 text-sm leading-relaxed sm:text-base ${muted}`}>
             {ticket.description || 'No description provided.'}
           </span>
 
@@ -458,11 +456,11 @@ export default function EngineerDashboard() {
   if (loading) {
     return (
       <div className="flex w-full flex-col gap-3" aria-busy="true">
-        <div className="grid grid-cols-2 gap-3 sm:gap-3 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800 sm:h-28" />)}
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800 sm:h-24" />)}
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800 sm:h-40" />)}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 sm:gap-3">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />)}
         </div>
         <span className="sr-only">Loading your jobs…</span>
       </div>
@@ -484,13 +482,6 @@ export default function EngineerDashboard() {
         <WelcomeToast userName={userName} onDismiss={() => setShowWelcome(false)} />
       )}
 
-      {forceShiftDate && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 sm:px-4 sm:py-3 sm:text-sm">
-          <MapPin size={14} className="shrink-0" />
-          <span><strong>Your admin started your shift.</strong> Your jobs are ready.</span>
-        </div>
-      )}
-
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div>
@@ -499,18 +490,16 @@ export default function EngineerDashboard() {
         </div>
       </header>
 
-      {/* Stats — bigger numbers, more visible */}
-      <dl className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
+      {/* Stats — compact, centered */}
+      <dl className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         {stats.map(({ label, value, Icon, tone }) => (
-          <div key={label} className={`${card} flex flex-col gap-2 p-3.5 sm:gap-3 sm:p-5`}>
-            <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone} sm:h-10 sm:w-10`}>
-              <Icon size={18} className="sm:hidden" aria-hidden="true" />
-              <Icon size={20} className="hidden sm:block" aria-hidden="true" />
+          <div key={label} className={`${card} flex flex-col items-center gap-1.5 p-2.5 text-center sm:gap-2 sm:p-3`}>
+            <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${tone} sm:h-9 sm:w-9`}>
+              <Icon size={16} className="sm:hidden" aria-hidden="true" />
+              <Icon size={18} className="hidden sm:block" aria-hidden="true" />
             </div>
-            <div>
-              <dd className={`text-2xl font-extrabold leading-none tracking-tight tabular-nums sm:text-4xl ${heading}`}>{value}</dd>
-              <dt className={`mt-1 text-xs font-medium sm:text-sm ${muted}`}>{label}</dt>
-            </div>
+            <dd className={`text-2xl font-extrabold leading-none tracking-tight tabular-nums sm:text-3xl ${heading}`}>{value}</dd>
+            <dt className={`text-[11px] font-medium sm:text-xs ${muted}`}>{label}</dt>
           </div>
         ))}
       </dl>
@@ -570,7 +559,7 @@ export default function EngineerDashboard() {
             <p className={`mt-1 text-xs sm:text-sm ${muted}`}>No jobs are assigned to you right now.</p>
           </div>
         ) : viewMode === 'grid' ? (
-          <ul className="grid grid-cols-2 gap-3 sm:gap-3 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
             {tickets.slice(0, 8).map((ticket) => (
               <li key={ticket.id}>
                 <JobCardGrid ticket={ticket} onOpen={() => navigate(`/engineer/jobs/${ticket.id}`)} />
@@ -578,7 +567,7 @@ export default function EngineerDashboard() {
             ))}
           </ul>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-2.5 sm:gap-3">
             {tickets.map((ticket) => (
               <li key={ticket.id}>
                 <JobCardList ticket={ticket} onOpen={() => navigate(`/engineer/jobs/${ticket.id}`)} />
