@@ -2,11 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from './ThemeContext';
-import { Clock, ChevronRight, CheckCircle, Play, MapPin } from 'lucide-react';
+import { Clock, ChevronRight, CheckCircle, Play, MapPin, AlertTriangle } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
   isBeforeStart, isAfterCutoff, SHIFT_EVENT_ENDED, SHIFT_EVENT_STARTED,
 } from './utils/workday';
+
+const FORCE_ENDED_KEY = 'shift_force_ended_at';
 
 export default function EngineerJobs() {
   const { isDark } = useTheme();
@@ -15,6 +17,15 @@ export default function EngineerJobs() {
   const [forceShiftDate, setForceShiftDate] = useState(null);
   const [shiftActive, setShiftActive] = useState(() => isShiftStarted());
   const [tracking, setTracking] = useState(false);
+  const [forceEndedByAdmin, setForceEndedByAdmin] = useState(() => {
+    try {
+      const raw = localStorage.getItem(FORCE_ENDED_KEY);
+      if (!raw) return false;
+      const { date } = JSON.parse(raw);
+      const today = new Date().toISOString().slice(0, 10);
+      return date === today;
+    } catch { return false; }
+  });
   const navigate = useNavigate();
 
   const watchIdRef = useRef(null);
@@ -25,11 +36,21 @@ export default function EngineerJobs() {
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
   const token = localStorage.getItem('token');
 
+  const markForceEnded = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    localStorage.setItem(FORCE_ENDED_KEY, JSON.stringify({ date: today }));
+    setForceEndedByAdmin(true);
+  };
+
+  const clearForceEnded = () => {
+    localStorage.removeItem(FORCE_ENDED_KEY);
+    setForceEndedByAdmin(false);
+  };
+
   const pingServer = async (lat, lng, accuracy) => {
     if (!token) return;
     try {
-      await axios.post(
-        `${API_URL}/engineer/location`,
+      await axios.post(`${API_URL}/engineer/location`,
         { lat, lng, accuracy_m: accuracy, is_tracking: true },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -67,9 +88,7 @@ export default function EngineerJobs() {
     }
     setTracking(false);
     try {
-      await axios.post(
-        `${API_URL}/engineer/location/stop`,
-        {},
+      await axios.post(`${API_URL}/engineer/location/stop`, {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
     } catch { /* silent */ }
@@ -110,21 +129,19 @@ export default function EngineerJobs() {
           headers: { Authorization: `Bearer ${token}` },
         });
         const forced = res.data?.force_shift_date || null;
-        const shiftActiveFromApi = res.data?.shift_active;
+        const forcedToday = forced && isShiftStarted(forced);
 
         setForceShiftDate(forced);
-        const forcedToday = forced && isShiftStarted(forced);
 
         if (forcedToday) {
           hadForceShiftRef.current = true;
+          clearForceEnded();
           setShiftActive(true);
           startTracking();
         } else if (hadForceShiftRef.current && !forcedToday) {
+          // Admin just force-ended the shift
           hadForceShiftRef.current = false;
-          setShiftActive(false);
-          setTickets([]);
-          stopTracking();
-        } else if (shiftActiveFromApi === false) {
+          markForceEnded();
           setShiftActive(false);
           setTickets([]);
           stopTracking();
@@ -140,7 +157,7 @@ export default function EngineerJobs() {
     fetchProfile();
     const interval = setInterval(fetchProfile, 5000);
     return () => clearInterval(interval);
-  }, [token, API_URL, shiftActive]);
+  }, [token, API_URL]);
 
   useEffect(() => {
     if (!shiftActive) { setLoading(false); return undefined; }
@@ -161,6 +178,7 @@ export default function EngineerJobs() {
   }, [shiftActive, token, API_URL]);
 
   const handleBeginShift = () => {
+    if (forceEndedByAdmin) return;
     startShift();
     broadcastShiftStarted();
     setShiftActive(true);
@@ -180,30 +198,36 @@ export default function EngineerJobs() {
     const now = new Date();
     const beforeStart = isBeforeStart(now, forceShiftDate);
     const afterCutoff = isAfterCutoff(now, forceShiftDate);
+    const blockedByAdmin = forceEndedByAdmin;
 
-    const headline = afterCutoff
-      ? 'Shift Ended'
-      : beforeStart
-        ? 'Shift Not Yet Started'
-        : 'Ready to Begin Your Shift?';
+    const headline = blockedByAdmin
+      ? 'Shift Ended by Admin'
+      : afterCutoff
+        ? 'Shift Ended'
+        : beforeStart
+          ? 'Shift Not Yet Started'
+          : 'Ready to Begin Your Shift?';
 
-    const body = afterCutoff
-      ? 'Your workday has ended. Jobs will be available again tomorrow.'
-      : beforeStart
-        ? 'Your shift starts at 6:00 AM. Please come back then — or ask your admin to start your shift early.'
-        : 'Tap the button below to start your workday and see your assigned jobs.';
+    const body = blockedByAdmin
+      ? 'Your administrator has ended your shift for today. You will be able to start your shift again tomorrow.'
+      : afterCutoff
+        ? 'Your workday has ended. Jobs will be available again tomorrow.'
+        : beforeStart
+          ? 'Your shift starts at 6:00 AM. Please come back then — or ask your admin to start your shift early.'
+          : 'Tap the button below to start your workday and see your assigned jobs.';
 
     return (
       <div className="flex flex-col items-center justify-center min-h-[70vh] p-6 text-center">
-        <div className="w-20 h-20 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mb-5">
-          <Play size={34} className="text-blue-600" />
+        <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-5 ${
+          blockedByAdmin ? 'bg-orange-100 dark:bg-orange-900/30' : 'bg-blue-100 dark:bg-blue-900/30'
+        }`}>
+          {blockedByAdmin ? <AlertTriangle size={34} className="text-orange-500" /> : <Play size={34} className="text-blue-600" />}
         </div>
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{headline}</h2>
         <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-6">{body}</p>
 
-        {!afterCutoff && !beforeStart && (
-          <button
-            onClick={handleBeginShift}
+        {!afterCutoff && !beforeStart && !blockedByAdmin && (
+          <button onClick={handleBeginShift}
             className="w-full max-w-xs py-3.5 rounded-xl font-bold text-white shadow-lg active:scale-95 transition"
             style={{ backgroundColor: 'var(--tenant-primary)' }}
           >
@@ -223,7 +247,6 @@ export default function EngineerJobs() {
           <strong>Admin has started your shift.</strong> You can access your jobs now.
         </div>
       )}
-
       {tracking && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-blue-500/40 bg-blue-500/10 p-3 text-xs text-blue-600 dark:text-blue-400">
           <MapPin size={14} /> Live location tracking active for your safety.
@@ -244,15 +267,11 @@ export default function EngineerJobs() {
         <div className="h-[calc(100vh-260px)] md:h-[calc(100vh-240px)] overflow-y-auto pr-1">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
             {tickets.map((ticket) => (
-              <div
-                key={ticket.id}
-                onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
+              <div key={ticket.id} onClick={() => navigate(`/engineer/jobs/${ticket.id}`)}
                 className="p-4 rounded-xl border bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700 cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
               >
                 <div className="flex justify-between items-start mb-2">
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>
-                    {ticket.severity}
-                  </span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${getSeverityColor(ticket.severity)}`}>{ticket.severity}</span>
                   <span className="text-[10px] text-gray-500 dark:text-gray-400 flex items-center gap-1">
                     <Clock size={10} /> SLA: {ticket.sla_deadline ? new Date(ticket.sla_deadline).toLocaleString() : 'N/A'}
                   </span>

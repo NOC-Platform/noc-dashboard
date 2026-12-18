@@ -14,10 +14,7 @@ L.Icon.Default.mergeOptions({
 });
 
 function makeMarkerIcon(color, name) {
-  const safeName = (name || 'Engineer')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  const safeName = (name || 'Engineer').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return L.divIcon({
     className: 'custom-marker',
     html: `
@@ -40,27 +37,18 @@ const STATUS_COLORS = {
   offline: '#94a3b8',
 };
 
-export default function MapView({ engineers = [], height = '600px', defaultCenter = [5.6037, -0.1870] }) {
+export default function MapView({ engineers = [], height = '600px', defaultCenter = [5.6037, -0.1870], focusedTechId = null }) {
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersRef = useRef({});
 
   useEffect(() => {
     if (!mapRef.current || mapInstanceRef.current) return;
-
-    const map = L.map(mapRef.current, {
-      center: defaultCenter,
-      zoom: 12,
-      zoomControl: true,
-    });
-
+    const map = L.map(mapRef.current, { center: defaultCenter, zoom: 12, zoomControl: true });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap contributors',
-      maxZoom: 19,
+      attribution: '© OpenStreetMap contributors', maxZoom: 19,
     }).addTo(map);
-
     mapInstanceRef.current = map;
-
     return () => {
       map.remove();
       mapInstanceRef.current = null;
@@ -73,7 +61,6 @@ export default function MapView({ engineers = [], height = '600px', defaultCente
     if (!map) return;
 
     const currentIds = new Set(engineers.map((e) => e.technician_id));
-
     Object.keys(markersRef.current).forEach((tid) => {
       if (!currentIds.has(tid)) {
         map.removeLayer(markersRef.current[tid]);
@@ -82,34 +69,19 @@ export default function MapView({ engineers = [], height = '600px', defaultCente
     });
 
     engineers.forEach((eng) => {
-      const isOffline = eng.last_ping_at
-        ? Date.now() - new Date(eng.last_ping_at).getTime() > 3 * 60 * 1000
-        : true;
-
+      const isOffline = eng.last_ping_at ? Date.now() - new Date(eng.last_ping_at).getTime() > 3 * 60 * 1000 : true;
       let color = STATUS_COLORS.available;
       if (isOffline) color = STATUS_COLORS.offline;
       else if (eng.ticket) color = STATUS_COLORS.active;
 
       const icon = makeMarkerIcon(color, eng.name || 'Engineer');
-
       const popupHtml = `
         <div style="min-width: 200px; font-family: sans-serif;">
-          <div style="font-weight: bold; font-size: 14px; margin-bottom: 4px;">
-            ${eng.name || 'Engineer'}
-          </div>
-          <div style="color: #64748b; font-size: 12px; margin-bottom: 8px;">
-            ${eng.email || ''}
-          </div>
-          ${eng.team ? `<div style="font-size: 12px; margin-bottom: 4px;"> ${eng.team.name}</div>` : ''}
-          ${eng.ticket
-            ? `<div style="font-size: 12px; margin-bottom: 4px;"> ${eng.ticket.title}</div>`
-            : '<div style="font-size: 12px; color: #94a3b8;">No active ticket</div>'}
-          <div style="font-size: 11px; color: #94a3b8; margin-top: 6px;">
-            ${isOffline ? ' Offline' : eng.ticket ? ' On job' : ' Available'}
-          </div>
-          <div style="font-size: 10px; color: #cbd5e1; margin-top: 4px;">
-            Last ping: ${eng.last_ping_at ? new Date(eng.last_ping_at).toLocaleTimeString() : 'never'}
-          </div>
+          <div style="font-weight: bold; font-size: 14px; margin-bottom: 4px;">${eng.name || 'Engineer'}</div>
+          <div style="color: #64748b; font-size: 12px; margin-bottom: 8px;">${eng.email || ''}</div>
+          ${eng.ticket ? `<div style="font-size: 12px; margin-bottom: 4px;"> ${eng.ticket.title}</div>` : '<div style="font-size: 12px; color: #94a3b8;">No active ticket</div>'}
+          <div style="font-size: 11px; color: #94a3b8; margin-top: 6px;">${isOffline ? ' Offline' : eng.ticket ? '🟢 On job' : '🟢 Available'}</div>
+          <div style="font-size: 10px; color: #cbd5e1; margin-top: 4px;">Last ping: ${eng.last_ping_at ? new Date(eng.last_ping_at).toLocaleTimeString() : 'never'}</div>
         </div>
       `;
 
@@ -119,23 +91,27 @@ export default function MapView({ engineers = [], height = '600px', defaultCente
         marker.setIcon(icon);
         marker.setPopupContent(popupHtml);
       } else {
-        const marker = L.marker([eng.lat, eng.lng], { icon })
-          .addTo(map)
-          .bindPopup(popupHtml);
+        const marker = L.marker([eng.lat, eng.lng], { icon }).addTo(map).bindPopup(popupHtml);
         markersRef.current[eng.technician_id] = marker;
       }
     });
 
-    if (engineers.length > 0) {
+    if (engineers.length > 0 && !focusedTechId) {
       const bounds = L.latLngBounds(engineers.map((e) => [e.lat, e.lng]));
       map.fitBounds(bounds, { padding: [60, 60], maxZoom: 14 });
     }
-  }, [engineers]);
+  }, [engineers, focusedTechId]);
 
-  return (
-    <div
-      ref={mapRef}
-      style={{ height, width: '100%', borderRadius: '12px', overflow: 'hidden' }}
-    />
-  );
+  // Focus on a specific engineer when clicked from the panel
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !focusedTechId) return;
+    const eng = engineers.find((e) => e.technician_id === focusedTechId);
+    if (!eng) return;
+    map.setView([eng.lat, eng.lng], 15, { animate: true });
+    const marker = markersRef.current[focusedTechId];
+    if (marker) marker.openPopup();
+  }, [focusedTechId, engineers]);
+
+  return <div ref={mapRef} style={{ height, width: '100%', borderRadius: '12px', overflow: 'hidden' }} />;
 }

@@ -7,13 +7,10 @@ import {
 import { useTerminology } from './TerminologyContext';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
-
-// Fit-to-screen settings (same behaviour as Dashboard and Active Jobs)
 const BOTTOM_GAP = 24;
 const MIN_HEIGHT = 420;
 
 const REGIONS = ['Ahafo', 'Ashanti', 'Bono', 'Bono East', 'Central', 'Eastern', 'Greater Accra', 'North East', 'Northern', 'Oti', 'Savannah', 'Upper East', 'Upper West', 'Volta', 'Western', 'Western North'];
-
 const SPECIALTIES = [
   { value: 'fiber', label: 'Fiber & FTTH' },
   { value: 'routing', label: 'Routing & Switching' },
@@ -31,28 +28,25 @@ const EMPTY_FORM = {
   name: '', email: '', password: '', region: 'Greater Accra', primary_phone: '', secondary_phone: '', specialty: 'fiber',
 };
 
-const INPUT_CLS =
-  'w-full rounded-lg border px-3 py-2 text-sm outline-none transition-colors bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:bg-gray-900 dark:border-gray-600 dark:text-white dark:placeholder-gray-500';
-
-const TOOLBAR_CONTROL =
-  'h-9 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white';
+const INPUT_CLS = 'w-full rounded-lg border px-3 py-2 text-sm outline-none transition-colors bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:bg-gray-900 dark:border-gray-600 dark:text-white dark:placeholder-gray-500';
+const TOOLBAR_CONTROL = 'h-9 rounded-lg border border-gray-300 bg-white text-sm text-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white';
 
 const specialtyLabel = (value) =>
   SPECIALTIES.find((s) => s.value === (value || '').toLowerCase())?.label || value || '—';
 
-const AVATAR_COLORS = [
-  'from-blue-500 to-indigo-600',
-  'from-emerald-500 to-teal-600',
-  'from-violet-500 to-purple-600',
-  'from-amber-500 to-orange-600',
-  'from-rose-500 to-pink-600',
-  'from-cyan-500 to-sky-600',
-];
+const AVATAR_COLORS = ['from-blue-500 to-indigo-600', 'from-emerald-500 to-teal-600', 'from-violet-500 to-purple-600', 'from-amber-500 to-orange-600', 'from-rose-500 to-pink-600', 'from-cyan-500 to-sky-600'];
 
-// FIX: Case-insensitive status check (handles "AVAILABLE", "available", etc.)
 const isActive = (e) => (e.status || '').toLowerCase() === 'available';
 
-// Local YYYY-MM-DD (matches what the backend uses via date.today())
+// On Shift = forced today OR (status available AND current time in shift window)
+const isOnShift = (e) => {
+  const now = new Date();
+  const hour = now.getHours();
+  const inWindow = hour >= 6 && hour < 18;
+  const forcedToday = e.forced_today === true || e.force_shift_date === todayISO();
+  return forcedToday || ((e.status || '').toLowerCase() === 'available' && inWindow);
+};
+
 const todayISO = () => {
   const d = new Date();
   const y = d.getFullYear();
@@ -61,21 +55,13 @@ const todayISO = () => {
   return `${y}-${m}-${day}`;
 };
 
-// FIX: Safely compare force_shift_date whether it's YYYY-MM-DD or ISO timestamp
 const isForcedTodayDate = (dateStr) => {
   if (!dateStr) return false;
   return String(dateStr).slice(0, 10) === todayISO();
 };
 
-/* ---------- module-level components (never declare these inside AdminSettings) ---------- */
-
 function Avatar({ name }) {
-  const initials = (name || '?')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('') || '?';
+  const initials = (name || '?').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
   const color = AVATAR_COLORS[(name || '').length % AVATAR_COLORS.length];
   return (
     <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${color} text-sm font-bold text-white`}>
@@ -88,13 +74,23 @@ function StatusPill({ status }) {
   const active = (status || '').toLowerCase() === 'available';
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-      active
-        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-        : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400'
-    }`}
-    >
+      active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400'
+    }`}>
       <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-red-500'}`} />
       {active ? 'Active' : 'Suspended'}
+    </span>
+  );
+}
+
+function ShiftPill({ onShift }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+      onShift
+        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+        : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
+    }`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${onShift ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+      {onShift ? 'On Shift' : 'Off Shift'}
     </span>
   );
 }
@@ -152,11 +148,7 @@ function IconButton({ title, onClick, tone, disabled, children }) {
     red: 'hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:hover:border-red-500/50 dark:hover:bg-red-500/10 dark:hover:text-red-400',
   };
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={title}
+    <button onClick={onClick} disabled={disabled} title={title} aria-label={title}
       className={`rounded-lg border border-gray-200 p-1.5 text-gray-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 ${tones[tone]}`}
     >
       {children}
@@ -185,9 +177,7 @@ function LoadingRows() {
 function ConfirmDialog({ title, body, confirmLabel, busyLabel, busy, onCancel, onConfirm }) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onMouseDown={onCancel}>
-      <div
-        role="alertdialog"
-        aria-modal="true"
+      <div role="alertdialog" aria-modal="true"
         className="w-full max-w-md overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800"
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -201,9 +191,7 @@ function ConfirmDialog({ title, body, confirmLabel, busyLabel, busy, onCancel, o
           </div>
         </div>
         <div className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4 dark:border-gray-700 dark:bg-gray-900">
-          <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">
-            Cancel
-          </button>
+          <button type="button" onClick={onCancel} className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">Cancel</button>
           <button type="button" onClick={onConfirm} disabled={busy} className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
             {busy ? busyLabel : confirmLabel}
           </button>
@@ -212,8 +200,6 @@ function ConfirmDialog({ title, body, confirmLabel, busyLabel, busy, onCancel, o
     </div>
   );
 }
-
-/* ---------- page ---------- */
 
 export default function AdminSettings() {
   const { t, tp } = useTerminology();
@@ -244,7 +230,6 @@ export default function AdminSettings() {
   const engineerWord = t('engineers', 'Engineer');
   const engineerLower = engineerWord.toLowerCase();
 
-  /* ---------- fit the page to the visible screen ---------- */
   useLayoutEffect(() => {
     const measure = () => {
       if (!rootRef.current) return;
@@ -277,16 +262,12 @@ export default function AdminSettings() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     fetchEngineers();
-    // Poll every 30s so the "⚡ Forced" chip auto-clears at midnight / next day
     const interval = setInterval(() => { if (!document.hidden) fetchEngineers(); }, 30_000);
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => () => {
-    if (messageTimer.current) clearTimeout(messageTimer.current);
-  }, []);
+  useEffect(() => () => { if (messageTimer.current) clearTimeout(messageTimer.current); }, []);
 
-  // Escape closes whichever dialog is on top
   useEffect(() => {
     if (!showModal && !deleteTarget) return undefined;
     const onKey = (e) => {
@@ -304,12 +285,11 @@ export default function AdminSettings() {
     messageTimer.current = setTimeout(() => setMessage({ type: '', text: '' }), 5000);
   };
 
-  const setBusy = (id, on) =>
-    setBusyIds((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(id); else next.delete(id);
-      return next;
-    });
+  const setBusy = (id, on) => setBusyIds((prev) => {
+    const next = new Set(prev);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  });
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -322,7 +302,6 @@ export default function AdminSettings() {
     setEditingId(eng.id);
     let cleanRegion = eng.region ? eng.region.replace(' Region', '').trim() : 'Greater Accra';
     if (cleanRegion === 'Unknown') cleanRegion = 'Greater Accra';
-
     setForm({
       name: eng.name || '',
       email: eng.email || '',
@@ -338,14 +317,11 @@ export default function AdminSettings() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-
     if (messageTimer.current) clearTimeout(messageTimer.current);
     setMessage({ type: '', text: '' });
-
     try {
       let cleanRegion = form.region.replace(' Region', '').trim();
       if (!cleanRegion || cleanRegion === 'Unknown') cleanRegion = 'Greater Accra';
-
       const payload = { ...form, region: cleanRegion };
 
       if (editingId) {
@@ -358,22 +334,15 @@ export default function AdminSettings() {
       }
 
       setShowModal(false);
-
       if (editingId) {
         setEngineers((prev) => prev.map((x) => (x.id === editingId ? { ...x, ...payload } : x)));
       }
-
       fetchEngineers();
     } catch (err) {
       let errorMsg = `Failed to save ${engineerLower}.`;
       const detail = err.response?.data?.detail;
-
-      if (typeof detail === 'string') {
-        errorMsg = detail;
-      } else if (Array.isArray(detail) && detail.length > 0) {
-        errorMsg = detail[0].msg || JSON.stringify(detail[0]);
-      }
-
+      if (typeof detail === 'string') errorMsg = detail;
+      else if (Array.isArray(detail) && detail.length > 0) errorMsg = detail[0].msg || JSON.stringify(detail[0]);
       showMessage('error', errorMsg);
       console.error(err);
     } finally {
@@ -381,7 +350,6 @@ export default function AdminSettings() {
     }
   };
 
-  // FIX: Send UPPERCASE status matching DB enum, and read current status case-insensitively
   const handleToggleStatus = async (id, currentStatus) => {
     const isCurrentlyOffline = (currentStatus || '').toLowerCase() === 'offline';
     const newStatus = isCurrentlyOffline ? 'AVAILABLE' : 'OFFLINE';
@@ -396,17 +364,16 @@ export default function AdminSettings() {
     }
   };
 
-  // ─── Admin force-start / force-end shift ─────────────────
   const handleForceShift = async (eng) => {
     const isForcedToday = isForcedTodayDate(eng.force_shift_date);
     setBusy(eng.id, true);
     try {
       if (isForcedToday) {
         await axios.delete(`${API_URL}/technicians/${eng.id}/force-shift`, authConfig);
-        showMessage('success', `Forced shift cleared for ${eng.name}.`);
+        showMessage('success', `Forced shift ended for ${eng.name}. Tracking stopped.`);
       } else {
         await axios.post(`${API_URL}/technicians/${eng.id}/force-shift`, {}, authConfig);
-        showMessage('success', `Shift started for ${eng.name}. They will see their jobs within 30s.`);
+        showMessage('success', `Shift started for ${eng.name}. They will see their jobs within 5s.`);
       }
       await fetchEngineers();
     } catch (err) {
@@ -436,7 +403,8 @@ export default function AdminSettings() {
     const active = engineers.filter(isActive).length;
     const regions = new Set(engineers.map((e) => e.region).filter(Boolean)).size;
     const forced = engineers.filter((e) => isForcedTodayDate(e.force_shift_date)).length;
-    return { total: engineers.length, active, suspended: engineers.length - active, regions, forced };
+    const onShift = engineers.filter(isOnShift).length;
+    return { total: engineers.length, active, suspended: engineers.length - active, regions, forced, onShift };
   }, [engineers]);
 
   const filteredEngineers = useMemo(() => {
@@ -466,16 +434,14 @@ export default function AdminSettings() {
     return (
       <div className="flex justify-end gap-2">
         <IconButton
-          title={isForcedToday ? `End forced shift for ${eng.name}` : `Start ${eng.name}'s shift now`}
+          title={isForcedToday ? `Force-end shift for ${eng.name}` : `Start ${eng.name}'s shift now`}
           tone={isForcedToday ? 'orange' : 'green'}
           disabled={busyIds.has(eng.id)}
           onClick={() => handleForceShift(eng)}
         >
           {isForcedToday ? <PowerOff size={16} /> : <Play size={16} />}
         </IconButton>
-        <IconButton title="Edit" tone="blue" onClick={() => openEditModal(eng)}>
-          <Edit size={16} />
-        </IconButton>
+        <IconButton title="Edit" tone="blue" onClick={() => openEditModal(eng)}><Edit size={16} /></IconButton>
         <IconButton
           title={isActive(eng) ? `Suspend ${engineerWord}` : `Activate ${engineerWord}`}
           tone={isActive(eng) ? 'orange' : 'green'}
@@ -484,26 +450,18 @@ export default function AdminSettings() {
         >
           {isActive(eng) ? <PowerOff size={16} /> : <Power size={16} />}
         </IconButton>
-        <IconButton title={`Delete ${engineerWord}`} tone="red" onClick={() => setDeleteTarget(eng)}>
-          <Trash2 size={16} />
-        </IconButton>
+        <IconButton title={`Delete ${engineerWord}`} tone="red" onClick={() => setDeleteTarget(eng)}><Trash2 size={16} /></IconButton>
       </div>
     );
   };
 
   return (
-    <div
-      ref={rootRef}
-      style={height ? { height } : undefined}
-      className="flex min-h-0 flex-col gap-3 lg:gap-4"
-    >
+    <div ref={rootRef} style={height ? { height } : undefined} className="flex min-h-0 flex-col gap-3 lg:gap-4">
       {/* Toolbar */}
       <div className="flex shrink-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="inline-flex w-fit rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
           {STATUS_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id)}
+            <button key={tab.id} onClick={() => setStatusFilter(tab.id)}
               className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
                 statusFilter === tab.id
                   ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
@@ -518,44 +476,25 @@ export default function AdminSettings() {
         <div className="flex flex-wrap items-center gap-2 xl:justify-end">
           <div className="relative min-w-[11rem] flex-1 xl:w-64 xl:flex-none">
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder={`Search ${tp('engineers').toLowerCase()}`}
-              aria-label={`Search ${tp('engineers').toLowerCase()}`}
-              value={searchTerm}
+            <input type="text" placeholder={`Search ${tp('engineers').toLowerCase()}`} value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className={`${TOOLBAR_CONTROL} w-full pl-9 pr-8`}
             />
             {searchTerm && (
-              <button
-                onClick={() => setSearchTerm('')}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 transition hover:text-gray-700 dark:hover:text-gray-200"
-              >
+              <button onClick={() => setSearchTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
                 <X size={14} />
               </button>
             )}
           </div>
-
-          <select
-            value={specialtyFilter}
-            onChange={(e) => setSpecialtyFilter(e.target.value)}
-            aria-label="Filter by specialty"
-            className={`${TOOLBAR_CONTROL} px-3`}
-          >
+          <select value={specialtyFilter} onChange={(e) => setSpecialtyFilter(e.target.value)} className={`${TOOLBAR_CONTROL} px-3`}>
             <option value="all">All specialties</option>
             {SPECIALTIES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
-
           {filtersActive && (
-            <button onClick={clearFilters} className="whitespace-nowrap px-1 text-sm font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400">
-              Clear filters
-            </button>
+            <button onClick={clearFilters} className="whitespace-nowrap px-1 text-sm font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400">Clear filters</button>
           )}
-
-          <button
-            onClick={openCreateModal}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          <button onClick={openCreateModal}
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-500"
           >
             <UserPlus size={16} /> Add {engineerWord}
           </button>
@@ -563,8 +502,7 @@ export default function AdminSettings() {
       </div>
 
       {message.text && (
-        <div
-          role={message.type === 'error' ? 'alert' : 'status'}
+        <div role={message.type === 'error' ? 'alert' : 'status'}
           className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
             message.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400'
@@ -573,18 +511,17 @@ export default function AdminSettings() {
         >
           {message.type === 'success' ? <CheckCircle size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
           <span className="flex-1">{message.text}</span>
-          <button onClick={() => setMessage({ type: '', text: '' })} className="rounded p-0.5 opacity-70 hover:opacity-100" aria-label="Dismiss">
-            <X size={14} />
-          </button>
+          <button onClick={() => setMessage({ type: '', text: '' })} className="rounded p-0.5 opacity-70 hover:opacity-100"><X size={14} /></button>
         </div>
       )}
 
       {/* Summary */}
-      <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
         <SummaryCard icon={Users} label={`Total ${tp('engineers').toLowerCase()}`} value={stats.total} tone="blue" />
         <SummaryCard icon={UserCheck} label="Active" value={stats.active} tone="green" />
         <SummaryCard icon={UserX} label="Suspended" value={stats.suspended} tone="red" />
-        <SummaryCard icon={MapPin} label="Regions covered" value={stats.regions} tone="violet" />
+        <SummaryCard icon={Zap} label="On Shift" value={stats.onShift} tone="green" />
+        <SummaryCard icon={MapPin} label="Regions" value={stats.regions} tone="violet" />
       </div>
 
       {/* Directory */}
@@ -596,18 +533,11 @@ export default function AdminSettings() {
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-700 dark:text-gray-500">
               <Users size={22} />
             </span>
-            <div>
-              <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                {filtersActive ? `No ${tp('engineers').toLowerCase()} match these filters` : `No ${tp('engineers').toLowerCase()} yet`}
-              </p>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {filtersActive ? 'Try a different search or filter.' : `Add your first ${engineerLower} to start assigning jobs.`}
-              </p>
-            </div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white">
+              {filtersActive ? `No ${tp('engineers').toLowerCase()} match these filters` : `No ${tp('engineers').toLowerCase()} yet`}
+            </p>
             {filtersActive ? (
-              <button onClick={clearFilters} className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
-                Clear filters
-              </button>
+              <button onClick={clearFilters} className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">Clear filters</button>
             ) : (
               <button onClick={openCreateModal} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500">
                 <UserPlus size={14} /> Add {engineerWord}
@@ -616,21 +546,22 @@ export default function AdminSettings() {
           </div>
         ) : (
           <>
-            {/* Desktop and tablet: table */}
             <div className="hidden min-h-0 flex-1 overflow-auto md:block">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 z-10 bg-gray-50 text-xs font-semibold text-gray-500 shadow-[0_1px_0_0_rgba(0,0,0,0.06)] dark:bg-gray-900 dark:text-gray-400 dark:shadow-[0_1px_0_0_rgba(255,255,255,0.06)]">
+                <thead className="sticky top-0 z-10 bg-gray-50 text-xs font-semibold text-gray-500 shadow-[0_1px_0_0_rgba(0,0,0,0.06)] dark:bg-gray-900 dark:text-gray-400">
                   <tr>
                     <th className="px-5 py-3">{engineerWord}</th>
                     <th className="px-5 py-3">Contact and region</th>
                     <th className="px-5 py-3">Specialty</th>
                     <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3">Shift</th>
                     <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
                   {filteredEngineers.map((eng) => {
                     const isForcedToday = isForcedTodayDate(eng.force_shift_date);
+                    const onShift = isOnShift(eng);
                     return (
                       <tr key={eng.id} className="transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/40">
                         <td className="px-5 py-3">
@@ -650,10 +581,7 @@ export default function AdminSettings() {
                         <td className="px-5 py-3">
                           <div className="flex items-center gap-1.5 text-gray-900 dark:text-white">
                             <Phone size={14} className="shrink-0 text-gray-400" />
-                            <span>
-                              {eng.primary_phone}
-                              {eng.secondary_phone && <span className="text-gray-500"> / {eng.secondary_phone}</span>}
-                            </span>
+                            <span>{eng.primary_phone}</span>
                           </div>
                           <div className="mt-1 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                             <MapPin size={12} className="shrink-0" /> {eng.region}
@@ -661,6 +589,7 @@ export default function AdminSettings() {
                         </td>
                         <td className="px-5 py-3"><SpecialtyChip value={eng.specialty} /></td>
                         <td className="px-5 py-3"><StatusPill status={eng.status} /></td>
+                        <td className="px-5 py-3"><ShiftPill onShift={onShift} /></td>
                         <td className="px-5 py-3">{rowActions(eng)}</td>
                       </tr>
                     );
@@ -669,10 +598,10 @@ export default function AdminSettings() {
               </table>
             </div>
 
-            {/* Phone: stacked cards */}
             <ul className="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto md:hidden dark:divide-gray-700/60">
               {filteredEngineers.map((eng) => {
                 const isForcedToday = isForcedTodayDate(eng.force_shift_date);
+                const onShift = isOnShift(eng);
                 return (
                   <li key={eng.id} className="space-y-3 px-4 py-3.5">
                     <div className="flex items-start gap-3">
@@ -684,7 +613,10 @@ export default function AdminSettings() {
                         </div>
                         <div className="truncate text-xs text-gray-500 dark:text-gray-400">{eng.email}</div>
                       </div>
-                      <StatusPill status={eng.status} />
+                      <div className="flex flex-col items-end gap-1">
+                        <StatusPill status={eng.status} />
+                        <ShiftPill onShift={onShift} />
+                      </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400">
                       <span className="inline-flex items-center gap-1"><Phone size={12} /> {eng.primary_phone}</span>
@@ -701,9 +633,9 @@ export default function AdminSettings() {
 
             <div className="shrink-0 border-t border-gray-100 px-5 py-2 text-xs text-gray-500 dark:border-gray-700/60 dark:text-gray-400">
               Showing <span className="font-semibold tabular-nums text-gray-700 dark:text-gray-200">{filteredEngineers.length}</span> of {engineers.length}
-              {stats.forced > 0 && (
+              {stats.onShift > 0 && (
                 <span className="ml-3 text-emerald-600 dark:text-emerald-400">
-                  · <Zap size={11} className="inline -mt-0.5" /> {stats.forced} forced today
+                  · <Zap size={11} className="inline -mt-0.5" /> {stats.onShift} on shift
                 </span>
               )}
             </div>
@@ -713,13 +645,7 @@ export default function AdminSettings() {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={() => setShowModal(false)}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={editingId ? `Edit ${engineerWord}` : `Add new ${engineerWord}`}
-            className="w-full max-w-lg overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800"
-            onMouseDown={(e) => e.stopPropagation()}
-          >
+          <div role="dialog" aria-modal="true" className="w-full max-w-lg overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800" onMouseDown={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
@@ -729,11 +655,8 @@ export default function AdminSettings() {
                   {editingId ? `Edit ${engineerWord}` : `Add new ${engineerWord}`}
                 </h2>
               </div>
-              <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300" aria-label="Close">
-                <X size={20} />
-              </button>
+              <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"><X size={20} /></button>
             </div>
-
             <form onSubmit={handleSubmit} className="max-h-[75vh] space-y-4 overflow-y-auto p-6">
               <Field label="Full name">
                 <input type="text" required autoFocus value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className={INPUT_CLS} />
@@ -741,31 +664,19 @@ export default function AdminSettings() {
               <Field label="Email address">
                 <input type="email" required value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} className={INPUT_CLS} />
               </Field>
-
               {!editingId && (
                 <Field label="Login password">
                   <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      autoComplete="new-password"
-                      value={form.password}
+                    <input type={showPassword ? 'text' : 'password'} required autoComplete="new-password" value={form.password}
                       onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                      placeholder={`Set a password for the ${engineerLower}`}
                       className={`${INPUT_CLS} pr-10`}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-                    >
+                    <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
                 </Field>
               )}
-
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Region">
                   <select value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))} className={INPUT_CLS}>
@@ -778,7 +689,6 @@ export default function AdminSettings() {
                   </select>
                 </Field>
               </div>
-
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Primary phone">
                   <input type="text" required value={form.primary_phone} onChange={(e) => setForm((f) => ({ ...f, primary_phone: e.target.value }))} className={INPUT_CLS} />
@@ -787,12 +697,9 @@ export default function AdminSettings() {
                   <input type="text" value={form.secondary_phone} onChange={(e) => setForm((f) => ({ ...f, secondary_phone: e.target.value }))} className={INPUT_CLS} />
                 </Field>
               </div>
-
               <div className="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
-                <button type="button" onClick={() => setShowModal(false)} className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">
-                  Cancel
-                </button>
-                <button type="submit" disabled={loading} className="rounded-lg bg-blue-600 px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-50">
+                <button type="button" onClick={() => setShowModal(false)} className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">Cancel</button>
+                <button type="submit" disabled={loading} className="rounded-lg bg-blue-600 px-6 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50">
                   {loading ? 'Saving...' : (editingId ? 'Save changes' : `Create ${engineerWord}`)}
                 </button>
               </div>
@@ -802,15 +709,7 @@ export default function AdminSettings() {
       )}
 
       {deleteTarget && (
-        <ConfirmDialog
-          title={`Delete ${deleteTarget.name}?`}
-          body={`This will permanently delete this ${engineerLower} and their login account.`}
-          confirmLabel="Delete"
-          busyLabel="Deleting..."
-          busy={deleting}
-          onCancel={() => setDeleteTarget(null)}
-          onConfirm={handleDelete}
-        />
+        <ConfirmDialog title={`Delete ${deleteTarget.name}?`} body={`This will permanently delete this ${engineerLower} and their login account.`} confirmLabel="Delete" busyLabel="Deleting..." busy={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={handleDelete} />
       )}
     </div>
   );

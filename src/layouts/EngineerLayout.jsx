@@ -83,13 +83,12 @@ export default function EngineerLayout({ children }) {
       if (isAfterCutoff(now, forceShiftDate)) {
         endShift();
         broadcastShiftEnded();
-        // Stop tracking when shift ends
         const token = localStorage.getItem('token');
         if (token) {
           fetch(`${API_URL}/engineer/location/stop`, {
             method: 'POST',
             headers: { Authorization: `Bearer ${token}` },
-          }).catch(() => { });
+          }).catch(() => {});
         }
       }
     };
