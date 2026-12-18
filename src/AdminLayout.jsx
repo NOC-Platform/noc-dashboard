@@ -185,12 +185,17 @@ const buildNav = (t, access) => {
         const meta = allMeta[m.key];
         if (!meta) return null;
 
-        const customName = m.custom_name || meta.name;
+        // Force Admin's "jobs" label to "Site Jobs"
+        let customName = m.custom_name || meta.name;
+        if (m.key === 'jobs') {
+          customName = 'Site Jobs';
+        }
+
         let finalPath = meta.custom ? `/custom/${m.key}` : getRoutesForModule(m.key)[0]?.path || '/dashboard';
         if (m.key === 'teams' || m.custom_name?.toLowerCase() === 'teams') finalPath = '/teams';
 
         const seen = new Set();
-        const submenu = (m.submenu || [])
+        let submenu = (m.submenu || [])
           .filter((s) => s.enabled !== false && isKnownPath(s.path))
           .filter((s) => {
             if (seen.has(s.path)) return false;
@@ -206,6 +211,23 @@ const buildNav = (t, access) => {
             };
           });
 
+        // ── FIX: Auto-inject Active Jobs + Updated Jobs under Site Jobs
+        //    if the tenant has the jobs module enabled but no explicit submenus
+        if (m.key === 'jobs' && submenu.length === 0) {
+          submenu = [
+            {
+              name: 'Active Site Jobs',
+              path: '/jobs',
+              description: `Manage open ${t('tickets', 'tickets')}, alerts, and assignments.`,
+            },
+            {
+              name: 'Updated Jobs',
+              path: '/updated-jobs',
+              description: 'Jobs actively being worked by engineers, with live timestamps.',
+            },
+          ];
+        }
+
         if (submenu.length > 0) {
           return { name: customName, icon: meta.icon, module: m.key, subModules: submenu };
         }
@@ -215,6 +237,7 @@ const buildNav = (t, access) => {
         };
       })
       .filter(Boolean);
+      
   } else {
     navItems = [
       { name: t('dashboard', 'Dashboard'), path: '/dashboard', icon: <LayoutDashboard size={20} />, module: 'dashboard', title: t('dashboard', 'Dashboard'), description: 'Overview of platform health, metrics, and recent activity.' },

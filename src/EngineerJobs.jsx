@@ -110,8 +110,9 @@ export default function EngineerJobs() {
           headers: { Authorization: `Bearer ${token}` },
         });
         const forced = res.data?.force_shift_date || null;
-        setForceShiftDate(forced);
+        const shiftActiveFromApi = res.data?.shift_active;
 
+        setForceShiftDate(forced);
         const forcedToday = forced && isShiftStarted(forced);
 
         if (forcedToday) {
@@ -119,8 +120,11 @@ export default function EngineerJobs() {
           setShiftActive(true);
           startTracking();
         } else if (hadForceShiftRef.current && !forcedToday) {
-          // Admin just ended the forced shift → clear jobs and stop tracking immediately
           hadForceShiftRef.current = false;
+          setShiftActive(false);
+          setTickets([]);
+          stopTracking();
+        } else if (shiftActiveFromApi === false) {
           setShiftActive(false);
           setTickets([]);
           stopTracking();
@@ -136,7 +140,7 @@ export default function EngineerJobs() {
     fetchProfile();
     const interval = setInterval(fetchProfile, 5000);
     return () => clearInterval(interval);
-  }, [token, API_URL]);
+  }, [token, API_URL, shiftActive]);
 
   useEffect(() => {
     if (!shiftActive) { setLoading(false); return undefined; }

@@ -79,9 +79,18 @@ export default function EngineerLayout({ children }) {
 
   useEffect(() => {
     const check = () => {
-      if (isAfterCutoff(new Date(), forceShiftDate)) {
+      const now = new Date();
+      if (isAfterCutoff(now, forceShiftDate)) {
         endShift();
         broadcastShiftEnded();
+        // Stop tracking when shift ends
+        const token = localStorage.getItem('token');
+        if (token) {
+          fetch(`${API_URL}/engineer/location/stop`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          }).catch(() => { });
+        }
       }
     };
     check();
