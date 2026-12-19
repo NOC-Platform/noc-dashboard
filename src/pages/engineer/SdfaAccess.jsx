@@ -65,6 +65,18 @@ export default function SdfaAccess() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [revealPwd, setRevealPwd] = useState(false);
+
+  // Change Password modal state
+  const [pwdModal, setPwdModal] = useState(false);
+  const [pwdCurrent, setPwdCurrent] = useState('');
+  const [pwdNew, setPwdNew] = useState('');
+  const [pwdConfirm, setPwdConfirm] = useState('');
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdError, setPwdError] = useState('');
+
   const token = localStorage.getItem('token');
 
   const search = async (e) => {
@@ -74,6 +86,7 @@ export default function SdfaAccess() {
     setLoading(true);
     setResults(null);
     setSelected(null);
+    setActiveSection(null);
     try {
       const res = await axios.post(
         `${API_URL}/engineer/sdfa/search`,
@@ -91,14 +104,19 @@ export default function SdfaAccess() {
 
   const clear = () => {
     setQuery(''); setResults(null); setSelected(null);
-    setActiveSection(null); setError('');
+    setActiveSection(null); setError(''); setRevealPwd(false);
   };
 
   // ─── DETAIL VIEW ───
   if (selected) {
+    const isSuspended = (selected.service_status || '').toLowerCase() === 'suspended';
+    const statusTone = isSuspended
+      ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+      : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300';
+
     return (
       <div className="w-full pb-24">
-        <button onClick={() => { setSelected(null); setActiveSection(null); }}
+        <button onClick={() => { setSelected(null); setActiveSection(null); setRevealPwd(false); }}
           className={`mb-4 flex items-center gap-2 text-sm font-medium ${muted} hover:text-slate-900 dark:hover:text-white ${focusRing}`}>
           <ArrowLeft size={16} /> Back to search
         </button>
@@ -111,14 +129,19 @@ export default function SdfaAccess() {
                 {(selected.broadband_username || selected.account_number || 'S').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
-                  Subscriber
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                    Subscriber
+                  </span>
+                  <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${statusTone}`}>
+                    {selected.service_status || 'Unknown'}
+                  </span>
                 </div>
                 <h1 className={`mt-1.5 truncate text-xl font-bold sm:text-2xl ${heading}`}>
                   {selected.broadband_username || selected.account_number || 'Unnamed'}
                 </h1>
                 <p className={`mt-0.5 truncate text-sm ${muted}`}>
-                  {selected.plan_name || 'Unknown plan'} · {selected.service_status || 'Unknown status'}
+                  {selected.plan_name || 'Unknown plan'}
                 </p>
               </div>
             </div>
@@ -160,7 +183,7 @@ export default function SdfaAccess() {
               value={
                 <span className="inline-flex items-center gap-2">
                   {revealPwd ? selected.adsl_password || 'N/A' : '••••••••'}
-                  <button onClick={() => setRevealPwd(v => !v)}
+                  <button onClick={(e) => { e.stopPropagation(); setRevealPwd(v => !v); }}
                     className="rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                     {revealPwd ? <EyeOff size={14} /> : <Eye size={14} />}
                   </button>
@@ -209,7 +232,7 @@ export default function SdfaAccess() {
           </SectionGrid>
         )}
 
-         {activeSection === 'session' && (
+        {activeSection === 'session' && (
           <SectionGrid title="Session Management" onBack={() => setActiveSection(null)}>
             <div className="col-span-full space-y-3">
               {/* Session block */}
@@ -218,9 +241,9 @@ export default function SdfaAccess() {
                 <div className="text-right text-sm font-semibold leading-relaxed text-slate-900 dark:text-white">
                   {selected.session?.session_started_at
                     ? new Date(selected.session.session_started_at).toLocaleString('en-US', {
-                        month: 'short', day: 'numeric', year: 'numeric',
-                        hour: 'numeric', minute: '2-digit',
-                      })
+                      month: 'short', day: 'numeric', year: 'numeric',
+                      hour: 'numeric', minute: '2-digit',
+                    })
                     : 'No active session'}
                   <br />
                   {selected.session?.session_ip || '—'}
@@ -231,7 +254,8 @@ export default function SdfaAccess() {
 
               <button
                 type="button"
-                onClick={async () => {
+                onClick={async (e) => {
+                  e.stopPropagation();
                   if (!window.confirm('Reset the active session for this subscriber?')) return;
                   try {
                     const res = await axios.post(
@@ -260,7 +284,8 @@ export default function SdfaAccess() {
 
               <button
                 type="button"
-                onClick={async () => {
+                onClick={async (e) => {
+                  e.stopPropagation();
                   if (!window.confirm('Clear caller ID for this subscriber?')) return;
                   try {
                     const res = await axios.post(
@@ -291,25 +316,204 @@ export default function SdfaAccess() {
           <SectionGrid title="Manage Subscriber" onBack={() => setActiveSection(null)}>
             <div className="col-span-full grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
-                onClick={async () => {
-                  if (!window.confirm('Press OK to confirm suspend?')) return;
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  const action = isSuspended ? 'activate' : 'suspend';
+                  const label = isSuspended ? 'activate' : 'suspend';
+                  if (!window.confirm(`Press OK to confirm ${label}?`)) return;
                   try {
-                    await axios.post(`${API_URL}/engineer/sdfa/${selected.id}/suspend`, {}, {
-                      headers: { Authorization: `Bearer ${token}` },
-                    });
-                    alert('Account suspended');
+                    await axios.post(
+                      `${API_URL}/engineer/sdfa/${selected.id}/${action}`,
+                      {},
+                      { headers: { Authorization: `Bearer ${token}` } }
+                    );
+                    const newStatus = isSuspended ? 'Active' : 'Suspended';
+                    setSelected((prev) => ({ ...prev, service_status: newStatus }));
+                    alert(isSuspended ? 'Account activated' : 'Account suspended');
                   } catch (err) { alert(err.response?.data?.detail || 'Failed'); }
                 }}
-                className={`flex items-center justify-center gap-2 rounded-xl bg-rose-600 py-3.5 font-semibold text-white shadow-sm hover:bg-rose-500 ${focusRing}`}>
-                <ShieldAlert size={18} /> Suspend Account
+                className={`flex items-center justify-center gap-2 rounded-xl py-3.5 font-semibold text-white shadow-sm transition ${
+                  isSuspended
+                    ? 'bg-emerald-600 hover:bg-emerald-500'
+                    : 'bg-rose-600 hover:bg-rose-500'
+                } ${focusRing}`}>
+                <ShieldAlert size={18} />
+                {isSuspended ? 'Activate Account' : 'Suspend Account'}
               </button>
+
               <button
-                onClick={() => alert('Change Password flow — coming soon')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPwdCurrent(selected.adsl_password || '');
+                  setPwdNew('');
+                  setPwdConfirm('');
+                  setShowCurrentPwd(false);
+                  setShowNewPwd(false);
+                  setShowConfirmPwd(false);
+                  setPwdError('');
+                  setPwdModal(true);
+                }}
                 className={`flex items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3.5 font-semibold text-white shadow-sm hover:bg-indigo-500 ${focusRing}`}>
                 Change Password
               </button>
             </div>
           </SectionGrid>
+        )}
+
+        {/* ─── Change Password Modal ─── */}
+        {pwdModal && (
+          <div
+            className="fixed inset-0 z-[70] flex items-end bg-black/60 backdrop-blur-sm sm:items-center sm:justify-center"
+            onClick={() => !pwdSaving && setPwdModal(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-2xl dark:bg-slate-800 sm:rounded-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h3 className={`text-lg font-bold ${heading}`}>Change Password</h3>
+                  <p className={`mt-0.5 text-xs ${muted}`}>
+                    {selected.broadband_username || selected.account_number}
+                  </p>
+                </div>
+                <button
+                  onClick={() => !pwdSaving && setPwdModal(false)}
+                  className={`rounded-lg p-1.5 ${muted} hover:bg-slate-100 dark:hover:bg-slate-700`}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className={`mb-1.5 block text-xs font-medium ${muted}`}>
+                    Current Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showCurrentPwd ? 'text' : 'password'}
+                      value={pwdCurrent}
+                      onChange={(e) => setPwdCurrent(e.target.value)}
+                      className={`w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 pr-10 text-sm ${heading} outline-none focus:border-indigo-500 dark:border-slate-600 dark:bg-slate-900 ${focusRing}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPwd((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      {showCurrentPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className={`mb-1.5 block text-xs font-medium ${muted}`}>
+                    New Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showNewPwd ? 'text' : 'password'}
+                      value={pwdNew}
+                      onChange={(e) => setPwdNew(e.target.value)}
+                      placeholder="Enter new password"
+                      className={`w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 pr-10 text-sm ${heading} placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-slate-600 dark:bg-slate-900 ${focusRing}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPwd((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      {showNewPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className={`mb-1.5 block text-xs font-medium ${muted}`}>
+                    Confirm New Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPwd ? 'text' : 'password'}
+                      value={pwdConfirm}
+                      onChange={(e) => setPwdConfirm(e.target.value)}
+                      placeholder="Re-enter new password"
+                      className={`w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 pr-10 text-sm ${heading} placeholder-slate-400 outline-none focus:border-indigo-500 dark:border-slate-600 dark:bg-slate-900 ${focusRing}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPwd((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      {showConfirmPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                {pwdError && (
+                  <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                    <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                    {pwdError}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 flex gap-2">
+                <button
+                  type="button"
+                  disabled={pwdSaving}
+                  onClick={() => setPwdModal(false)}
+                  className={`flex-1 rounded-xl bg-slate-200 py-3 font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200 ${focusRing}`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={pwdSaving}
+                  onClick={async () => {
+                    setPwdError('');
+                    const np = pwdNew.trim();
+                    const cp = pwdConfirm.trim();
+                    if (!np || np.length < 4) {
+                      setPwdError('New password must be at least 4 characters.');
+                      return;
+                    }
+                    if (np !== cp) {
+                      setPwdError('New password and confirmation do not match.');
+                      return;
+                    }
+                    setPwdSaving(true);
+                    try {
+                      const res = await axios.post(
+                        `${API_URL}/engineer/sdfa/${selected.id}/change-password`,
+                        {
+                          current_password: pwdCurrent,
+                          new_password: np,
+                          confirm_password: cp,
+                        },
+                        { headers: { Authorization: `Bearer ${token}` } }
+                      );
+                      if (res.data?.subscriber) {
+                        setSelected(res.data.subscriber);
+                      } else {
+                        setSelected((prev) => ({ ...prev, adsl_password: np }));
+                      }
+                      setPwdModal(false);
+                      alert('Password updated');
+                    } catch (err) {
+                      setPwdError(err.response?.data?.detail || 'Failed to update password');
+                    } finally {
+                      setPwdSaving(false);
+                    }
+                  }}
+                  className={`flex-1 rounded-xl bg-indigo-600 py-3 font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50 ${focusRing}`}
+                >
+                  {pwdSaving ? 'Saving…' : 'Update Password'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     );
@@ -341,30 +545,34 @@ export default function SdfaAccess() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {results.map((r) => (
-              <button key={r.id} onClick={() => setSelected(r)}
-                className={`${card} ${focusRing} group flex flex-col gap-3 p-5 text-left transition hover:border-indigo-400 dark:hover:border-indigo-500`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                    <User size={18} />
-                  </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${r.service_status === 'Active'
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                      : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+            {results.map((r) => {
+              const rSuspended = (r.service_status || '').toLowerCase() === 'suspended';
+              return (
+                <button key={r.id} onClick={() => setSelected(r)}
+                  className={`${card} ${focusRing} group flex flex-col gap-3 p-5 text-left transition hover:border-indigo-400 dark:hover:border-indigo-500`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      <User size={18} />
+                    </div>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      rSuspended
+                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
+                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
                     }`}>
-                    {r.service_status || 'Unknown'}
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <p className={`truncate text-base font-bold ${heading}`}>{r.broadband_username || r.account_number}</p>
-                  <p className={`mt-0.5 truncate text-xs ${muted}`}>{r.plan_name || 'Unknown plan'}</p>
-                </div>
-                <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-xs ${muted} dark:border-slate-700`}>
-                  {r.account_number && <span>Acct: {r.account_number}</span>}
-                  {r.fixed_number && <span>Tel: {r.fixed_number}</span>}
-                </div>
-              </button>
-            ))}
+                      {r.service_status || 'Unknown'}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className={`truncate text-base font-bold ${heading}`}>{r.broadband_username || r.account_number}</p>
+                    <p className={`mt-0.5 truncate text-xs ${muted}`}>{r.plan_name || 'Unknown plan'}</p>
+                  </div>
+                  <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-xs ${muted} dark:border-slate-700`}>
+                    {r.account_number && <span>Acct: {r.account_number}</span>}
+                    {r.fixed_number && <span>Tel: {r.fixed_number}</span>}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
