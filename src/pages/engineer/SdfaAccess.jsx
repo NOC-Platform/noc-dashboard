@@ -1,12 +1,13 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import {
   ArrowLeft, Search, Eye, EyeOff, User, CreditCard, Network,
   Monitor, ShieldAlert, X, Loader2, AlertTriangle, Copy, Check,
-  CheckCircle, Info,
+  CheckCircle, Info, History, Trash2,
 } from 'lucide-react';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
+const RECENT_KEY_BASE = 'sdfa_recent_searches_v1';
 
 const card = 'rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800';
 const muted = 'text-slate-500 dark:text-slate-400';
@@ -18,6 +19,7 @@ const FIELDS = [
   { value: 'fixed_number', label: 'Fixed Line' },
   { value: 'service_number', label: 'Broadband Phone Number' },
 ];
+const FIELD_LABEL = (v) => FIELDS.find((f) => f.value === v)?.label || v;
 
 const SECTIONS = [
   { key: 'customer', label: 'Customer Information', desc: 'Plan, account, and contact details', Icon: User },
@@ -26,6 +28,46 @@ const SECTIONS = [
   { key: 'session', label: 'Session Management', desc: 'Active session, IP, NAS', Icon: Monitor },
   { key: 'manage', label: 'Manage Subscriber', desc: 'Suspend, change password, data capture', Icon: ShieldAlert },
 ];
+
+/* ─── DAILY RECENT SEARCHES HELPERS (expire at 12:00 AM) ─── */
+const todayKey = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const isToday = (ts) => {
+  if (!ts) return false;
+  const d = new Date(ts);
+  const n = new Date();
+  return (
+    d.getFullYear() === n.getFullYear() &&
+    d.getMonth() === n.getMonth() &&
+    d.getDate() === n.getDate()
+  );
+};
+
+const loadRecentSearches = (storageKey) => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    if (!Array.isArray(raw)) return [];
+    const valid = raw.filter((item) => item && item.query && isToday(item.searchedAt));
+    if (valid.length !== raw.length) {
+      localStorage.setItem(storageKey, JSON.stringify(valid));
+    }
+    return valid.slice(0, 5);
+  } catch {
+    return [];
+  }
+};
+
+const saveRecentSearches = (storageKey, list) => {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(list.slice(0, 5)));
+  } catch { /* ignore */ }
+};
 
 /* ─── COPYABLE ROW ─── */
 function CopyableRow({ label, value }) {
@@ -190,6 +232,19 @@ function SectionGrid({ title, onBack, children }) {
 }
 
 export default function SdfaAccess() {
+  const token = localStorage.getItem('token');
+
+  // Scope recent searches per engineer/user if possible
+  const userScope = useMemo(() => {
+    try {
+      const cached = JSON.parse(localStorage.getItem('user_info_cache') || '{}');
+      return (cached.email || cached.id || 'anon').toString().toLowerCase();
+    } catch {
+      return 'anon';
+    }
+  }, []);
+  const storageKey = `${RECENT_KEY_BASE}_${userScope}`;
+
   const [field, setField] = useState('broadband_username');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
@@ -198,6 +253,7 @@ export default function SdfaAccess() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [revealPwd, setRevealPwd] = useState(false);
+  const [recentSearches, setRecentSearches] = useState(() => loadRecentSearches(storageKey));
 
   // Change Password modal state
   const [pwdModal, setPwdModal] = useState(false);
@@ -214,7 +270,28 @@ export default function SdfaAccess() {
   const [confirmState, setConfirmState] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const token = localStorage.getItem('token');
+  // Re-hydrate recent searches if userScope changes / re-check at mount
+  useEffect(() => {
+    setRecentSearches(loadRecentSearches(storageKey));
+  }, [storageKey]);
+
+  // Midnight expiry check: periodically drop entries that are no longer "today"
+  useEffect(() => {
+    const prune = () => {
+      const current = loadRecentSearches(storageKey);
+      setRecentSearches((prev) => {
+        if (JSON.stringify(prev) !== JSON.stringify(current)) return current;
+        return prev;
+      });
+    };
+    const interval = setInterval(prune, 60_000); // every minute
+    const onFocus = () => prune();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [storageKey]);
 
   const showToast = useCallback((type, text, duration = 3500) => {
     setToast({ type, text });
@@ -237,6 +314,36 @@ export default function SdfaAccess() {
     }
   };
 
+  const recordRecentSearch = useCallback((q, f) => {
+    const trimmed = (q || '').trim();
+    if (!trimmed) return;
+    const entry = { query: trimmed, field: f, searchedAt: new Date().toISOString() };
+    setRecentSearches((prev) => {
+      const todayOnly = prev.filter((x) => isToday(x.searchedAt));
+      const filtered = todayOnly.filter(
+        (x) => !(x.query.toLowerCase() === trimmed.toLowerCase() && x.field === f)
+      );
+      const next = [entry, ...filtered].slice(0, 5);
+      saveRecentSearches(storageKey, next);
+      return next;
+    });
+  }, [storageKey]);
+
+  const removeRecentSearch = (item) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter(
+        (x) => !(x.query === item.query && x.field === item.field && x.searchedAt === item.searchedAt)
+      );
+      saveRecentSearches(storageKey, next);
+      return next;
+    });
+  };
+
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    saveRecentSearches(storageKey, []);
+  };
+
   // Browser close/tab guard while a subscriber is open
   useEffect(() => {
     if (!selected) return undefined;
@@ -248,9 +355,9 @@ export default function SdfaAccess() {
     return () => window.removeEventListener('beforeunload', beforeUnload);
   }, [selected]);
 
-  const search = async (e) => {
-    e.preventDefault();
-    if (!query.trim()) return;
+  const executeSearch = async (rawQuery, searchField) => {
+    const q = (rawQuery || '').trim();
+    if (!q) return;
     setError('');
     setLoading(true);
     setResults(null);
@@ -259,11 +366,13 @@ export default function SdfaAccess() {
     try {
       const res = await axios.post(
         `${API_URL}/engineer/sdfa/search`,
-        { query: query.trim(), field },
+        { query: q, field: searchField },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      setResults(res.data || []);
-      if ((res.data || []).length === 1) setSelected(res.data[0]);
+      const data = res.data || [];
+      recordRecentSearch(q, searchField);
+      setResults(data);
+      if (data.length === 1) setSelected(data[0]);
     } catch (err) {
       setError(err.response?.data?.detail || 'Search failed');
     } finally {
@@ -271,39 +380,50 @@ export default function SdfaAccess() {
     }
   };
 
-  const clearNow = () => {
-    setQuery(''); setResults(null); setSelected(null);
-    setActiveSection(null); setError(''); setRevealPwd(false);
+  const search = async (e) => {
+    e.preventDefault();
+    await executeSearch(query, field);
+  };
+
+  const runRecent = async (item) => {
+    setField(item.field);
+    setQuery(item.query);
+    await executeSearch(item.query, item.field);
+  };
+
+  // ─── NAVIGATION BACK TO SEARCH PAGE ───
+  const goToSearchPage = () => {
+    setSelected(null);
+    setResults(null);
+    setActiveSection(null);
+    setRevealPwd(false);
+    setError('');
+  };
+
+  const requestBackToSearch = () => {
+    askConfirm({
+      title: 'Back to search?',
+      body: `Close ${selected?.broadband_username || selected?.account_number || 'this subscriber'} and return to the SDFA search page?`,
+      confirmLabel: 'Yes, back to search',
+      cancelLabel: 'Stay here',
+      tone: 'indigo',
+      onConfirm: goToSearchPage,
+    });
   };
 
   const requestClear = () => {
     if (selected) {
       askConfirm({
         title: 'Leave this subscriber?',
-        body: 'You will return to the SDFA search screen. Any unsaved changes on this view will be discarded.',
+        body: 'You will return to the SDFA search page. Any unsaved changes on this view will be discarded.',
         confirmLabel: 'Yes, go back',
         cancelLabel: 'Stay here',
         tone: 'danger',
-        onConfirm: clearNow,
+        onConfirm: goToSearchPage,
       });
       return;
     }
-    clearNow();
-  };
-
-  const requestBackToSearch = () => {
-    askConfirm({
-      title: 'Back to search?',
-      body: `Close ${selected?.broadband_username || selected?.account_number || 'this subscriber'} and start a new search?`,
-      confirmLabel: 'Yes, back to search',
-      cancelLabel: 'Stay here',
-      tone: 'indigo',
-      onConfirm: () => {
-        setSelected(null);
-        setActiveSection(null);
-        setRevealPwd(false);
-      },
-    });
+    goToSearchPage();
   };
 
   // ─── DETAIL VIEW ───
@@ -481,7 +601,7 @@ export default function SdfaAccess() {
                           { headers: { Authorization: `Bearer ${token}` } }
                         );
                         setSelected(res.data.subscriber);
-                        showToast('error', 'Session reset'); // red for destructive action
+                        showToast('error', 'Session reset');
                       } catch (err) {
                         showToast('error', err.response?.data?.detail || 'Failed to reset session');
                       }
@@ -518,7 +638,7 @@ export default function SdfaAccess() {
                           { headers: { Authorization: `Bearer ${token}` } }
                         );
                         setSelected(res.data.subscriber);
-                        showToast('error', 'Caller ID cleared'); // red for destructive action
+                        showToast('error', 'Caller ID cleared');
                       } catch (err) {
                         showToast('error', err.response?.data?.detail || 'Failed to clear caller ID');
                       }
@@ -561,7 +681,6 @@ export default function SdfaAccess() {
                         );
                         const newStatus = isSuspended ? 'Active' : 'Suspended';
                         setSelected((prev) => ({ ...prev, service_status: newStatus }));
-                        // Suspend = red toast; Activate = green toast
                         showToast(
                           isSuspended ? 'success' : 'error',
                           isSuspended ? 'Account activated' : 'Account suspended'
@@ -765,7 +884,7 @@ export default function SdfaAccess() {
     return (
       <div className="w-full pb-24">
         <Toast toast={toast} onClose={() => setToast(null)} />
-        <button onClick={requestClear}
+        <button onClick={goToSearchPage}
           className={`mb-4 flex items-center gap-2 text-sm font-medium ${muted} hover:text-slate-900 dark:hover:text-white ${focusRing}`}>
           <ArrowLeft size={16} /> New search
         </button>
@@ -873,6 +992,62 @@ export default function SdfaAccess() {
           </ul>
         </aside>
       </div>
+
+      {/* ─── Recent Searches (last 5, expire at 12:00 AM) ─── */}
+      {recentSearches.length > 0 && (
+        <section className={`${card} mt-4 p-5`}>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className={`flex items-center gap-2 text-sm font-bold ${heading}`}>
+              <History size={15} className="text-indigo-500" />
+              Recent searches
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                {recentSearches.length}/5 · today
+              </span>
+            </h2>
+            <button
+              type="button"
+              onClick={clearRecentSearches}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium ${muted} hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-700 dark:hover:text-rose-400 ${focusRing}`}
+            >
+              <Trash2 size={13} /> Clear all
+            </button>
+          </div>
+          <ul className="space-y-2">
+            {recentSearches.map((item) => (
+              <li key={`${item.field}-${item.query}-${item.searchedAt}`}
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60">
+                <button
+                  type="button"
+                  onClick={() => runRecent(item)}
+                  disabled={loading}
+                  className={`flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-60 ${focusRing}`}
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300">
+                    <Search size={14} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-sm font-semibold ${heading}`}>{item.query}</span>
+                    <span className={`block truncate text-[11px] ${muted}`}>
+                      {FIELD_LABEL(item.field)} · {new Date(item.searchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeRecentSearch(item)}
+                  aria-label={`Remove ${item.query} from recent searches`}
+                  className={`shrink-0 rounded-lg p-1.5 ${muted} hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-700 dark:hover:text-rose-400 ${focusRing}`}
+                >
+                  <X size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className={`mt-3 text-[11px] ${muted}`}>
+            Keeps only today's last 5 searches — automatically clears at 12:00 AM.
+          </p>
+        </section>
+      )}
     </div>
   );
 }
