@@ -209,25 +209,23 @@ export default function SdfaAccess() {
           </SectionGrid>
         )}
 
-        {activeSection === 'session' && (
+         {activeSection === 'session' && (
           <SectionGrid title="Session Management" onBack={() => setActiveSection(null)}>
-            {/* Session block */}
             <div className="col-span-full space-y-3">
+              {/* Session block */}
               <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/60">
                 <span className={`shrink-0 text-xs font-medium uppercase tracking-wide ${muted}`}>Session</span>
                 <div className="text-right text-sm font-semibold leading-relaxed text-slate-900 dark:text-white">
                   {selected.session?.session_started_at
                     ? new Date(selected.session.session_started_at).toLocaleString('en-US', {
-                      month: 'short', day: 'numeric', year: 'numeric',
-                      hour: 'numeric', minute: '2-digit',
-                    })
+                        month: 'short', day: 'numeric', year: 'numeric',
+                        hour: 'numeric', minute: '2-digit',
+                      })
                     : 'No active session'}
                   <br />
                   {selected.session?.session_ip || '—'}
                   <br />
-                  {selected.session?.session_nas || selected.session?.olt
-                    ? `${selected.session?.session_nas || selected.session?.olt} ${selected.session?.olt_port || ''} ${selected.session?.ontid || ''}`.trim()
-                    : '—'}
+                  {selected.session?.session_nas || selected.session?.caller_id || '—'}
                 </div>
               </div>
 
@@ -247,7 +245,7 @@ export default function SdfaAccess() {
                     alert(err.response?.data?.detail || 'Failed to reset session');
                   }
                 }}
-                className="w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-500"
+                className={`w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-500 ${focusRing}`}
               >
                 Reset
               </button>
@@ -255,7 +253,7 @@ export default function SdfaAccess() {
               {/* Caller ID block */}
               <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/60">
                 <span className={`shrink-0 text-xs font-medium uppercase tracking-wide ${muted}`}>Caller ID</span>
-                <span className="text-right text-sm font-semibold text-slate-900 dark:text-white break-words">
+                <span className="break-words text-right text-sm font-semibold text-slate-900 dark:text-white">
                   {selected.session?.caller_id || '—'}
                 </span>
               </div>
@@ -276,12 +274,12 @@ export default function SdfaAccess() {
                     alert(err.response?.data?.detail || 'Failed to clear caller ID');
                   }
                 }}
-                className="w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-500"
+                className={`w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-500 ${focusRing}`}
               >
                 Clear
               </button>
 
-              {/* Remaining session rows */}
+              {/* Remaining rows */}
               <CopyableRow label="Static IP" value={selected.session?.static_ip} />
               <CopyableRow label="SubnetMask" value={selected.session?.subnet_mask} />
               <CopyableRow label="Frame" value={selected.session?.frame} />
