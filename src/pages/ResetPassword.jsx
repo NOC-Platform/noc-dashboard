@@ -23,9 +23,14 @@ export default function ResetPassword() {
   const email = searchParams.get('email') || '';
   const urlTenant = searchParams.get('tenant') || '';
   const storedTenant = (() => {
-    try { return sessionStorage.getItem('forgot_tenant') || localStorage.getItem('last_tenant_id') || ''; } catch { return ''; }
+    try {
+      return sessionStorage.getItem('forgot_tenant')
+        || localStorage.getItem('last_tenant_id')
+        || '';
+    } catch { return ''; }
   })();
   const tenantParam = urlTenant || storedTenant;
+  const [resolvedTenant] = useState(tenantParam);
 
   const [status, setStatus] = useState('checking');
   const [errorMsg, setErrorMsg] = useState('');
@@ -39,10 +44,14 @@ export default function ResetPassword() {
   const [tenant, setTenant] = useState(() => {
     try {
       const cached = localStorage.getItem('tenant_branding');
-      if (cached) return JSON.parse(cached);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.company_name) return parsed;
+      }
     } catch { /* ignore */ }
     return { company_name: 'NOC Platform', logo_url: null };
   });
+
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
 
   useEffect(() => {
@@ -51,24 +60,30 @@ export default function ResetPassword() {
   }, [isDark]);
 
   useEffect(() => {
-    if (tenantParam) {
-      try { sessionStorage.setItem('forgot_tenant', tenantParam); } catch { /* ignore */ }
-      try { localStorage.setItem('last_tenant_id', tenantParam); } catch { /* ignore */ }
-    }
-  }, [tenantParam]);
+    if (!resolvedTenant) return;
+    try { sessionStorage.setItem('forgot_tenant', resolvedTenant); } catch { /* ignore */ }
+    try { localStorage.setItem('last_tenant_id', resolvedTenant); } catch { /* ignore */ }
+  }, [resolvedTenant]);
 
   useEffect(() => {
-    if (!tenantParam) return;
+    if (!resolvedTenant) return;
     (async () => {
       try {
-        const res = await axios.get(`${API_URL}/tenants/public/${tenantParam}`);
-        setTenant({
+        const res = await axios.get(`${API_URL}/tenants/public/${resolvedTenant}`);
+        const next = {
           company_name: res.data.company_name || 'NOC Platform',
           logo_url: res.data.logo_url || null,
+        };
+        setTenant((prev) => {
+          if (prev?.company_name === next.company_name && prev?.logo_url === next.logo_url) {
+            return prev;
+          }
+          try { localStorage.setItem('tenant_branding', JSON.stringify(next)); } catch { /* ignore */ }
+          return next;
         });
       } catch { /* keep cached */ }
     })();
-  }, [tenantParam]);
+  }, [resolvedTenant]);
 
   useEffect(() => {
     if (!token) {
@@ -87,7 +102,7 @@ export default function ResetPassword() {
     })();
   }, [token]);
 
-  const loginUrl = tenantParam ? `/?tenant=${tenantParam}` : '/';
+  const loginUrl = resolvedTenant ? `/?tenant=${resolvedTenant}` : '/';
 
   // Auto-redirect countdown on success
   useEffect(() => {
@@ -132,7 +147,7 @@ export default function ResetPassword() {
 
   return (
     <div className={`min-h-screen flex flex-col px-5 pt-10 pb-8 sm:px-8 relative overflow-y-auto ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-      {/* Top bar: brand (left) + theme toggle (right) */}
+      {/* Top bar */}
       <div className="flex items-center justify-between w-full mb-8">
         <div className="flex items-center gap-2.5">
           {tenant?.logo_url ? (
@@ -176,16 +191,14 @@ export default function ResetPassword() {
                 {errorMsg}
               </p>
               <button
-                onClick={() => navigate(tenantParam ? `/forgot-password?tenant=${tenantParam}` : '/forgot-password')}
+                onClick={() => navigate(resolvedTenant ? `/forgot-password?tenant=${resolvedTenant}` : '/forgot-password')}
                 className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-[15px] shadow-lg shadow-blue-500/20 transition"
               >
                 Request a new link
               </button>
               <button
                 onClick={goNow}
-                className={`mt-3 w-full py-3 rounded-xl text-sm font-medium transition ${
-                  isDark ? 'text-gray-300 hover:bg-gray-800' : 'text-gray-600 hover:bg-gray-200'
-                }`}
+                className={`mt-3 w-full py-3 rounded-xl text-sm font-medium transition ${isDark ? 'text-gray-300 hover:bg-gray-800' : 'text-gray-600 hover:bg-gray-200'}`}
               >
                 Back to login
               </button>
@@ -238,11 +251,10 @@ export default function ResetPassword() {
                       onChange={(e) => setNewPassword(e.target.value)}
                       required
                       autoComplete="new-password"
-                      className={`w-full px-4 py-3.5 pr-11 text-[15px] rounded-xl border transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                        isDark
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                          : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                      }`}
+                      className={`w-full px-4 py-3.5 pr-11 text-[15px] rounded-xl border transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                        }`}
                     />
                     <button
                       type="button"
@@ -264,11 +276,10 @@ export default function ResetPassword() {
                     return (
                       <div
                         key={rule.key}
-                        className={`flex items-center gap-2 text-xs ${
-                          passes
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : isDark ? 'text-gray-500' : 'text-gray-500'
-                        }`}
+                        className={`flex items-center gap-2 text-xs ${passes
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : isDark ? 'text-gray-500' : 'text-gray-500'
+                          }`}
                       >
                         {passes ? <CheckCircle size={14} /> : <XCircle size={14} />}
                         <span>{rule.label}</span>
@@ -288,13 +299,12 @@ export default function ResetPassword() {
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
                       autoComplete="new-password"
-                      className={`w-full px-4 py-3.5 pr-11 text-[15px] rounded-xl border transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                        confirmPassword && !matches
-                          ? 'border-rose-500'
-                          : isDark
-                            ? 'bg-gray-900 border-gray-700 text-white'
-                            : 'bg-white border-gray-300 text-gray-900'
-                      }`}
+                      className={`w-full px-4 py-3.5 pr-11 text-[15px] rounded-xl border transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${confirmPassword && !matches
+                        ? 'border-rose-500'
+                        : isDark
+                          ? 'bg-gray-900 border-gray-700 text-white'
+                          : 'bg-white border-gray-300 text-gray-900'
+                        }`}
                     />
                     <button
                       type="button"
@@ -311,11 +321,10 @@ export default function ResetPassword() {
                 </div>
 
                 {errorMsg && (
-                  <div className={`p-3 rounded-xl border text-sm flex items-start gap-2 ${
-                    isDark
-                      ? 'bg-red-900/20 border-red-500/50 text-red-300'
-                      : 'bg-red-50 border-red-300 text-red-700'
-                  }`}>
+                  <div className={`p-3 rounded-xl border text-sm flex items-start gap-2 ${isDark
+                    ? 'bg-red-900/20 border-red-500/50 text-red-300'
+                    : 'bg-red-50 border-red-300 text-red-700'
+                    }`}>
                     <AlertCircle size={16} className="shrink-0 mt-0.5" />
                     <span>{errorMsg}</span>
                   </div>

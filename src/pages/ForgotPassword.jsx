@@ -10,23 +10,21 @@ const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 export default function ForgotPassword() {
   const [searchParams] = useSearchParams();
 
-  // Tenant resolution: URL → sessionStorage → last_tenant_id
+  // Resolve tenant SYNCHRONOUSLY: URL → sessionStorage → localStorage
   const urlTenant = searchParams.get('tenant') || '';
   const urlEmail = searchParams.get('email') || '';
   const storedTenant = (() => {
-    try { return sessionStorage.getItem('forgot_tenant') || localStorage.getItem('last_tenant_id') || ''; } catch { return ''; }
+    try {
+      return sessionStorage.getItem('forgot_tenant')
+        || localStorage.getItem('last_tenant_id')
+        || '';
+    } catch { return ''; }
   })();
   const tenantParam = urlTenant || storedTenant;
 
-  // Persist tenant context so reset link click-through keeps it
-  useEffect(() => {
-    if (tenantParam) {
-      try { sessionStorage.setItem('forgot_tenant', tenantParam); } catch { /* ignore */ }
-      try { localStorage.setItem('last_tenant_id', tenantParam); } catch { /* ignore */ }
-    }
-  }, [tenantParam]);
-
-  const backUrl = tenantParam ? `/?tenant=${tenantParam}` : '/';
+  // Capture once at mount so Back-to-login is stable
+  const [resolvedTenant] = useState(tenantParam);
+  const backUrl = resolvedTenant ? `/?tenant=${resolvedTenant}` : '/';
 
   const [email, setEmail] = useState(urlEmail);
   const [submitting, setSubmitting] = useState(false);
@@ -36,10 +34,14 @@ export default function ForgotPassword() {
   const [tenant, setTenant] = useState(() => {
     try {
       const cached = localStorage.getItem('tenant_branding');
-      if (cached) return JSON.parse(cached);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.company_name) return parsed;
+      }
     } catch { /* ignore */ }
     return { company_name: 'NOC Platform', logo_url: null };
   });
+
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
 
   useEffect(() => {
@@ -48,17 +50,30 @@ export default function ForgotPassword() {
   }, [isDark]);
 
   useEffect(() => {
-    if (!tenantParam) return;
+    if (!resolvedTenant) return;
+    try { sessionStorage.setItem('forgot_tenant', resolvedTenant); } catch { /* ignore */ }
+    try { localStorage.setItem('last_tenant_id', resolvedTenant); } catch { /* ignore */ }
+  }, [resolvedTenant]);
+
+  useEffect(() => {
+    if (!resolvedTenant) return;
     (async () => {
       try {
-        const res = await axios.get(`${API_URL}/tenants/public/${tenantParam}`);
-        setTenant({
+        const res = await axios.get(`${API_URL}/tenants/public/${resolvedTenant}`);
+        const next = {
           company_name: res.data.company_name || 'NOC Platform',
           logo_url: res.data.logo_url || null,
+        };
+        setTenant((prev) => {
+          if (prev?.company_name === next.company_name && prev?.logo_url === next.logo_url) {
+            return prev;
+          }
+          try { localStorage.setItem('tenant_branding', JSON.stringify(next)); } catch { /* ignore */ }
+          return next;
         });
       } catch { /* keep cached */ }
     })();
-  }, [tenantParam]);
+  }, [resolvedTenant]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -67,7 +82,7 @@ export default function ForgotPassword() {
     try {
       await axios.post(`${API_URL}/auth/forgot-password`, {
         email: email.trim(),
-        tenant_id: tenantParam || undefined,
+        tenant_id: resolvedTenant || undefined,
       });
       setDone(true);
     } catch (err) {
@@ -79,7 +94,7 @@ export default function ForgotPassword() {
 
   return (
     <div className={`min-h-screen flex flex-col px-5 pt-10 pb-8 sm:px-8 relative overflow-y-auto ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-      {/* Top bar: brand (left) + theme toggle (right) */}
+      {/* Top bar */}
       <div className="flex items-center justify-between w-full mb-8">
         <div className="flex items-center gap-2.5">
           {tenant?.logo_url ? (
@@ -132,21 +147,19 @@ export default function ForgotPassword() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@company.com"
                       autoComplete="email"
-                      className={`w-full pl-10 pr-4 py-3.5 text-[15px] rounded-xl border transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${
-                        isDark
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                          : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-                      }`}
+                      className={`w-full pl-10 pr-4 py-3.5 text-[15px] rounded-xl border transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                        }`}
                     />
                   </div>
                 </div>
 
                 {error && (
-                  <div className={`p-3 rounded-xl border text-sm flex items-start gap-2 ${
-                    isDark
-                      ? 'bg-red-900/20 border-red-500/50 text-red-300'
-                      : 'bg-red-50 border-red-300 text-red-700'
-                  }`}>
+                  <div className={`p-3 rounded-xl border text-sm flex items-start gap-2 ${isDark
+                    ? 'bg-red-900/20 border-red-500/50 text-red-300'
+                    : 'bg-red-50 border-red-300 text-red-700'
+                    }`}>
                     <AlertCircle size={16} className="shrink-0 mt-0.5" />
                     <span>{error}</span>
                   </div>
@@ -162,9 +175,7 @@ export default function ForgotPassword() {
 
                 <Link
                   to={backUrl}
-                  className={`flex items-center justify-center gap-1.5 text-sm font-medium transition-colors ${
-                    isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-blue-600'
-                  }`}
+                  className={`flex items-center justify-center gap-1.5 text-sm font-medium transition-colors ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-blue-600'}`}
                 >
                   <ArrowLeft size={14} /> Back to login
                 </Link>
@@ -186,11 +197,10 @@ export default function ForgotPassword() {
               </p>
               <Link
                 to={backUrl}
-                className={`block w-full py-3.5 rounded-xl font-semibold text-sm transition ${
-                  isDark
-                    ? 'bg-gray-800 hover:bg-gray-700 text-white border border-gray-700'
-                    : 'bg-gray-200 hover:bg-gray-300 text-gray-800'
-                }`}
+                className={`block w-full py-3.5 rounded-xl font-semibold text-sm transition ${isDark
+                  ? 'bg-gray-800 hover:bg-gray-700 text-white border border-gray-700'
+                  : 'bg-gray-200 hover:bg-gray-300 text-gray-800'
+                  }`}
               >
                 Back to login
               </Link>

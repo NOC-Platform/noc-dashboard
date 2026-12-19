@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Eye, EyeOff, AlertCircle, Shield, Activity, Zap, Moon, Sun, Key, AlertTriangle, WifiOff } from 'lucide-react';
@@ -28,7 +28,19 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [tenant, setTenant] = useState(null);
+
+  // Init tenant from cached branding → no first-frame flash
+  const [tenant, setTenant] = useState(() => {
+    try {
+      const cached = localStorage.getItem('tenant_branding');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.company_name) return parsed;
+      }
+    } catch { /* ignore */ }
+    return null;
+  });
+
   const [maintenance, setMaintenance] = useState(null);
   const [checkingMaintenance, setCheckingMaintenance] = useState(true);
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') !== 'light');
@@ -37,6 +49,7 @@ export default function Login() {
 
   const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
 
+  // Online/offline listener
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
     const onOffline = () => setIsOffline(true);
@@ -48,40 +61,60 @@ export default function Login() {
     };
   }, []);
 
-  useEffect(() => { if (TENANT_ID) localStorage.setItem('last_tenant_id', TENANT_ID); }, [TENANT_ID]);
+  // Persist tenant id for downstream pages
+  useEffect(() => {
+    if (TENANT_ID) {
+      try { localStorage.setItem('last_tenant_id', TENANT_ID); } catch { /* ignore */ }
+    }
+  }, [TENANT_ID]);
 
+  // Theme
   useEffect(() => {
     if (isDark) { document.documentElement.classList.add('dark'); localStorage.setItem('theme', 'dark'); }
     else { document.documentElement.classList.remove('dark'); localStorage.setItem('theme', 'light'); }
   }, [isDark]);
 
+  // Auto-clear error
   useEffect(() => {
     if (!error) return;
     const timer = setTimeout(() => setError(''), 10000);
     return () => clearTimeout(timer);
   }, [error]);
 
+  // Fetch tenant branding (by TENANT_ID in URL)
   useEffect(() => {
     if (!TENANT_ID) {
-      setTenant({ company_name: 'NOC Platform', logo_url: null, login_hero_image_url: null });
+      // Only fall back to default if nothing cached
+      setTenant((prev) => prev || { company_name: 'NOC Platform', logo_url: null, login_hero_image_url: null });
       return;
     }
     (async () => {
       try {
         const res = await axios.get(`${API_URL}/tenants/public/${TENANT_ID}`);
-        setTenant(res.data);
-      } catch (err) {
-        setTenant({ company_name: 'NOC Platform', logo_url: null, login_hero_image_url: null });
+        setTenant((prev) => {
+          const next = { ...(prev || {}), ...res.data };
+          try { localStorage.setItem('tenant_branding', JSON.stringify(next)); } catch { /* ignore */ }
+          return next;
+        });
+      } catch {
+        setTenant((prev) => prev || { company_name: 'NOC Platform', logo_url: null, login_hero_image_url: null });
       }
     })();
   }, [TENANT_ID]);
 
+  // Persist branding whenever it changes
+  useEffect(() => {
+    if (!tenant?.company_name) return;
+    try { localStorage.setItem('tenant_branding', JSON.stringify(tenant)); } catch { /* ignore */ }
+  }, [tenant]);
+
+  // Maintenance check
   useEffect(() => {
     (async () => {
       try {
         const res = await axios.get(`${API_URL}/super-admin/public/settings`);
         if (res.data.maintenance_mode) setMaintenance(res.data);
-      } catch (err) { /* ignore */ }
+      } catch { /* ignore */ }
       finally { setCheckingMaintenance(false); }
     })();
   }, []);
@@ -91,21 +124,31 @@ export default function Login() {
     if (loading) return;
     setError(''); setLoading(true);
     try {
-      const loginRes = await axios.post(`${API_URL}/auth/login`, { email, password, mfa_code: mfaRequired ? mfaCode : null });
+      const loginRes = await axios.post(`${API_URL}/auth/login`, {
+        email,
+        password,
+        mfa_code: mfaRequired ? mfaCode : null,
+      });
       if (loginRes.data.mfa_required) { setMfaRequired(true); setLoading(false); return; }
       const token = loginRes.data.access_token;
       localStorage.setItem('token', token);
+
       const meRes = await axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
       if (meRes.data.avatar_url) localStorage.setItem('avatar', meRes.data.avatar_url);
       else localStorage.removeItem('avatar');
+
       if (meRes.data.tenant_id) {
         try {
           const tenantRes = await axios.get(`${API_URL}/tenants/public/${meRes.data.tenant_id}`);
-          localStorage.setItem('tenant_branding', JSON.stringify({
+          const branding = {
             company_name: tenantRes.data.company_name || 'NOC Platform',
-            logo_url: tenantRes.data.logo_url || null
-          }));
-        } catch (e) { console.error(e); }
+            logo_url: tenantRes.data.logo_url || null,
+            primary_color: tenantRes.data.primary_color || '#2563EB',
+            secondary_color: tenantRes.data.secondary_color || '#1E40AF',
+            accent_color: tenantRes.data.accent_color || '#EAB308',
+          };
+          localStorage.setItem('tenant_branding', JSON.stringify(branding));
+        } catch (err) { console.error(err); }
       }
 
       if (FIRST_LOGIN) {
@@ -133,7 +176,10 @@ export default function Login() {
     } catch (err) {
       if (err.response?.status === 503) {
         const detail = err.response.data.detail;
-        if (detail && typeof detail === 'object' && detail.code === 'MAINTENANCE') { setMaintenance(detail); return; }
+        if (detail && typeof detail === 'object' && detail.code === 'MAINTENANCE') {
+          setMaintenance(detail);
+          return;
+        }
       }
       if (err.response?.status === 403) setError(err.response.data.detail || 'Your account has been suspended.');
       else if (err.response?.status === 401) setError(err.response?.data?.detail || 'Incorrect email or password.');
@@ -142,6 +188,17 @@ export default function Login() {
       setLoading(false);
     }
   };
+
+  const goForgotPassword = useCallback(() => {
+    try {
+      if (TENANT_ID) localStorage.setItem('last_tenant_id', TENANT_ID);
+      if (tenant) localStorage.setItem('tenant_branding', JSON.stringify(tenant));
+    } catch { /* ignore */ }
+    const qs = new URLSearchParams();
+    if (TENANT_ID) qs.set('tenant', TENANT_ID);
+    if (email) qs.set('email', email);
+    navigate(`/forgot-password${qs.toString() ? `?${qs.toString()}` : ''}`);
+  }, [TENANT_ID, tenant, email, navigate]);
 
   if (checkingMaintenance) {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">Loading...</div>;
@@ -172,7 +229,11 @@ export default function Login() {
       { title: 'SLA Compliance Tracking', description: 'Never breach a customer SLA again' },
     ];
 
-  const featureIcons = [<Activity className="w-4 h-4 text-white" />, <Zap className="w-4 h-4 text-white" />, <Shield className="w-4 h-4 text-white" />];
+  const featureIcons = [
+    <Activity className="w-4 h-4 text-white" />,
+    <Zap className="w-4 h-4 text-white" />,
+    <Shield className="w-4 h-4 text-white" />,
+  ];
 
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
@@ -247,7 +308,6 @@ export default function Login() {
 
       {/* Right / Mobile */}
       <div className={`flex-1 flex flex-col lg:items-center lg:justify-center px-5 pt-10 pb-8 sm:px-8 lg:p-12 relative overflow-y-auto ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-        {/* Top bar: brand (mobile) + theme toggle */}
         <div className="flex items-center justify-between lg:justify-end w-full mb-8 lg:absolute lg:top-6 lg:right-6 lg:mb-0">
           <div className="flex items-center gap-2.5 lg:hidden">
             {tenant?.logo_url ? (
@@ -325,13 +385,8 @@ export default function Login() {
                     <label className={`block text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Password</label>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (TENANT_ID) localStorage.setItem('last_tenant_id', TENANT_ID);
-                        const q = new URLSearchParams();
-                        if (TENANT_ID) q.set('tenant', TENANT_ID);
-                        if (email) q.set('email', email);
-                        navigate(`/forgot-password${q.toString() ? `?${q.toString()}` : ''}`);
-                      }} className={`text-xs font-medium ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}
+                      onClick={goForgotPassword}
+                      className={`text-xs font-medium ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}
                     >
                       Forgot password?
                     </button>
