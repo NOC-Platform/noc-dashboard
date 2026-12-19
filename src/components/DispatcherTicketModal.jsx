@@ -99,11 +99,9 @@ export default function DispatcherTicketModal({
     return () => { document.body.style.overflow = prev; };
   }, []);
 
-  // Live refresh of full ticket details (events + comments) every 5s while open
   useEffect(() => {
     if (!ticket?.id) return undefined;
     let cancelled = false;
-
     const load = async () => {
       setDetailLoading(true);
       try {
@@ -119,7 +117,6 @@ export default function DispatcherTicketModal({
         if (!cancelled) setDetailLoading(false);
       }
     };
-
     load();
     const id = setInterval(() => { if (!document.hidden) load(); }, 5000);
     return () => {
@@ -146,7 +143,6 @@ export default function DispatcherTicketModal({
       <div className="flex-1 bg-slate-900/50 backdrop-blur-[1px]" onClick={onClose} aria-hidden="true" />
 
       <div className="flex h-full w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl dark:bg-slate-800">
-        {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5 dark:border-slate-700">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -182,29 +178,22 @@ export default function DispatcherTicketModal({
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            aria-label="Close details"
-            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
-          >
+          <button onClick={onClose} aria-label="Close details"
+            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200">
             <X size={18} />
           </button>
         </div>
 
-        {/* Tabs */}
         <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200 px-6 dark:border-slate-700">
           {TABS.map(({ key, label, icon: Icon }) => {
             const active = tab === key;
             return (
-              <button
-                key={key}
-                onClick={() => setTab(key)}
+              <button key={key} onClick={() => setTab(key)}
                 className={`relative flex items-center gap-1.5 whitespace-nowrap px-3 py-3 text-sm font-medium transition-colors focus:outline-none ${
                   active
                     ? 'text-blue-600 dark:text-blue-400'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-                }`}
-              >
+                }`}>
                 <Icon size={15} />
                 {label}
                 {key === 'updates' && events.length > 0 && (
@@ -220,7 +209,6 @@ export default function DispatcherTicketModal({
           })}
         </div>
 
-        {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {tab === 'overview' && <OverviewTab ticket={ticket} tech={tech} team={team} />}
           {tab === 'updates' && <UpdatesTab events={events} comments={comments} loading={detailLoading} />}
@@ -241,27 +229,20 @@ export default function DispatcherTicketModal({
           {tab === 'timeline' && <TimelineTab events={events} ticket={ticket} tech={tech} team={team} />}
         </div>
 
-        {/* Footer */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-3 dark:border-slate-700 dark:bg-slate-900/40">
           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
             Created {relative(ticket.created_at)} · Updated {relative(ticket.updated_at || ticket.created_at)}
           </p>
           <div className="flex items-center gap-2">
             {isAssigned && !isClosed && (
-              <button
-                disabled={busy}
-                onClick={() => onUnassign?.(ticket.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-400 hover:text-red-600 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
-              >
+              <button disabled={busy} onClick={() => onUnassign?.(ticket.id)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-400 hover:text-red-600 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
                 <UserMinus size={14} /> Unassign
               </button>
             )}
             {!isClosed && (
-              <button
-                disabled={busy}
-                onClick={() => onEscalate?.(ticket.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
-              >
+              <button disabled={busy} onClick={() => onEscalate?.(ticket.id)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-50">
                 <ArrowUpRight size={14} /> Escalate
               </button>
             )}
@@ -271,8 +252,6 @@ export default function DispatcherTicketModal({
     </div>
   );
 }
-
-/* ---------- tabs ---------- */
 
 function OverviewTab({ ticket, tech, team }) {
   const assigneeDisplay = team?.name || tech?.name || (ticket.assigned_team_id ? 'Team assigned' : ticket.assigned_technician_id ? 'Assigned' : 'Unassigned');
@@ -284,7 +263,7 @@ function OverviewTab({ ticket, tech, team }) {
   const pl = (ticket.product_line || 'unknown').toLowerCase();
 
   const cells = [
-    { icon: Tag, label: 'Product line', value: PL_LABELS[pl] || pl.toUpperCase() },  // ← NEW
+    { icon: Tag, label: 'Product line', value: PL_LABELS[pl] || pl.toUpperCase() },
     { icon: MapPin, label: 'Region', value: ticket.region || 'N/A' },
     { icon: User, label: 'Customer', value: ticket.customer_name || ticket.customer || 'N/A' },
     { icon: Building, label: 'Tenant', value: ticket.tenant_name || 'N/A' },
@@ -336,22 +315,15 @@ function OverviewTab({ ticket, tech, team }) {
 function UpdatesTab({ events, comments, loading }) {
   const combined = useMemo(() => {
     const evs = (events || []).map((e) => ({
-      id: `ev-${e.id}`,
-      type: 'event',
-      event_type: e.event_type,
+      id: `ev-${e.id}`, type: 'event', event_type: e.event_type,
       label: EVENT_LABEL[e.event_type] || pretty(e.event_type),
       actor: e.actor_name || 'System',
-      timestamp: e.timestamp,
-      metadata: e.metadata || {},
+      timestamp: e.timestamp, metadata: e.metadata || {},
     }));
     const cms = (comments || []).map((c) => ({
-      id: `cm-${c.id}`,
-      type: 'comment',
-      event_type: 'COMMENT',
-      label: 'Comment added',
-      actor: c.author_name || 'User',
-      timestamp: c.created_at,
-      metadata: { comment: c.comment },
+      id: `cm-${c.id}`, type: 'comment', event_type: 'COMMENT',
+      label: 'Comment added', actor: c.author_name || 'User',
+      timestamp: c.created_at, metadata: { comment: c.comment },
     }));
     return [...evs, ...cms].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   }, [events, comments]);
@@ -377,10 +349,7 @@ function UpdatesTab({ events, comments, loading }) {
   return (
     <ul className="space-y-3">
       {combined.map((item) => (
-        <li
-          key={item.id}
-          className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/60"
-        >
+        <li key={item.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/60">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
@@ -427,6 +396,7 @@ function AssignmentTab({
 
   const q = search.trim().toLowerCase();
   const ticketPL = (ticket.product_line || 'other').toLowerCase();
+  const isOther = ticketPL === 'other' || ticketPL === 'unknown';
 
   const SPEC_TO_PL = {
     fiber: ['ftth', 'fttb'],
@@ -440,6 +410,7 @@ function AssignmentTab({
     datacenter: ['core', 'power'],
     general: ['other'],
   };
+
   const isQualified = (eng) => {
     const specs = (eng.specialties && eng.specialties.length > 0)
       ? eng.specialties.map((s) => s.toLowerCase())
@@ -490,11 +461,16 @@ function AssignmentTab({
     () => filteredTechsAll.filter((x) => !isQualified(x)),
     [filteredTechsAll, ticketPL]
   );
-  const displayedTechs = showAll ? [...qualifiedTechs, ...unqualifiedTechs] : qualifiedTechs;
+
+  // Auto-expand non-matching engineers when ticket is "other" or 0 qualified
+  const forceShowAll = isOther || qualifiedTechs.length === 0;
+  const effectiveShowAll = forceShowAll || showAll;
+  const displayedTechs = effectiveShowAll
+    ? [...qualifiedTechs, ...unqualifiedTechs]
+    : qualifiedTechs;
 
   return (
     <div className="space-y-5">
-      {/* Current assignment (unchanged) */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800/60">
         <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
           <Wrench size={16} className="text-blue-600" /> Current assignment
@@ -538,16 +514,31 @@ function AssignmentTab({
             <div className="text-xs">
               <p className="font-semibold text-indigo-700 dark:text-indigo-300">Product line: {plLabel}</p>
               <p className="mt-0.5 text-indigo-600 dark:text-indigo-400">
-                {qualifiedTechs.length} engineer{qualifiedTechs.length !== 1 ? 's' : ''} qualified · showing only matching specialties
+                {isOther
+                  ? `General / uncategorised — showing all ${filteredTechsAll.length} available engineer${filteredTechsAll.length !== 1 ? 's' : ''}`
+                  : qualifiedTechs.length > 0
+                    ? `${qualifiedTechs.length} engineer${qualifiedTechs.length !== 1 ? 's' : ''} qualified · showing only matching specialties`
+                    : `No specialists for ${plLabel} — showing all available engineers so you can assign manually`}
               </p>
             </div>
           </div>
+
+          {isOther && (
+            <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+              <strong>Uncategorised ticket.</strong> No specialty filter is applied — assign any available engineer or team, or update the alert to classify it properly.
+            </div>
+          )}
+          {!isOther && qualifiedTechs.length === 0 && unqualifiedTechs.length > 0 && (
+            <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+              <strong>No qualified engineer available.</strong>{' '}
+              All available engineers are shown below so you can override if needed.
+            </div>
+          )}
 
           <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <Users size={16} className="text-blue-600" /> Assign an engineer or team
           </h3>
 
-          {/* Search */}
           <div className="mb-3">
             <div className="relative">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -557,7 +548,6 @@ function AssignmentTab({
             </div>
           </div>
 
-          {/* Availability + Show-all toggles */}
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-900">
               <button type="button" onClick={() => setOnlyAvailable(false)}
@@ -569,7 +559,7 @@ function AssignmentTab({
                 Available only
               </button>
             </div>
-            {unqualifiedTechs.length > 0 && (
+            {!forceShowAll && unqualifiedTechs.length > 0 && (
               <button type="button" onClick={() => setShowAll((v) => !v)}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
                 {showAll ? 'Hide' : 'Show'} {unqualifiedTechs.length} non-matching engineer{unqualifiedTechs.length !== 1 ? 's' : ''}
@@ -577,7 +567,6 @@ function AssignmentTab({
             )}
           </div>
 
-          {/* Teams (unchanged) */}
           <div className="mb-5">
             <p className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               <span>Teams</span>
@@ -628,20 +617,14 @@ function AssignmentTab({
             )}
           </div>
 
-          {/* Engineers — filtered by specialty */}
           <div>
             <p className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              <span>Qualified engineers for {plLabel}</span>
-              <span className="font-normal normal-case text-slate-400">{qualifiedTechs.length}</span>
+              <span>{isOther ? `All engineers (${displayedTechs.length})` : `Qualified engineers for ${plLabel}`}</span>
+              <span className="font-normal normal-case text-slate-400">{displayedTechs.length}</span>
             </p>
             {displayedTechs.length === 0 ? (
               <div className="rounded-lg border border-dashed border-amber-300 bg-amber-50 p-4 text-sm text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
-                <strong>No qualified engineer available.</strong>{' '}
-                {unqualifiedTechs.length > 0 && (
-                  <>
-                    Click "Show {unqualifiedTechs.length} non-matching engineer{unqualifiedTechs.length !== 1 ? 's' : ''}" above if you want to override.
-                  </>
-                )}
+                No engineers available to assign. {technicians.length === 0 ? 'No engineers found for this tenant.' : 'All engineers are currently unavailable.'}
               </div>
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
@@ -649,6 +632,7 @@ function AssignmentTab({
                   const isCurrent = String(x.id) === String(ticket.assigned_technician_id);
                   const available = (x.status || '').toLowerCase() === 'available';
                   const qualified = isQualified(x);
+                  const isFallback = forceShowAll && !qualified;
                   return (
                     <li key={x.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="flex min-w-0 items-center gap-3">
@@ -658,7 +642,12 @@ function AssignmentTab({
                         <div className="min-w-0">
                           <p className="flex items-center gap-2 truncate text-sm font-medium text-slate-900 dark:text-white">
                             {x.name}
-                            {!qualified && (
+                            {isFallback && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+                                Fallback
+                              </span>
+                            )}
+                            {!qualified && !forceShowAll && (
                               <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
                                 Not qualified
                               </span>
@@ -675,7 +664,7 @@ function AssignmentTab({
                         <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                           <CheckCircle2 size={12} /> Assigned
                         </span>
-                      ) : !qualified ? (
+                      ) : !qualified && !forceShowAll ? (
                         <span className="text-xs text-rose-500 dark:text-rose-400">Wrong specialty</span>
                       ) : (
                         <button disabled={busy} onClick={() => onAssign?.(ticket.id, `tech:${x.id}`)}
@@ -697,7 +686,6 @@ function AssignmentTab({
 
 function TimelineTab({ events, ticket, tech, team }) {
   const sorted = [...(events || [])].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-
   if (sorted.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 py-16 text-center">
@@ -706,7 +694,6 @@ function TimelineTab({ events, ticket, tech, team }) {
       </div>
     );
   }
-
   return (
     <ol className="relative space-y-4 border-l-2 border-slate-200 pl-5 dark:border-slate-700">
       {sorted.map((ev) => {

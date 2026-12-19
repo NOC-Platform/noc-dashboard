@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
-import { CheckCircle, Loader2, AlertTriangle } from 'lucide-react';
+import { CheckCircle, Loader2, AlertTriangle, UserPlus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -15,7 +15,7 @@ const SECTIONS = [
     title: 'Identity',
     fields: [
       { key: 'account_number', label: 'Account Number', required: true },
-      { key: 'user_id', label: 'User ID', required: true },
+      { key: 'user_id', label: 'User ID (also used as broadband username)', required: true },
       { key: 'first_name', label: 'First Name', required: true },
       { key: 'last_name', label: 'Last Name', required: true },
     ],
@@ -51,6 +51,7 @@ const ALL_FIELDS = SECTIONS.flatMap((s) => s.fields);
 export default function DataCapture() {
   const navigate = useNavigate();
   const [form, setForm] = useState(() => Object.fromEntries(ALL_FIELDS.map(f => [f.key, ''])));
+  const [createSdfa, setCreateSdfa] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -76,7 +77,7 @@ export default function DataCapture() {
     setServerError('');
     setSubmitting(true);
     try {
-      await axios.post(`${API_URL}/engineer/data-capture`, form, {
+      await axios.post(`${API_URL}/engineer/data-capture`, { ...form, create_sdfa: createSdfa }, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setDone(true);
@@ -142,6 +143,30 @@ export default function DataCapture() {
             </div>
           </div>
         ))}
+
+        {/* Auto-create SDFA subscriber */}
+        <div className={`${card} p-5`}>
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={createSdfa}
+              onChange={(e) => setCreateSdfa(e.target.checked)}
+              className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <div className="min-w-0">
+              <p className={`flex items-center gap-2 text-sm font-semibold ${heading}`}>
+                <UserPlus size={15} className="text-indigo-500" />
+                Also create an SDFA subscriber
+              </p>
+              <p className={`mt-1 text-xs ${muted}`}>
+                Creates an SDFA subscriber with <strong>username</strong> = User ID,{' '}
+                <strong>account number</strong> = Account Number,{' '}
+                <strong>fixed number</strong> = Phone Number, <strong>alternate contact</strong> = Contact No 1/2.
+                Plan defaults to &ldquo;Pending&rdquo; until provisioned.
+              </p>
+            </div>
+          </label>
+        </div>
 
         {serverError && (
           <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
