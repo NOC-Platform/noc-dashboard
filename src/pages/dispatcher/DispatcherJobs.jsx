@@ -22,6 +22,20 @@ const VIEWS = [
   { key: 'breached', label: 'SLA breached', match: (t) => !!t.sla_breached },
 ];
 
+const PRODUCT_LINES = [
+  { key: 'all', label: 'All products' },
+  { key: 'ftth', label: 'FTTH' },
+  { key: 'fttb', label: 'FTTB' },
+  { key: 'copper', label: 'Copper' },
+  { key: 'radio', label: 'Radio' },
+  { key: 'mobile', label: 'Mobile' },
+  { key: 'core', label: 'Core' },
+  { key: 'ipran', label: 'IPRAN' },
+  { key: 'tx', label: 'TX' },
+  { key: 'power', label: 'Power' },
+  { key: 'other', label: 'Other' },
+];
+
 const authConfig = () => ({
   headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
   timeout: 30000,
@@ -160,11 +174,10 @@ export default function DispatcherJobs() {
               key={v.key}
               onClick={() => setView(v.key)}
               aria-pressed={view === v.key}
-              className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                view === v.key
+              className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${view === v.key
                   ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-700 dark:text-white'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-              }`}
+                }`}
             >
               {v.label} <span className="tabular-nums opacity-70">{scoped.filter(v.match).length}</span>
             </button>

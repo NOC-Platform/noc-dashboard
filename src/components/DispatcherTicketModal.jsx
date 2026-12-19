@@ -276,9 +276,15 @@ export default function DispatcherTicketModal({
 
 function OverviewTab({ ticket, tech, team }) {
   const assigneeDisplay = team?.name || tech?.name || (ticket.assigned_team_id ? 'Team assigned' : ticket.assigned_technician_id ? 'Assigned' : 'Unassigned');
+  const PL_LABELS = {
+    ftth: 'FTTH', fttb: 'FTTB', copper: 'Copper', radio: 'Radio',
+    mobile: 'Mobile', core: 'Core', ipran: 'IPRAN', tx: 'TX',
+    power: 'Power', other: 'Other', unknown: 'Unknown',
+  };
+  const pl = (ticket.product_line || 'unknown').toLowerCase();
 
   const cells = [
-    { icon: Tag, label: 'Category', value: ticket.category || 'N/A' },
+    { icon: Tag, label: 'Product line', value: PL_LABELS[pl] || pl.toUpperCase() },  // ← NEW
     { icon: MapPin, label: 'Region', value: ticket.region || 'N/A' },
     { icon: User, label: 'Customer', value: ticket.customer_name || ticket.customer || 'N/A' },
     { icon: Building, label: 'Tenant', value: ticket.tenant_name || 'N/A' },
@@ -417,8 +423,38 @@ function AssignmentTab({
 }) {
   const [search, setSearch] = useState('');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const q = search.trim().toLowerCase();
+  const ticketPL = (ticket.product_line || 'other').toLowerCase();
+
+  const SPEC_TO_PL = {
+    fiber: ['ftth', 'fttb'],
+    routing: ['core', 'ipran'],
+    wireless: ['radio', 'mobile'],
+    transmission: ['tx', 'ipran'],
+    power: ['power'],
+    customer_premises: ['ftth', 'fttb'],
+    noc: ['core', 'ipran', 'tx', 'mobile'],
+    security: ['core'],
+    datacenter: ['core', 'power'],
+    general: ['other'],
+  };
+  const isQualified = (eng) => {
+    const specs = (eng.specialties && eng.specialties.length > 0)
+      ? eng.specialties.map((s) => s.toLowerCase())
+      : [(eng.specialty || '').toLowerCase()];
+    const qualified = new Set();
+    specs.forEach((s) => (SPEC_TO_PL[s] || []).forEach((pl) => qualified.add(pl)));
+    return qualified.has(ticketPL);
+  };
+
+  const PL_LABELS = {
+    ftth: 'FTTH', fttb: 'FTTB', copper: 'Copper', radio: 'Radio',
+    mobile: 'Mobile', core: 'Core', ipran: 'IPRAN', tx: 'TX',
+    power: 'Power', other: 'Other', unknown: 'Other',
+  };
+  const plLabel = PL_LABELS[ticketPL] || ticketPL.toUpperCase();
 
   const filteredTeams = useMemo(() => {
     const assignable = teams.filter(
@@ -432,26 +468,33 @@ function AssignmentTab({
     );
   }, [teams, q, ticket.assigned_team_id]);
 
-  const filteredTechs = useMemo(() => {
+  const filteredTechsAll = useMemo(() => {
     return technicians
       .filter((x) => (onlyAvailable ? (x.status || '').toLowerCase() === 'available' : true))
       .filter((x) => {
         if (!q) return true;
-        return [x.name, x.email, x.specialty, x.region, x.status]
+        return [x.name, x.email, x.specialty, x.region, x.status, ...(x.specialties || [])]
           .filter(Boolean)
           .some((v) => String(v).toLowerCase().includes(q));
-      })
-      .slice()
-      .sort(
-        (a, b) =>
-          Number((b.status || '').toLowerCase() === 'available') - Number((a.status || '').toLowerCase() === 'available') ||
-          String(a.name).localeCompare(String(b.name))
-      );
+      });
   }, [technicians, q, onlyAvailable]);
+
+  const qualifiedTechs = useMemo(
+    () => filteredTechsAll.filter(isQualified).sort(
+      (a, b) => Number((b.status || '').toLowerCase() === 'available') - Number((a.status || '').toLowerCase() === 'available') ||
+        String(a.name).localeCompare(String(b.name))
+    ),
+    [filteredTechsAll, ticketPL]
+  );
+  const unqualifiedTechs = useMemo(
+    () => filteredTechsAll.filter((x) => !isQualified(x)),
+    [filteredTechsAll, ticketPL]
+  );
+  const displayedTechs = showAll ? [...qualifiedTechs, ...unqualifiedTechs] : qualifiedTechs;
 
   return (
     <div className="space-y-5">
-      {/* Current assignment */}
+      {/* Current assignment (unchanged) */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800/60">
         <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
           <Wrench size={16} className="text-blue-600" /> Current assignment
@@ -469,18 +512,13 @@ function AssignmentTab({
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {team
                     ? `Team${team.member_count ? ` · ${team.member_count} member${team.member_count === 1 ? '' : 's'}` : ''}`
-                    : tech?.status
-                    ? pretty(tech.status)
-                    : 'Status unknown'}
+                    : tech?.status ? pretty(tech.status) : 'Status unknown'}
                 </p>
               </div>
             </div>
             {!isClosed && (
-              <button
-                disabled={busy}
-                onClick={() => onUnassign?.(ticket.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-400 hover:text-red-600 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
-              >
+              <button disabled={busy} onClick={() => onUnassign?.(ticket.id)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-red-400 hover:text-red-600 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
                 <UserMinus size={14} /> Unassign
               </button>
             )}
@@ -494,6 +532,17 @@ function AssignmentTab({
 
       {!isClosed && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800/60">
+          {/* Product-line banner */}
+          <div className="mb-4 flex items-start gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/10">
+            <Tag size={16} className="mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-300" />
+            <div className="text-xs">
+              <p className="font-semibold text-indigo-700 dark:text-indigo-300">Product line: {plLabel}</p>
+              <p className="mt-0.5 text-indigo-600 dark:text-indigo-400">
+                {qualifiedTechs.length} engineer{qualifiedTechs.length !== 1 ? 's' : ''} qualified · showing only matching specialties
+              </p>
+            </div>
+          </div>
+
           <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <Users size={16} className="text-blue-600" /> Assign an engineer or team
           </h3>
@@ -502,42 +551,33 @@ function AssignmentTab({
           <div className="mb-3">
             <div className="relative">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+              <input value={search} onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search teams or engineers"
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              />
+                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
             </div>
           </div>
 
-          {/* Availability toggle */}
-          <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-900">
-            <button
-              type="button"
-              onClick={() => setOnlyAvailable(false)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                !onlyAvailable
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              All engineers
-            </button>
-            <button
-              type="button"
-              onClick={() => setOnlyAvailable(true)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                onlyAvailable
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              Available only
-            </button>
+          {/* Availability + Show-all toggles */}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-900">
+              <button type="button" onClick={() => setOnlyAvailable(false)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${!onlyAvailable ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}>
+                All engineers
+              </button>
+              <button type="button" onClick={() => setOnlyAvailable(true)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${onlyAvailable ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}>
+                Available only
+              </button>
+            </div>
+            {unqualifiedTechs.length > 0 && (
+              <button type="button" onClick={() => setShowAll((v) => !v)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">
+                {showAll ? 'Hide' : 'Show'} {unqualifiedTechs.length} non-matching engineer{unqualifiedTechs.length !== 1 ? 's' : ''}
+              </button>
+            )}
           </div>
 
-          {/* Teams */}
+          {/* Teams (unchanged) */}
           <div className="mb-5">
             <p className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               <span>Teams</span>
@@ -557,11 +597,7 @@ function AssignmentTab({
                   return (
                     <li key={tm.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                          isSuspended
-                            ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300'
-                            : 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300'
-                        }`}>
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${isSuspended ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300' : 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300'}`}>
                           {String(tm.name || 'T').charAt(0).toUpperCase()}
                         </span>
                         <div className="min-w-0">
@@ -580,11 +616,8 @@ function AssignmentTab({
                           <X size={12} /> Unavailable
                         </span>
                       ) : (
-                        <button
-                          disabled={busy}
-                          onClick={() => onAssign?.(ticket.id, `team:${tm.id}`)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                        >
+                        <button disabled={busy} onClick={() => onAssign?.(ticket.id, `team:${tm.id}`)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
                           Assign <ChevronRight size={12} />
                         </button>
                       )}
@@ -595,21 +628,27 @@ function AssignmentTab({
             )}
           </div>
 
-          {/* Engineers */}
+          {/* Engineers — filtered by specialty */}
           <div>
             <p className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              <span>Engineers</span>
-              <span className="font-normal normal-case text-slate-400">{filteredTechs.length}</span>
+              <span>Qualified engineers for {plLabel}</span>
+              <span className="font-normal normal-case text-slate-400">{qualifiedTechs.length}</span>
             </p>
-            {filteredTechs.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                {technicians.length === 0 ? 'No engineers available.' : 'No engineers match the search.'}
-              </p>
+            {displayedTechs.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-amber-300 bg-amber-50 p-4 text-sm text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+                <strong>No qualified engineer available.</strong>{' '}
+                {unqualifiedTechs.length > 0 && (
+                  <>
+                    Click "Show {unqualifiedTechs.length} non-matching engineer{unqualifiedTechs.length !== 1 ? 's' : ''}" above if you want to override.
+                  </>
+                )}
+              </div>
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-700/60">
-                {filteredTechs.map((x) => {
+                {displayedTechs.map((x) => {
                   const isCurrent = String(x.id) === String(ticket.assigned_technician_id);
                   const available = (x.status || '').toLowerCase() === 'available';
+                  const qualified = isQualified(x);
                   return (
                     <li key={x.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="flex min-w-0 items-center gap-3">
@@ -617,11 +656,18 @@ function AssignmentTab({
                           {String(x.name || 'E').charAt(0).toUpperCase()}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{x.name}</p>
+                          <p className="flex items-center gap-2 truncate text-sm font-medium text-slate-900 dark:text-white">
+                            {x.name}
+                            {!qualified && (
+                              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                                Not qualified
+                              </span>
+                            )}
+                          </p>
                           <p className="flex items-center gap-1 truncate text-xs text-slate-500 dark:text-slate-400">
                             <span className={`h-1.5 w-1.5 rounded-full ${available ? 'bg-emerald-500' : 'bg-slate-400'}`} />
                             {pretty(x.status || 'unknown')}
-                            {x.specialty ? ` · ${x.specialty}` : ''}
+                            {x.specialties?.length ? ` · ${x.specialties.join(', ')}` : (x.specialty ? ` · ${x.specialty}` : '')}
                           </p>
                         </div>
                       </div>
@@ -629,12 +675,11 @@ function AssignmentTab({
                         <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                           <CheckCircle2 size={12} /> Assigned
                         </span>
+                      ) : !qualified ? (
+                        <span className="text-xs text-rose-500 dark:text-rose-400">Wrong specialty</span>
                       ) : (
-                        <button
-                          disabled={busy}
-                          onClick={() => onAssign?.(ticket.id, `tech:${x.id}`)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                        >
+                        <button disabled={busy} onClick={() => onAssign?.(ticket.id, `tech:${x.id}`)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
                           Assign <ChevronRight size={12} />
                         </button>
                       )}

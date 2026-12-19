@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, CheckCircle, ChevronRight, Clock, LayoutGrid, List, ListChecks,
   Loader2, MapPin, Play, ShieldAlert, Sparkles, TrendingUp, X, WifiOff,
-  Users, FileText, Radio, Cable, Wifi, HelpCircle,
+  Users, FileText, Radio, Cable, Wifi, HelpCircle, Zap,
 } from 'lucide-react';
 import {
   isShiftStarted, startShift, broadcastShiftStarted,
@@ -31,12 +31,19 @@ const SEVERITY = {
 };
 const severityOf = (ticket) => SEVERITY[(ticket.severity || '').toLowerCase()] || SEVERITY.warning;
 
-const PRODUCT_LINES = [
-  { key: 'ftth',   label: 'FTTH',   Icon: Cable,       tone: 'text-indigo-600 dark:text-indigo-300',    bg: 'bg-indigo-50 dark:bg-indigo-500/10' },
-  { key: 'copper', label: 'Copper', Icon: Wifi,        tone: 'text-amber-600 dark:text-amber-300',      bg: 'bg-amber-50 dark:bg-amber-500/10' },
-  { key: 'radio',  label: 'Radio',  Icon: Radio,       tone: 'text-sky-600 dark:text-sky-300',          bg: 'bg-sky-50 dark:bg-sky-500/10' },
-  { key: 'unknown', label: 'Other', Icon: HelpCircle,  tone: 'text-slate-500 dark:text-slate-300',      bg: 'bg-slate-100 dark:bg-slate-700' },
-];
+const PRODUCT_LINE_META = {
+  ftth:    { label: 'FTTH',    Icon: Cable,       tone: 'text-indigo-600 dark:text-indigo-300',    bg: 'bg-indigo-50 dark:bg-indigo-500/10' },
+  fttb:    { label: 'FTTB',    Icon: Cable,       tone: 'text-violet-600 dark:text-violet-300',    bg: 'bg-violet-50 dark:bg-violet-500/10' },
+  copper:  { label: 'Copper',  Icon: Wifi,        tone: 'text-amber-600 dark:text-amber-300',      bg: 'bg-amber-50 dark:bg-amber-500/10' },
+  radio:   { label: 'Radio',   Icon: Radio,       tone: 'text-sky-600 dark:text-sky-300',          bg: 'bg-sky-50 dark:bg-sky-500/10' },
+  mobile:  { label: 'Mobile',  Icon: Radio,       tone: 'text-emerald-600 dark:text-emerald-300',  bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
+  core:    { label: 'Core',    Icon: ShieldAlert, tone: 'text-rose-600 dark:text-rose-300',        bg: 'bg-rose-50 dark:bg-rose-500/10' },
+  ipran:   { label: 'IPRAN',   Icon: Radio,       tone: 'text-teal-600 dark:text-teal-300',        bg: 'bg-teal-50 dark:bg-teal-500/10' },
+  tx:      { label: 'TX',      Icon: Radio,       tone: 'text-fuchsia-600 dark:text-fuchsia-300',  bg: 'bg-fuchsia-50 dark:bg-fuchsia-500/10' },
+  power:   { label: 'Power',   Icon: Zap,         tone: 'text-lime-600 dark:text-lime-300',        bg: 'bg-lime-50 dark:bg-lime-500/10' },
+  other:   { label: 'Other',   Icon: HelpCircle,  tone: 'text-slate-500 dark:text-slate-300',      bg: 'bg-slate-100 dark:bg-slate-700' },
+  unknown: { label: 'Other',   Icon: HelpCircle,  tone: 'text-slate-500 dark:text-slate-300',      bg: 'bg-slate-100 dark:bg-slate-700' },
+};
 
 const JOB_TYPES = [
   { key: 'installation', label: 'Installation' },
@@ -175,7 +182,7 @@ function ViewToggle({ value, onChange }) {
   );
 }
 
-/* ─── NEW: Job Summary Card (FTTH/Copper/Radio × Installation/Faults/Survey) ─── */
+/* ─── Job Summary Card (shows only qualified product lines from backend) ─── */
 function JobSummaryCard({ summary, loading }) {
   if (loading) {
     return (
@@ -190,6 +197,8 @@ function JobSummaryCard({ summary, loading }) {
     );
   }
 
+  const keys = summary ? Object.keys(summary) : [];
+
   return (
     <div className={`${card} p-5`}>
       <div className="mb-4 flex items-center justify-between">
@@ -197,39 +206,51 @@ function JobSummaryCard({ summary, loading }) {
           <FileText size={16} className="text-indigo-500" />
           Job Summary
         </h3>
-        <span className={`text-xs ${muted}`}>by product line</span>
+        <span className={`text-xs ${muted}`}>your qualified product lines</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {PRODUCT_LINES.map(({ key, label, Icon, tone, bg }) => {
-          const counts = summary?.[key] || { installation: 0, faults: 0, survey: 0 };
-          const total = counts.installation + counts.faults + counts.survey;
-          return (
-            <div key={key} className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800/60">
-              <div className="mb-3 flex items-center justify-between">
-                <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${bg} ${tone}`}>
-                  <Icon size={16} />
-                </div>
-                <span className={`text-2xl font-extrabold tabular-nums leading-none ${heading}`}>{total}</span>
-              </div>
-              <p className={`mb-3 text-xs font-semibold uppercase tracking-wide ${muted}`}>{label}</p>
-              <div className="space-y-1.5">
-                {JOB_TYPES.map(({ key: jtKey, label: jtLabel }) => (
-                  <div key={jtKey} className="flex items-center justify-between text-xs">
-                    <span className={muted}>{jtLabel}</span>
-                    <span className={`font-semibold tabular-nums ${heading}`}>{counts[jtKey] || 0}</span>
+      {keys.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          No product lines assigned to your specialties yet. Contact your admin.
+        </div>
+      ) : (
+        <div className={`grid grid-cols-2 gap-3 ${
+          keys.length >= 4 ? 'lg:grid-cols-4' :
+          keys.length === 3 ? 'lg:grid-cols-3' :
+          keys.length === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-1'
+        }`}>
+          {keys.map((key) => {
+            const meta = PRODUCT_LINE_META[key] || PRODUCT_LINE_META.other;
+            const { label, Icon, tone, bg } = meta;
+            const counts = summary[key] || { installation: 0, faults: 0, survey: 0 };
+            const total = counts.installation + counts.faults + counts.survey;
+            return (
+              <div key={key} className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800/60">
+                <div className="mb-3 flex items-center justify-between">
+                  <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${bg} ${tone}`}>
+                    <Icon size={16} />
                   </div>
-                ))}
+                  <span className={`text-2xl font-extrabold tabular-nums leading-none ${heading}`}>{total}</span>
+                </div>
+                <p className={`mb-3 text-xs font-semibold uppercase tracking-wide ${muted}`}>{label}</p>
+                <div className="space-y-1.5">
+                  {JOB_TYPES.map(({ key: jtKey, label: jtLabel }) => (
+                    <div key={jtKey} className="flex items-center justify-between text-xs">
+                      <span className={muted}>{jtLabel}</span>
+                      <span className={`font-semibold tabular-nums ${heading}`}>{counts[jtKey] || 0}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
-/* ─── NEW: Team Card ─── */
+/* ─── Team Card ─── */
 function TeamCard({ teamData, loading }) {
   if (loading) {
     return (
@@ -336,7 +357,6 @@ export default function EngineerDashboard() {
     try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
   });
 
-  // ─── Phase B new state ───
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [teamData, setTeamData] = useState(null);
@@ -509,7 +529,6 @@ export default function EngineerDashboard() {
     return () => clearInterval(interval);
   }, [shiftActive, token]);
 
-  // ─── Phase B: fetch Job Summary + Team ───
   useEffect(() => {
     if (!shiftActive || !token) return undefined;
     let cancelled = false;
@@ -562,7 +581,6 @@ export default function EngineerDashboard() {
     startLocalTracking();
   };
 
-  // ─── Hydration guard ───
   if (!profileChecked && !shiftActive) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
@@ -673,7 +691,6 @@ export default function EngineerDashboard() {
         ))}
       </dl>
 
-      {/* ─── Phase B: Job Summary + Team row ─── */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <JobSummaryCard summary={summary} loading={summaryLoading} />

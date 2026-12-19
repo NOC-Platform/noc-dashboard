@@ -11,6 +11,7 @@ const BOTTOM_GAP = 24;
 const MIN_HEIGHT = 420;
 
 const REGIONS = ['Ahafo', 'Ashanti', 'Bono', 'Bono East', 'Central', 'Eastern', 'Greater Accra', 'North East', 'Northern', 'Oti', 'Savannah', 'Upper East', 'Upper West', 'Volta', 'Western', 'Western North'];
+
 const SPECIALTIES = [
   { value: 'fiber', label: 'Fiber & FTTH' },
   { value: 'routing', label: 'Routing & Switching' },
@@ -25,7 +26,10 @@ const SPECIALTIES = [
 ];
 
 const EMPTY_FORM = {
-  name: '', email: '', password: '', region: 'Greater Accra', primary_phone: '', secondary_phone: '', specialty: 'fiber',
+  name: '', email: '', password: '', region: 'Greater Accra',
+  primary_phone: '', secondary_phone: '',
+  specialty: 'fiber',
+  specialties: ['fiber'],
 };
 
 const INPUT_CLS = 'w-full rounded-lg border px-3 py-2 text-sm outline-none transition-colors bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:bg-gray-900 dark:border-gray-600 dark:text-white dark:placeholder-gray-500';
@@ -37,17 +41,6 @@ const specialtyLabel = (value) =>
 const AVATAR_COLORS = ['from-blue-500 to-indigo-600', 'from-emerald-500 to-teal-600', 'from-violet-500 to-purple-600', 'from-amber-500 to-orange-600', 'from-rose-500 to-pink-600', 'from-cyan-500 to-sky-600'];
 
 const isActive = (e) => (e.status || '').toLowerCase() === 'available';
-
-// On Shift = forced today OR (status available AND current time in shift window)
-const isOnShift = (e) => {
-  if ((e.status || '').toLowerCase() === 'offline') return false;
-  if (e.on_shift !== undefined) return e.on_shift === true;
-  if (e.force_shift_locked === true) return false;
-  const now = new Date();
-  const inWindow = now.getHours() >= 6 && now.getHours() < 18;
-  const forcedToday = e.forced_today === true || e.force_shift_date === todayISO();
-  return forcedToday || ((e.status || '').toLowerCase() === 'available' && inWindow);
-};
 
 const todayISO = () => {
   const d = new Date();
@@ -62,6 +55,94 @@ const isForcedTodayDate = (dateStr) => {
   return String(dateStr).slice(0, 10) === todayISO();
 };
 
+const isOnShift = (e) => {
+  if ((e.status || '').toLowerCase() === 'offline') return false;
+  if (e.on_shift !== undefined) return e.on_shift === true;
+  if (e.force_shift_locked === true) return false;
+  const now = new Date();
+  const inWindow = now.getHours() >= 6 && now.getHours() < 18;
+  const forcedToday = e.forced_today === true || e.force_shift_date === todayISO();
+  return forcedToday || ((e.status || '').toLowerCase() === 'available' && inWindow);
+};
+
+/* ─── CHIP / TAG MULTI-SELECT FOR SPECIALTIES ─── */
+function SpecialtyChipInput({ value, onChange }) {
+  const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  const boxRef = useRef(null);
+
+  const selected = value || [];
+  const q = query.trim().toLowerCase();
+  const suggestions = SPECIALTIES
+    .filter((s) => !selected.includes(s.value))
+    .filter((s) => !q || s.label.toLowerCase().includes(q) || s.value.includes(q));
+
+  const add = (val) => {
+    if (!selected.includes(val)) onChange([...selected, val]);
+    setQuery('');
+  };
+  const remove = (val) => onChange(selected.filter((v) => v !== val));
+
+  useEffect(() => {
+    const onDoc = (e) => {
+      if (boxRef.current && !boxRef.current.contains(e.target)) setFocused(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
+
+  return (
+    <div ref={boxRef} className="relative">
+      <div
+        className={`${INPUT_CLS} flex min-h-[42px] flex-wrap items-center gap-1.5 pr-2 ${focused ? 'border-blue-500 ring-2 ring-blue-500/20' : ''}`}
+        onClick={() => boxRef.current?.querySelector('input')?.focus()}
+      >
+        {selected.map((val) => (
+          <span key={val} className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+            {specialtyLabel(val)}
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); remove(val); }}
+              aria-label={`Remove ${specialtyLabel(val)}`}
+              className="rounded-full p-0.5 hover:bg-blue-200 dark:hover:bg-blue-500/30"
+            >
+              <X size={11} />
+            </button>
+          </span>
+        ))}
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => setFocused(true)}
+          placeholder={selected.length === 0 ? 'Search specialties…' : ''}
+          className="min-w-[80px] flex-1 border-0 bg-transparent p-1 text-sm outline-none placeholder-gray-400"
+        />
+      </div>
+
+      {focused && suggestions.length > 0 && (
+        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800">
+          {suggestions.map((s) => (
+            <button
+              key={s.value}
+              type="button"
+              onClick={() => add(s.value)}
+              className="block w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 dark:text-gray-200 dark:hover:bg-blue-500/10"
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {focused && suggestions.length === 0 && query && (
+        <div className="absolute z-20 mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-500 shadow-xl dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+          No matching specialties
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Avatar({ name }) {
   const initials = (name || '?').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
   const color = AVATAR_COLORS[(name || '').length % AVATAR_COLORS.length];
@@ -75,8 +156,7 @@ function Avatar({ name }) {
 function StatusPill({ status }) {
   const active = (status || '').toLowerCase() === 'available';
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400'
-      }`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${active ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400' : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400'}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-red-500'}`} />
       {active ? 'Active' : 'Suspended'}
     </span>
@@ -85,21 +165,26 @@ function StatusPill({ status }) {
 
 function ShiftPill({ onShift }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${onShift
-        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-        : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
-      }`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${onShift ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${onShift ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
       {onShift ? 'On Shift' : 'Off Shift'}
     </span>
   );
 }
 
-function SpecialtyChip({ value }) {
+function SpecialtyChipList({ specialties }) {
+  const list = Array.isArray(specialties) && specialties.length > 0 ? specialties : [];
+  if (list.length === 0) {
+    return <span className="text-xs text-gray-400">—</span>;
+  }
   return (
-    <span className="inline-block whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-400">
-      {specialtyLabel(value)}
-    </span>
+    <div className="flex flex-wrap gap-1">
+      {list.map((s) => (
+        <span key={s} className="inline-block whitespace-nowrap rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-400">
+          {specialtyLabel(s)}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -149,8 +234,7 @@ function IconButton({ title, onClick, tone, disabled, children }) {
   };
   return (
     <button onClick={onClick} disabled={disabled} title={title} aria-label={title}
-      className={`rounded-lg border border-gray-200 p-1.5 text-gray-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 ${tones[tone]}`}
-    >
+      className={`rounded-lg border border-gray-200 p-1.5 text-gray-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 ${tones[tone]}`}>
       {children}
     </button>
   );
@@ -179,8 +263,7 @@ function ConfirmDialog({ title, body, confirmLabel, busyLabel, busy, onCancel, o
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onMouseDown={onCancel}>
       <div role="alertdialog" aria-modal="true"
         className="w-full max-w-md overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
+        onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex gap-4 p-6">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-400">
             <AlertTriangle size={20} />
@@ -302,6 +385,9 @@ export default function AdminSettings() {
     setEditingId(eng.id);
     let cleanRegion = eng.region ? eng.region.replace(' Region', '').trim() : 'Greater Accra';
     if (cleanRegion === 'Unknown') cleanRegion = 'Greater Accra';
+    const specs = (eng.specialties && eng.specialties.length > 0)
+      ? eng.specialties.map((s) => s.toLowerCase())
+      : (eng.specialty ? [eng.specialty.toLowerCase()] : ['fiber']);
     setForm({
       name: eng.name || '',
       email: eng.email || '',
@@ -309,7 +395,8 @@ export default function AdminSettings() {
       region: cleanRegion,
       primary_phone: eng.primary_phone || '',
       secondary_phone: eng.secondary_phone || '',
-      specialty: eng.specialty ? eng.specialty.toLowerCase() : 'fiber',
+      specialty: specs[0] || 'fiber',
+      specialties: specs,
     });
     setShowModal(true);
   };
@@ -322,7 +409,13 @@ export default function AdminSettings() {
     try {
       let cleanRegion = form.region.replace(' Region', '').trim();
       if (!cleanRegion || cleanRegion === 'Unknown') cleanRegion = 'Greater Accra';
-      const payload = { ...form, region: cleanRegion };
+      const specs = (form.specialties && form.specialties.length > 0) ? form.specialties : ['general'];
+      const payload = {
+        ...form,
+        region: cleanRegion,
+        specialty: specs[0],         // primary = first chip
+        specialties: specs,          // full list
+      };
 
       if (editingId) {
         delete payload.password;
@@ -414,9 +507,16 @@ export default function AdminSettings() {
         !q
         || (eng.name || '').toLowerCase().includes(q)
         || (eng.email || '').toLowerCase().includes(q)
-        || (eng.region || '').toLowerCase().includes(q))
+        || (eng.region || '').toLowerCase().includes(q)
+        || (eng.specialties || []).some((s) => s.toLowerCase().includes(q))
+        || (eng.specialty || '').toLowerCase().includes(q))
       .filter((eng) => statusFilter === 'all' || (statusFilter === 'active' ? isActive(eng) : !isActive(eng)))
-      .filter((eng) => specialtyFilter === 'all' || (eng.specialty || '').toLowerCase() === specialtyFilter)
+      .filter((eng) => {
+        if (specialtyFilter === 'all') return true;
+        const specs = (eng.specialties || []).map((s) => s.toLowerCase());
+        if (specs.length > 0) return specs.includes(specialtyFilter);
+        return (eng.specialty || '').toLowerCase() === specialtyFilter;
+      })
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   }, [engineers, searchTerm, statusFilter, specialtyFilter]);
 
@@ -465,11 +565,7 @@ export default function AdminSettings() {
         <div className="inline-flex w-fit rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
           {STATUS_TABS.map((tab) => (
             <button key={tab.id} onClick={() => setStatusFilter(tab.id)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${statusFilter === tab.id
-                  ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
-                  : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                }`}
-            >
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${statusFilter === tab.id ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'}`}>
               {tab.label} <span className="ml-1 text-xs opacity-60">{tab.count}</span>
             </button>
           ))}
@@ -480,8 +576,7 @@ export default function AdminSettings() {
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input type="text" placeholder={`Search ${tp('engineers').toLowerCase()}`} value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className={`${TOOLBAR_CONTROL} w-full pl-9 pr-8`}
-            />
+              className={`${TOOLBAR_CONTROL} w-full pl-9 pr-8`} />
             {searchTerm && (
               <button onClick={() => setSearchTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
                 <X size={14} />
@@ -496,8 +591,7 @@ export default function AdminSettings() {
             <button onClick={clearFilters} className="whitespace-nowrap px-1 text-sm font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400">Clear filters</button>
           )}
           <button onClick={openCreateModal}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-500"
-          >
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-500">
             <UserPlus size={16} /> Add {engineerWord}
           </button>
         </div>
@@ -505,11 +599,7 @@ export default function AdminSettings() {
 
       {message.text && (
         <div role={message.type === 'error' ? 'alert' : 'status'}
-          className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm ${message.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400'
-              : 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'
-            }`}
-        >
+          className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm ${message.type === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400' : 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>
           {message.type === 'success' ? <CheckCircle size={16} className="shrink-0" /> : <AlertCircle size={16} className="shrink-0" />}
           <span className="flex-1">{message.text}</span>
           <button onClick={() => setMessage({ type: '', text: '' })} className="rounded p-0.5 opacity-70 hover:opacity-100"><X size={14} /></button>
@@ -553,7 +643,7 @@ export default function AdminSettings() {
                   <tr>
                     <th className="px-5 py-3">{engineerWord}</th>
                     <th className="px-5 py-3">Contact and region</th>
-                    <th className="px-5 py-3">Specialty</th>
+                    <th className="px-5 py-3">Specialties</th>
                     <th className="px-5 py-3">Status</th>
                     <th className="px-5 py-3">Shift</th>
                     <th className="px-5 py-3 text-right">Actions</th>
@@ -588,7 +678,7 @@ export default function AdminSettings() {
                             <MapPin size={12} className="shrink-0" /> {eng.region}
                           </div>
                         </td>
-                        <td className="px-5 py-3"><SpecialtyChip value={eng.specialty} /></td>
+                        <td className="px-5 py-3"><SpecialtyChipList specialties={eng.specialties?.length ? eng.specialties : [eng.specialty]} /></td>
                         <td className="px-5 py-3"><StatusPill status={eng.status} /></td>
                         <td className="px-5 py-3"><ShiftPill onShift={onShift} /></td>
                         <td className="px-5 py-3">{rowActions(eng)}</td>
@@ -624,7 +714,7 @@ export default function AdminSettings() {
                       <span className="inline-flex items-center gap-1"><MapPin size={12} /> {eng.region}</span>
                     </div>
                     <div className="flex items-center justify-between gap-3">
-                      <SpecialtyChip value={eng.specialty} />
+                      <SpecialtyChipList specialties={eng.specialties?.length ? eng.specialties : [eng.specialty]} />
                       {rowActions(eng)}
                     </div>
                   </li>
@@ -670,8 +760,7 @@ export default function AdminSettings() {
                   <div className="relative">
                     <input type={showPassword ? 'text' : 'password'} required autoComplete="new-password" value={form.password}
                       onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                      className={`${INPUT_CLS} pr-10`}
-                    />
+                      className={`${INPUT_CLS} pr-10`} />
                     <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
@@ -684,16 +773,17 @@ export default function AdminSettings() {
                     {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
                 </Field>
-                <Field label="Specialty">
-                  <select value={form.specialty} onChange={(e) => setForm((f) => ({ ...f, specialty: e.target.value }))} className={INPUT_CLS}>
-                    {SPECIALTIES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                  </select>
-                </Field>
-              </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Primary phone">
                   <input type="text" required value={form.primary_phone} onChange={(e) => setForm((f) => ({ ...f, primary_phone: e.target.value }))} className={INPUT_CLS} />
                 </Field>
+              </div>
+              <Field label="Specialties (select all that apply)">
+                <SpecialtyChipInput
+                  value={form.specialties}
+                  onChange={(vals) => setForm((f) => ({ ...f, specialties: vals, specialty: vals[0] || 'general' }))}
+                />
+              </Field>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Secondary phone (optional)">
                   <input type="text" value={form.secondary_phone} onChange={(e) => setForm((f) => ({ ...f, secondary_phone: e.target.value }))} className={INPUT_CLS} />
                 </Field>
