@@ -176,6 +176,7 @@ export default function Login() {
 
   return (
     <div className={`min-h-screen flex ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
+      {/* Desktop left hero */}
       <div
         className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${tenant?.login_hero_image_url
             ? 'bg-slate-900'
@@ -244,29 +245,34 @@ export default function Login() {
         </div>
       </div>
 
-      <div className={`flex-1 flex items-center justify-center p-6 lg:p-12 relative ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
-        <button
-          onClick={() => setIsDark(!isDark)}
-          className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'
-            }`}
-        >
-          {isDark ? <Sun size={20} /> : <Moon size={20} />}
-        </button>
-        <div className="w-full max-w-md">
-          <div className="lg:hidden flex items-center justify-center gap-3 mb-8">
+      {/* Right / Mobile */}
+      <div className={`flex-1 flex flex-col lg:items-center lg:justify-center px-5 pt-10 pb-8 sm:px-8 lg:p-12 relative overflow-y-auto ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
+        {/* Top bar: brand (mobile) + theme toggle */}
+        <div className="flex items-center justify-between lg:justify-end w-full mb-8 lg:absolute lg:top-6 lg:right-6 lg:mb-0">
+          <div className="flex items-center gap-2.5 lg:hidden">
             {tenant?.logo_url ? (
-              <img src={tenant.logo_url} alt={tenant.company_name} className="w-12 h-12 rounded-xl object-contain" />
+              <img src={tenant.logo_url} alt={tenant.company_name} className="w-9 h-9 rounded-lg object-contain" />
             ) : (
-              <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center">
-                <Shield className="w-7 h-7 text-white" />
+              <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center">
+                <Shield className="w-5 h-5 text-white" />
               </div>
             )}
-            <p className={`font-bold text-xl ${isDark ? 'text-white' : 'text-gray-900'}`}>
+            <span className={`font-bold text-base tracking-tight ${isDark ? 'text-white' : 'text-gray-900'}`}>
               {tenant?.company_name || 'NOC Platform'}
-            </p>
+            </span>
           </div>
-          <div className="mb-8">
-            <h2 className={`text-3xl font-bold mb-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>
+          <button
+            onClick={() => setIsDark(!isDark)}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className={`p-2 rounded-full transition-colors ${isDark ? 'hover:bg-gray-800 text-yellow-400' : 'hover:bg-gray-200 text-blue-600'}`}
+          >
+            {isDark ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
+        </div>
+
+        <div className="w-full max-w-md mx-auto lg:mx-0">
+          <div className="mb-6 lg:mb-8">
+            <h2 className={`text-2xl sm:text-3xl font-bold mb-1.5 tracking-tight ${isDark ? 'text-white' : 'text-gray-900'}`}>
               {mfaRequired ? 'Two-Factor Authentication' : 'Welcome back'}
             </h2>
             <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
@@ -277,7 +283,7 @@ export default function Login() {
           </div>
 
           {isOffline && !mfaRequired && (
-            <div className={`mb-5 p-3 rounded-lg border flex items-start gap-2 ${isDark ? 'bg-amber-900/20 border-amber-500/40 text-amber-300' : 'bg-amber-50 border-amber-300 text-amber-800'}`}>
+            <div className={`mb-4 p-3 rounded-xl border flex items-start gap-2 ${isDark ? 'bg-amber-900/20 border-amber-500/40 text-amber-300' : 'bg-amber-50 border-amber-300 text-amber-800'}`}>
               <WifiOff size={16} className="shrink-0 mt-0.5" />
               <div className="text-sm">
                 <p className="font-bold">You're offline</p>
@@ -287,8 +293,7 @@ export default function Login() {
           )}
 
           {FIRST_LOGIN && !mfaRequired && (
-            <div className={`mb-5 p-3 rounded-lg border flex items-start gap-2 ${isDark ? 'bg-blue-900/20 border-blue-500/40 text-blue-300' : 'bg-blue-50 border-blue-300 text-blue-700'
-              }`}>
+            <div className={`mb-4 p-3 rounded-xl border flex items-start gap-2 ${isDark ? 'bg-blue-900/20 border-blue-500/40 text-blue-300' : 'bg-blue-50 border-blue-300 text-blue-700'}`}>
               <Shield size={16} className="shrink-0 mt-0.5" />
               <div className="text-sm">
                 <p className="font-bold">First-time login</p>
@@ -297,18 +302,18 @@ export default function Login() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-5" autoComplete="off">
+          <form onSubmit={handleLogin} className="space-y-4 sm:space-y-5" autoComplete="off">
             {!mfaRequired && (
               <>
                 <div>
-                  <label className={`block text-sm font-medium mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Email</label>
+                  <label className={`block text-sm font-medium mb-1.5 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Email</label>
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="new-email"
-                    className={`w-full border rounded-lg px-4 py-3 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                    className={`w-full border rounded-xl px-4 py-3.5 text-[15px] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
                         ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                         : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                       }`}
@@ -316,12 +321,12 @@ export default function Login() {
                   />
                 </div>
                 <div>
-                  <div className="flex justify-between items-center mb-2">
+                  <div className="flex justify-between items-center mb-1.5">
                     <label className={`block text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Password</label>
                     <button
                       type="button"
                       onClick={() => navigate('/forgot-password')}
-                      className={`text-xs ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}
+                      className={`text-xs font-medium ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}
                     >
                       Forgot password?
                     </button>
@@ -333,7 +338,7 @@ export default function Login() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="new-password"
-                      className={`w-full border rounded-lg px-4 py-3 pr-12 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                      className={`w-full border rounded-xl px-4 py-3.5 pr-12 text-[15px] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
                           ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                           : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                         }`}
@@ -342,8 +347,8 @@ export default function Login() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className={`absolute right-3 top-1/2 -translate-y-1/2 ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
-                        }`}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className={`absolute right-3 top-1/2 -translate-y-1/2 p-1 ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'}`}
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
@@ -353,8 +358,8 @@ export default function Login() {
             )}
             {mfaRequired && (
               <div className="animate-fade-in">
-                <div className="flex justify-center mb-6 text-blue-500">
-                  <Key size={48} />
+                <div className="flex justify-center mb-5 text-blue-500">
+                  <Key size={44} />
                 </div>
                 <input
                   type="text"
@@ -363,7 +368,7 @@ export default function Login() {
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
                   autoComplete="one-time-code"
-                  className={`w-full border rounded-lg px-4 py-3 text-center tracking-[0.5em] text-2xl font-mono transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
+                  className={`w-full border rounded-xl px-4 py-3.5 text-center tracking-[0.5em] text-2xl font-mono transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
                       ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
                       : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                     }`}
@@ -374,7 +379,7 @@ export default function Login() {
             )}
             {error && (
               <div
-                className={`flex items-start gap-2 text-sm p-3 rounded-lg border ${isDark
+                className={`flex items-start gap-2 text-sm p-3 rounded-xl border ${isDark
                     ? 'bg-red-900/20 border-red-500/50 text-red-300'
                     : 'bg-red-50 border-red-300 text-red-700'
                   }`}
@@ -386,7 +391,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading || isOffline}
-              className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20"
+              className="w-full bg-blue-600 hover:bg-blue-500 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 text-[15px]"
             >
               {loading ? (
                 <>
@@ -406,19 +411,21 @@ export default function Login() {
                   setMfaCode('');
                   setError('');
                 }}
-                className={`w-full text-center text-sm mt-2 transition-colors ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'
-                  }`}
+                className={`w-full text-center text-sm mt-2 transition-colors ${isDark ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'}`}
               >
                 Back to Login
               </button>
             )}
           </form>
-          <p className={`text-center text-xs mt-8 ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
-            Secure enterprise access · AES-256 encrypted
-          </p>
-          <p className={`text-center text-[10px] mt-2 ${isDark ? 'text-gray-600' : 'text-gray-400'}`}>
-            Powered by NOC Platform
-          </p>
+
+          <div className="mt-6 text-center">
+            <p className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-400'}`}>
+              Secure enterprise access · AES-256 encrypted
+            </p>
+            <p className={`text-[10px] mt-1.5 ${isDark ? 'text-gray-600' : 'text-gray-400'}`}>
+              Powered by NOC Platform
+            </p>
+          </div>
         </div>
       </div>
     </div>
