@@ -179,8 +179,8 @@ export default function Login() {
       {/* Desktop left hero */}
       <div
         className={`hidden lg:flex lg:w-1/2 relative overflow-hidden ${tenant?.login_hero_image_url
-            ? 'bg-slate-900'
-            : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'
+          ? 'bg-slate-900'
+          : 'bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700'
           }`}
         style={
           tenant?.login_hero_image_url
@@ -314,8 +314,8 @@ export default function Login() {
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="new-email"
                     className={`w-full border rounded-xl px-4 py-3.5 text-[15px] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
-                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                      ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                       }`}
                     placeholder="you@company.com"
                   />
@@ -325,8 +325,13 @@ export default function Login() {
                     <label className={`block text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Password</label>
                     <button
                       type="button"
-                      onClick={() => navigate('/forgot-password')}
-                      className={`text-xs font-medium ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}
+                      onClick={() => {
+                        if (TENANT_ID) localStorage.setItem('last_tenant_id', TENANT_ID);
+                        const q = new URLSearchParams();
+                        if (TENANT_ID) q.set('tenant', TENANT_ID);
+                        if (email) q.set('email', email);
+                        navigate(`/forgot-password${q.toString() ? `?${q.toString()}` : ''}`);
+                      }} className={`text-xs font-medium ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'}`}
                     >
                       Forgot password?
                     </button>
@@ -339,8 +344,8 @@ export default function Login() {
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="new-password"
                       className={`w-full border rounded-xl px-4 py-3.5 pr-12 text-[15px] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
-                          ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                          : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                        ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                        : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                         }`}
                       placeholder={FIRST_LOGIN ? 'Enter temporary password' : 'Enter your password'}
                     />
@@ -369,8 +374,8 @@ export default function Login() {
                   onChange={(e) => setMfaCode(e.target.value)}
                   autoComplete="one-time-code"
                   className={`w-full border rounded-xl px-4 py-3.5 text-center tracking-[0.5em] text-2xl font-mono transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none ${isDark
-                      ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
-                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                    ? 'bg-gray-900 border-gray-700 text-white placeholder-gray-500'
+                    : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
                     }`}
                   placeholder="000000"
                   autoFocus
@@ -380,8 +385,8 @@ export default function Login() {
             {error && (
               <div
                 className={`flex items-start gap-2 text-sm p-3 rounded-xl border ${isDark
-                    ? 'bg-red-900/20 border-red-500/50 text-red-300'
-                    : 'bg-red-50 border-red-300 text-red-700'
+                  ? 'bg-red-900/20 border-red-500/50 text-red-300'
+                  : 'bg-red-50 border-red-300 text-red-700'
                   }`}
               >
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
