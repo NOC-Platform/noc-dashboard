@@ -59,7 +59,7 @@ function CopyableRow({ label, value }) {
   );
 }
 
-/* ─── THEMED TOAST (clean, single box — no backdrop glass) ─── */
+/* ─── THEMED TOAST (clean single box — no backdrop glass) ─── */
 function Toast({ toast, onClose }) {
   if (!toast) return null;
   const isSuccess = toast.type === 'success';
@@ -481,7 +481,7 @@ export default function SdfaAccess() {
                           { headers: { Authorization: `Bearer ${token}` } }
                         );
                         setSelected(res.data.subscriber);
-                        showToast('success', 'Session reset');
+                        showToast('error', 'Session reset'); // red for destructive action
                       } catch (err) {
                         showToast('error', err.response?.data?.detail || 'Failed to reset session');
                       }
@@ -518,7 +518,7 @@ export default function SdfaAccess() {
                           { headers: { Authorization: `Bearer ${token}` } }
                         );
                         setSelected(res.data.subscriber);
-                        showToast('success', 'Caller ID cleared');
+                        showToast('error', 'Caller ID cleared'); // red for destructive action
                       } catch (err) {
                         showToast('error', err.response?.data?.detail || 'Failed to clear caller ID');
                       }
@@ -561,7 +561,11 @@ export default function SdfaAccess() {
                         );
                         const newStatus = isSuspended ? 'Active' : 'Suspended';
                         setSelected((prev) => ({ ...prev, service_status: newStatus }));
-                        showToast('success', isSuspended ? 'Account activated' : 'Account suspended');
+                        // Suspend = red toast; Activate = green toast
+                        showToast(
+                          isSuspended ? 'success' : 'error',
+                          isSuspended ? 'Account activated' : 'Account suspended'
+                        );
                       } catch (err) {
                         showToast('error', err.response?.data?.detail || 'Failed');
                       }
