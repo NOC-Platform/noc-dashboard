@@ -59,7 +59,7 @@ function CopyableRow({ label, value }) {
   );
 }
 
-/* ─── THEMED TOAST ─── */
+/* ─── THEMED TOAST (clean, single box — no backdrop glass) ─── */
 function Toast({ toast, onClose }) {
   if (!toast) return null;
   const isSuccess = toast.type === 'success';
@@ -72,14 +72,21 @@ function Toast({ toast, onClose }) {
       : 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200';
 
   return (
-    <div className="fixed inset-x-4 top-4 z-[90] mx-auto flex max-w-md items-start gap-2.5 rounded-2xl border p-3 shadow-xl backdrop-blur-sm sm:top-6"
-      style={{ backgroundColor: 'var(--tw-bg, transparent)' }}
-      onClick={onClose}
-    >
-      <div className={`flex w-full items-start gap-2.5 rounded-xl border p-3 ${tone}`}>
-        <Icon size={18} className="mt-0.5 shrink-0" />
-        <div className="min-w-0 flex-1 text-sm font-medium leading-snug">{toast.text}</div>
-        <button type="button" onClick={onClose} className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100">
+    <div className="pointer-events-none fixed inset-x-4 top-4 z-[90] mx-auto flex max-w-md justify-center sm:top-6">
+      <div
+        role="status"
+        aria-live="polite"
+        onClick={onClose}
+        className={`pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm font-medium shadow-lg ${tone}`}
+      >
+        <Icon size={17} className="mt-0.5 shrink-0" />
+        <span className="min-w-0 flex-1 leading-snug">{toast.text}</span>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onClose(); }}
+          aria-label="Dismiss notification"
+          className="shrink-0 rounded p-0.5 opacity-60 transition hover:opacity-100"
+        >
           <X size={14} />
         </button>
       </div>
@@ -205,7 +212,6 @@ export default function SdfaAccess() {
 
   // Themed confirm + toast state
   const [confirmState, setConfirmState] = useState(null);
-  // confirmState shape: { title, body, confirmLabel, tone, onConfirm, busy }
   const [toast, setToast] = useState(null);
 
   const token = localStorage.getItem('token');
@@ -231,7 +237,7 @@ export default function SdfaAccess() {
     }
   };
 
-  // Browser back button guard while a subscriber is open
+  // Browser close/tab guard while a subscriber is open
   useEffect(() => {
     if (!selected) return undefined;
     const beforeUnload = (e) => {
@@ -304,8 +310,8 @@ export default function SdfaAccess() {
   if (selected) {
     const isSuspended = (selected.service_status || '').toLowerCase() === 'suspended';
     const statusTone = isSuspended
-      ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
-      : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300';
+      ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300'
+      : 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300';
 
     return (
       <div className="w-full pb-24">
@@ -788,8 +794,8 @@ export default function SdfaAccess() {
                     </div>
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                       rSuspended
-                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
-                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                        ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300'
+                        : 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300'
                     }`}>
                       {r.service_status || 'Unknown'}
                     </span>
