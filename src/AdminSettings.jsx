@@ -120,15 +120,15 @@ function SpecialtyChipInput({ value, onChange }) {
       </div>
 
       {focused && suggestions.length > 0 && (
-        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800">
+        <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-xl dark:border-gray-600 dark:bg-gray-800">
           {suggestions.map((s) => (
             <button
               key={s.value}
               type="button"
               onClick={() => add(s.value)}
-              className="block w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 dark:text-gray-200 dark:hover:bg-blue-500/10"
+              className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 dark:text-gray-200 dark:hover:bg-blue-500/10"
             >
-              {s.label}
+              <span>{s.label}</span>
             </button>
           ))}
         </div>
@@ -735,63 +735,144 @@ export default function AdminSettings() {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={() => setShowModal(false)}>
-          <div role="dialog" aria-modal="true" className="w-full max-w-lg overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onMouseDown={() => setShowModal(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="flex h-full w-full max-w-md flex-col border-l border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            {/* Sticky Header */}
+            <div className="flex shrink-0 items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-4 dark:border-gray-700 dark:bg-gray-900">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
                   {editingId ? <Edit size={18} /> : <UserPlus size={18} />}
                 </div>
-                <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                  {editingId ? `Edit ${engineerWord}` : `Add new ${engineerWord}`}
-                </h2>
+                <div>
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                    {editingId ? `Edit ${engineerWord}` : `Add new ${engineerWord}`}
+                  </h2>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {editingId ? 'Update profile, region, and specialties' : 'Create a new field account'}
+                  </p>
+                </div>
               </div>
-              <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"><X size={20} /></button>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+              >
+                <X size={20} />
+              </button>
             </div>
-            <form onSubmit={handleSubmit} className="max-h-[75vh] space-y-4 overflow-y-auto p-6">
-              <Field label="Full name">
-                <input type="text" required autoFocus value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className={INPUT_CLS} />
-              </Field>
-              <Field label="Email address">
-                <input type="email" required value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} className={INPUT_CLS} />
-              </Field>
-              {!editingId && (
-                <Field label="Login password">
-                  <div className="relative">
-                    <input type={showPassword ? 'text' : 'password'} required autoComplete="new-password" value={form.password}
-                      onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                      className={`${INPUT_CLS} pr-10`} />
-                    <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
+
+            {/* Scrollable Body */}
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                <Field label="Full name">
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    className={INPUT_CLS}
+                  />
                 </Field>
-              )}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Region">
-                  <select value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))} className={INPUT_CLS}>
-                    {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                  </select>
+
+                <Field label="Email address">
+                  <input
+                    type="email"
+                    required
+                    value={form.email}
+                    onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                    className={INPUT_CLS}
+                  />
                 </Field>
-                <Field label="Primary phone">
-                  <input type="text" required value={form.primary_phone} onChange={(e) => setForm((f) => ({ ...f, primary_phone: e.target.value }))} className={INPUT_CLS} />
+
+                {!editingId && (
+                  <Field label="Login password">
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        autoComplete="new-password"
+                        value={form.password}
+                        onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                        className={`${INPUT_CLS} pr-10`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </Field>
+                )}
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="Region">
+                    <select
+                      value={form.region}
+                      onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
+                      className={INPUT_CLS}
+                    >
+                      {REGIONS.map((r) => (
+                        <option key={r} value={r}>{r}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Primary phone">
+                    <input
+                      type="text"
+                      required
+                      value={form.primary_phone}
+                      onChange={(e) => setForm((f) => ({ ...f, primary_phone: e.target.value }))}
+                      className={INPUT_CLS}
+                    />
+                  </Field>
+                </div>
+
+                <Field label="Specialties (select all that apply)">
+                  <SpecialtyChipInput
+                    value={form.specialties}
+                    onChange={(vals) =>
+                      setForm((f) => ({
+                        ...f,
+                        specialties: vals,
+                        specialty: vals[0] || 'general',
+                      }))
+                    }
+                  />
                 </Field>
-              </div>
-              <Field label="Specialties (select all that apply)">
-                <SpecialtyChipInput
-                  value={form.specialties}
-                  onChange={(vals) => setForm((f) => ({ ...f, specialties: vals, specialty: vals[0] || 'general' }))}
-                />
-              </Field>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
                 <Field label="Secondary phone (optional)">
-                  <input type="text" value={form.secondary_phone} onChange={(e) => setForm((f) => ({ ...f, secondary_phone: e.target.value }))} className={INPUT_CLS} />
+                  <input
+                    type="text"
+                    value={form.secondary_phone}
+                    onChange={(e) => setForm((f) => ({ ...f, secondary_phone: e.target.value }))}
+                    className={INPUT_CLS}
+                  />
                 </Field>
               </div>
-              <div className="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
-                <button type="button" onClick={() => setShowModal(false)} className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">Cancel</button>
-                <button type="submit" disabled={loading} className="rounded-lg bg-blue-600 px-6 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50">
-                  {loading ? 'Saving...' : (editingId ? 'Save changes' : `Create ${engineerWord}`)}
+
+              {/* Sticky Footer */}
+              <div className="flex shrink-0 justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4 dark:border-gray-700 dark:bg-gray-900">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="rounded-lg bg-blue-600 px-6 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-50"
+                >
+                  {loading ? 'Saving...' : editingId ? 'Save changes' : `Create ${engineerWord}`}
                 </button>
               </div>
             </form>
