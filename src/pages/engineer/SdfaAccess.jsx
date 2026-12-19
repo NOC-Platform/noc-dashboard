@@ -983,14 +983,14 @@ export default function SdfaAccess() {
         </form>
 
         {/* Tip panel */}
-        <aside className={`${card} p-6`}>
+{/*         <aside className={`${card} p-6`}>
           <p className={`text-xs font-semibold uppercase tracking-wide ${muted}`}>Tips</p>
           <ul className={`mt-3 space-y-2 text-sm ${muted}`}>
             <li className="flex gap-2"><span>•</span><span>Search by broadband username for fast lookup.</span></li>
             <li className="flex gap-2"><span>•</span><span>Use fixed line number for business accounts.</span></li>
             <li className="flex gap-2"><span>•</span><span>Broadband phone number matches service number.</span></li>
           </ul>
-        </aside>
+        </aside> */}
       </div>
 
       {/* ─── Recent Searches (last 5, expire at 12:00 AM) ─── */}
