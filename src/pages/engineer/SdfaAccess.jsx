@@ -211,12 +211,81 @@ export default function SdfaAccess() {
 
         {activeSection === 'session' && (
           <SectionGrid title="Session Management" onBack={() => setActiveSection(null)}>
-            <CopyableRow label="Session IP" value={selected.session?.session_ip} />
-            <CopyableRow label="NAS" value={selected.session?.session_nas} />
-            <CopyableRow label="Session Started" value={selected.session?.session_started_at ? new Date(selected.session.session_started_at).toLocaleString() : 'N/A'} />
-            <CopyableRow label="Static IP" value={selected.session?.static_ip} />
-            <CopyableRow label="Subnet Mask" value={selected.session?.subnet_mask} />
-            <CopyableRow label="Frame" value={selected.session?.frame} />
+            {/* Session block */}
+            <div className="col-span-full space-y-3">
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                <span className={`shrink-0 text-xs font-medium uppercase tracking-wide ${muted}`}>Session</span>
+                <div className="text-right text-sm font-semibold leading-relaxed text-slate-900 dark:text-white">
+                  {selected.session?.session_started_at
+                    ? new Date(selected.session.session_started_at).toLocaleString('en-US', {
+                      month: 'short', day: 'numeric', year: 'numeric',
+                      hour: 'numeric', minute: '2-digit',
+                    })
+                    : 'No active session'}
+                  <br />
+                  {selected.session?.session_ip || '—'}
+                  <br />
+                  {selected.session?.session_nas || selected.session?.olt
+                    ? `${selected.session?.session_nas || selected.session?.olt} ${selected.session?.olt_port || ''} ${selected.session?.ontid || ''}`.trim()
+                    : '—'}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!window.confirm('Reset the active session for this subscriber?')) return;
+                  try {
+                    const res = await axios.post(
+                      `${API_URL}/engineer/sdfa/${selected.id}/reset-session`,
+                      {},
+                      { headers: { Authorization: `Bearer ${token}` } }
+                    );
+                    setSelected(res.data.subscriber);
+                    alert('Session reset');
+                  } catch (err) {
+                    alert(err.response?.data?.detail || 'Failed to reset session');
+                  }
+                }}
+                className="w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-500"
+              >
+                Reset
+              </button>
+
+              {/* Caller ID block */}
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                <span className={`shrink-0 text-xs font-medium uppercase tracking-wide ${muted}`}>Caller ID</span>
+                <span className="text-right text-sm font-semibold text-slate-900 dark:text-white break-words">
+                  {selected.session?.caller_id || '—'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!window.confirm('Clear caller ID for this subscriber?')) return;
+                  try {
+                    const res = await axios.post(
+                      `${API_URL}/engineer/sdfa/${selected.id}/clear-caller-id`,
+                      {},
+                      { headers: { Authorization: `Bearer ${token}` } }
+                    );
+                    setSelected(res.data.subscriber);
+                    alert('Caller ID cleared');
+                  } catch (err) {
+                    alert(err.response?.data?.detail || 'Failed to clear caller ID');
+                  }
+                }}
+                className="w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-500"
+              >
+                Clear
+              </button>
+
+              {/* Remaining session rows */}
+              <CopyableRow label="Static IP" value={selected.session?.static_ip} />
+              <CopyableRow label="SubnetMask" value={selected.session?.subnet_mask} />
+              <CopyableRow label="Frame" value={selected.session?.frame} />
+            </div>
           </SectionGrid>
         )}
 
@@ -281,11 +350,10 @@ export default function SdfaAccess() {
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
                     <User size={18} />
                   </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                    r.service_status === 'Active'
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${r.service_status === 'Active'
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
                       : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
-                  }`}>
+                    }`}>
                     {r.service_status || 'Unknown'}
                   </span>
                 </div>
@@ -362,15 +430,24 @@ export default function SdfaAccess() {
 
 function SectionGrid({ title, onBack, children }) {
   return (
-    <div className={`${card} overflow-hidden`}>
+    <div
+      onClick={onBack}
+      className={`${card} cursor-pointer overflow-hidden`}
+    >
       <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-700">
         <h2 className={`text-base font-bold ${heading}`}>{title}</h2>
-        <button onClick={onBack} aria-label="Close section"
-          className={`rounded-lg p-2 ${muted} hover:bg-slate-100 dark:hover:bg-slate-700 ${focusRing}`}>
+        <button
+          onClick={(e) => { e.stopPropagation(); onBack(); }}
+          aria-label="Close section"
+          className={`rounded-lg p-2 ${muted} hover:bg-slate-100 dark:hover:bg-slate-700 ${focusRing}`}
+        >
           <X size={16} />
         </button>
       </div>
-      <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="grid cursor-default grid-cols-1 gap-3 p-5 sm:grid-cols-2"
+      >
         {children}
       </div>
     </div>
