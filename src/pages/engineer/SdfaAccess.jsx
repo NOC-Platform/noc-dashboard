@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import {
   ArrowLeft, Search, Eye, EyeOff, User, CreditCard, Network,
   Monitor, ShieldAlert, X, Loader2, AlertTriangle, Copy, Check,
+  CheckCircle, Info,
 } from 'lucide-react';
 
 const API_URL = 'https://noc-api-es41.onrender.com/api/v1';
@@ -26,12 +27,14 @@ const SECTIONS = [
   { key: 'manage', label: 'Manage Subscriber', desc: 'Suspend, change password, data capture', Icon: ShieldAlert },
 ];
 
+/* ─── COPYABLE ROW ─── */
 function CopyableRow({ label, value }) {
   const [copied, setCopied] = useState(false);
   const text = typeof value === 'string' ? value : String(value ?? '');
   const canCopy = text && text !== 'N/A' && text.length < 100;
 
-  const copy = async () => {
+  const copy = async (e) => {
+    e.stopPropagation();
     if (!canCopy) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -46,12 +49,135 @@ function CopyableRow({ label, value }) {
       <span className="flex min-w-0 items-center gap-1.5">
         <span className={`truncate text-right text-sm font-semibold ${heading}`}>{value || 'N/A'}</span>
         {canCopy && (
-          <button onClick={copy} aria-label={`Copy ${label}`}
+          <button type="button" onClick={copy} aria-label={`Copy ${label}`}
             className={`shrink-0 rounded-md p-1 ${muted} hover:bg-slate-100 dark:hover:bg-slate-700`}>
             {copied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
           </button>
         )}
       </span>
+    </div>
+  );
+}
+
+/* ─── THEMED TOAST ─── */
+function Toast({ toast, onClose }) {
+  if (!toast) return null;
+  const isSuccess = toast.type === 'success';
+  const isError = toast.type === 'error';
+  const Icon = isSuccess ? CheckCircle : isError ? AlertTriangle : Info;
+  const tone = isSuccess
+    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200'
+    : isError
+      ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200'
+      : 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200';
+
+  return (
+    <div className="fixed inset-x-4 top-4 z-[90] mx-auto flex max-w-md items-start gap-2.5 rounded-2xl border p-3 shadow-xl backdrop-blur-sm sm:top-6"
+      style={{ backgroundColor: 'var(--tw-bg, transparent)' }}
+      onClick={onClose}
+    >
+      <div className={`flex w-full items-start gap-2.5 rounded-xl border p-3 ${tone}`}>
+        <Icon size={18} className="mt-0.5 shrink-0" />
+        <div className="min-w-0 flex-1 text-sm font-medium leading-snug">{toast.text}</div>
+        <button type="button" onClick={onClose} className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100">
+          <X size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── THEMED CONFIRM MODAL ─── */
+function ConfirmModal({ open, title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel',
+  tone = 'indigo', busy = false, onCancel, onConfirm }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) onCancel?.(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, busy, onCancel]);
+
+  if (!open) return null;
+
+  const toneCls = tone === 'danger'
+    ? 'bg-rose-600 hover:bg-rose-500'
+    : tone === 'success'
+      ? 'bg-emerald-600 hover:bg-emerald-500'
+      : 'bg-indigo-600 hover:bg-indigo-500';
+
+  const iconTone = tone === 'danger'
+    ? 'bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
+    : tone === 'success'
+      ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300'
+      : 'bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300';
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      onClick={() => !busy && onCancel?.()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex gap-3 p-5">
+          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${iconTone}`}>
+            <AlertTriangle size={20} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className={`text-base font-bold ${heading}`}>{title}</h3>
+            {body && <p className={`mt-1 text-sm leading-relaxed ${muted}`}>{body}</p>}
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-700 dark:bg-slate-900">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCancel}
+            className={`rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 ${focusRing}`}
+          >
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onConfirm}
+            className={`rounded-xl px-5 py-2 text-sm font-semibold text-white shadow-sm transition disabled:opacity-50 ${toneCls} ${focusRing}`}
+          >
+            {busy ? 'Working…' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── SECTION CONTAINER (tap anywhere to close) ─── */
+function SectionGrid({ title, onBack, children }) {
+  return (
+    <div
+      onClick={onBack}
+      className={`${card} cursor-pointer overflow-hidden`}
+    >
+      <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+        <h2 className={`text-base font-bold ${heading}`}>{title}</h2>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onBack(); }}
+          aria-label="Close section"
+          className={`rounded-lg p-2 ${muted} hover:bg-slate-100 dark:hover:bg-slate-700 ${focusRing}`}
+        >
+          <X size={16} />
+        </button>
+      </div>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="grid cursor-default grid-cols-1 gap-3 p-5 sm:grid-cols-2"
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -77,7 +203,44 @@ export default function SdfaAccess() {
   const [pwdSaving, setPwdSaving] = useState(false);
   const [pwdError, setPwdError] = useState('');
 
+  // Themed confirm + toast state
+  const [confirmState, setConfirmState] = useState(null);
+  // confirmState shape: { title, body, confirmLabel, tone, onConfirm, busy }
+  const [toast, setToast] = useState(null);
+
   const token = localStorage.getItem('token');
+
+  const showToast = useCallback((type, text, duration = 3500) => {
+    setToast({ type, text });
+    if (duration > 0) {
+      setTimeout(() => setToast((cur) => (cur && cur.text === text ? null : cur)), duration);
+    }
+  }, []);
+
+  const askConfirm = useCallback((opts) => {
+    setConfirmState({ ...opts, busy: false });
+  }, []);
+
+  const runConfirm = async () => {
+    if (!confirmState) return;
+    setConfirmState((s) => ({ ...s, busy: true }));
+    try {
+      await confirmState.onConfirm?.();
+    } finally {
+      setConfirmState(null);
+    }
+  };
+
+  // Browser back button guard while a subscriber is open
+  useEffect(() => {
+    if (!selected) return undefined;
+    const beforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => window.removeEventListener('beforeunload', beforeUnload);
+  }, [selected]);
 
   const search = async (e) => {
     e.preventDefault();
@@ -102,9 +265,39 @@ export default function SdfaAccess() {
     }
   };
 
-  const clear = () => {
+  const clearNow = () => {
     setQuery(''); setResults(null); setSelected(null);
     setActiveSection(null); setError(''); setRevealPwd(false);
+  };
+
+  const requestClear = () => {
+    if (selected) {
+      askConfirm({
+        title: 'Leave this subscriber?',
+        body: 'You will return to the SDFA search screen. Any unsaved changes on this view will be discarded.',
+        confirmLabel: 'Yes, go back',
+        cancelLabel: 'Stay here',
+        tone: 'danger',
+        onConfirm: clearNow,
+      });
+      return;
+    }
+    clearNow();
+  };
+
+  const requestBackToSearch = () => {
+    askConfirm({
+      title: 'Back to search?',
+      body: `Close ${selected?.broadband_username || selected?.account_number || 'this subscriber'} and start a new search?`,
+      confirmLabel: 'Yes, back to search',
+      cancelLabel: 'Stay here',
+      tone: 'indigo',
+      onConfirm: () => {
+        setSelected(null);
+        setActiveSection(null);
+        setRevealPwd(false);
+      },
+    });
   };
 
   // ─── DETAIL VIEW ───
@@ -116,7 +309,20 @@ export default function SdfaAccess() {
 
     return (
       <div className="w-full pb-24">
-        <button onClick={() => { setSelected(null); setActiveSection(null); setRevealPwd(false); }}
+        <Toast toast={toast} onClose={() => setToast(null)} />
+        <ConfirmModal
+          open={!!confirmState}
+          title={confirmState?.title}
+          body={confirmState?.body}
+          confirmLabel={confirmState?.confirmLabel}
+          cancelLabel={confirmState?.cancelLabel}
+          tone={confirmState?.tone || 'indigo'}
+          busy={confirmState?.busy}
+          onCancel={() => setConfirmState(null)}
+          onConfirm={runConfirm}
+        />
+
+        <button onClick={requestBackToSearch}
           className={`mb-4 flex items-center gap-2 text-sm font-medium ${muted} hover:text-slate-900 dark:hover:text-white ${focusRing}`}>
           <ArrowLeft size={16} /> Back to search
         </button>
@@ -145,7 +351,7 @@ export default function SdfaAccess() {
                 </p>
               </div>
             </div>
-            <button onClick={clear}
+            <button onClick={requestClear}
               className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold ${heading} hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 ${focusRing}`}>
               <Search size={14} /> New search
             </button>
@@ -183,7 +389,7 @@ export default function SdfaAccess() {
               value={
                 <span className="inline-flex items-center gap-2">
                   {revealPwd ? selected.adsl_password || 'N/A' : '••••••••'}
-                  <button onClick={(e) => { e.stopPropagation(); setRevealPwd(v => !v); }}
+                  <button type="button" onClick={(e) => { e.stopPropagation(); setRevealPwd(v => !v); }}
                     className="rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                     {revealPwd ? <EyeOff size={14} /> : <Eye size={14} />}
                   </button>
@@ -254,20 +460,27 @@ export default function SdfaAccess() {
 
               <button
                 type="button"
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.stopPropagation();
-                  if (!window.confirm('Reset the active session for this subscriber?')) return;
-                  try {
-                    const res = await axios.post(
-                      `${API_URL}/engineer/sdfa/${selected.id}/reset-session`,
-                      {},
-                      { headers: { Authorization: `Bearer ${token}` } }
-                    );
-                    setSelected(res.data.subscriber);
-                    alert('Session reset');
-                  } catch (err) {
-                    alert(err.response?.data?.detail || 'Failed to reset session');
-                  }
+                  askConfirm({
+                    title: 'Reset active session?',
+                    body: 'This will disconnect the current IP / NAS / session time for this subscriber.',
+                    confirmLabel: 'Reset session',
+                    tone: 'danger',
+                    onConfirm: async () => {
+                      try {
+                        const res = await axios.post(
+                          `${API_URL}/engineer/sdfa/${selected.id}/reset-session`,
+                          {},
+                          { headers: { Authorization: `Bearer ${token}` } }
+                        );
+                        setSelected(res.data.subscriber);
+                        showToast('success', 'Session reset');
+                      } catch (err) {
+                        showToast('error', err.response?.data?.detail || 'Failed to reset session');
+                      }
+                    },
+                  });
                 }}
                 className={`w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-500 ${focusRing}`}
               >
@@ -284,20 +497,27 @@ export default function SdfaAccess() {
 
               <button
                 type="button"
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.stopPropagation();
-                  if (!window.confirm('Clear caller ID for this subscriber?')) return;
-                  try {
-                    const res = await axios.post(
-                      `${API_URL}/engineer/sdfa/${selected.id}/clear-caller-id`,
-                      {},
-                      { headers: { Authorization: `Bearer ${token}` } }
-                    );
-                    setSelected(res.data.subscriber);
-                    alert('Caller ID cleared');
-                  } catch (err) {
-                    alert(err.response?.data?.detail || 'Failed to clear caller ID');
-                  }
+                  askConfirm({
+                    title: 'Clear caller ID?',
+                    body: 'This removes the bound OLT / port / ONT identifier from this subscriber.',
+                    confirmLabel: 'Clear caller ID',
+                    tone: 'danger',
+                    onConfirm: async () => {
+                      try {
+                        const res = await axios.post(
+                          `${API_URL}/engineer/sdfa/${selected.id}/clear-caller-id`,
+                          {},
+                          { headers: { Authorization: `Bearer ${token}` } }
+                        );
+                        setSelected(res.data.subscriber);
+                        showToast('success', 'Caller ID cleared');
+                      } catch (err) {
+                        showToast('error', err.response?.data?.detail || 'Failed to clear caller ID');
+                      }
+                    },
+                  });
                 }}
                 className={`w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-500 ${focusRing}`}
               >
@@ -316,21 +536,31 @@ export default function SdfaAccess() {
           <SectionGrid title="Manage Subscriber" onBack={() => setActiveSection(null)}>
             <div className="col-span-full grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.stopPropagation();
                   const action = isSuspended ? 'activate' : 'suspend';
-                  const label = isSuspended ? 'activate' : 'suspend';
-                  if (!window.confirm(`Press OK to confirm ${label}?`)) return;
-                  try {
-                    await axios.post(
-                      `${API_URL}/engineer/sdfa/${selected.id}/${action}`,
-                      {},
-                      { headers: { Authorization: `Bearer ${token}` } }
-                    );
-                    const newStatus = isSuspended ? 'Active' : 'Suspended';
-                    setSelected((prev) => ({ ...prev, service_status: newStatus }));
-                    alert(isSuspended ? 'Account activated' : 'Account suspended');
-                  } catch (err) { alert(err.response?.data?.detail || 'Failed'); }
+                  askConfirm({
+                    title: isSuspended ? 'Activate this account?' : 'Suspend this account?',
+                    body: isSuspended
+                      ? `${selected.broadband_username || selected.account_number} will be restored to Active.`
+                      : `${selected.broadband_username || selected.account_number} will be marked Suspended.`,
+                    confirmLabel: isSuspended ? 'Activate account' : 'Suspend account',
+                    tone: isSuspended ? 'success' : 'danger',
+                    onConfirm: async () => {
+                      try {
+                        await axios.post(
+                          `${API_URL}/engineer/sdfa/${selected.id}/${action}`,
+                          {},
+                          { headers: { Authorization: `Bearer ${token}` } }
+                        );
+                        const newStatus = isSuspended ? 'Active' : 'Suspended';
+                        setSelected((prev) => ({ ...prev, service_status: newStatus }));
+                        showToast('success', isSuspended ? 'Account activated' : 'Account suspended');
+                      } catch (err) {
+                        showToast('error', err.response?.data?.detail || 'Failed');
+                      }
+                    },
+                  });
                 }}
                 className={`flex items-center justify-center gap-2 rounded-xl py-3.5 font-semibold text-white shadow-sm transition ${
                   isSuspended
@@ -378,6 +608,7 @@ export default function SdfaAccess() {
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => !pwdSaving && setPwdModal(false)}
                   className={`rounded-lg p-1.5 ${muted} hover:bg-slate-100 dark:hover:bg-slate-700`}
                 >
@@ -500,7 +731,7 @@ export default function SdfaAccess() {
                         setSelected((prev) => ({ ...prev, adsl_password: np }));
                       }
                       setPwdModal(false);
-                      alert('Password updated');
+                      showToast('success', 'Password updated');
                     } catch (err) {
                       setPwdError(err.response?.data?.detail || 'Failed to update password');
                     } finally {
@@ -523,7 +754,8 @@ export default function SdfaAccess() {
   if (results !== null) {
     return (
       <div className="w-full pb-24">
-        <button onClick={clear}
+        <Toast toast={toast} onClose={() => setToast(null)} />
+        <button onClick={requestClear}
           className={`mb-4 flex items-center gap-2 text-sm font-medium ${muted} hover:text-slate-900 dark:hover:text-white ${focusRing}`}>
           <ArrowLeft size={16} /> New search
         </button>
@@ -582,6 +814,7 @@ export default function SdfaAccess() {
   // ─── SEARCH VIEW ───
   return (
     <div className="w-full pb-24">
+      <Toast toast={toast} onClose={() => setToast(null)} />
       <div className="mb-6">
         <h1 className={`text-2xl font-bold ${heading}`}>SDFA Access</h1>
         <p className={`mt-1 text-sm ${muted}`}>Look up subscribers by identity to view plans, balance, network path, and session.</p>
@@ -629,32 +862,6 @@ export default function SdfaAccess() {
             <li className="flex gap-2"><span>•</span><span>Broadband phone number matches service number.</span></li>
           </ul>
         </aside>
-      </div>
-    </div>
-  );
-}
-
-function SectionGrid({ title, onBack, children }) {
-  return (
-    <div
-      onClick={onBack}
-      className={`${card} cursor-pointer overflow-hidden`}
-    >
-      <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-700">
-        <h2 className={`text-base font-bold ${heading}`}>{title}</h2>
-        <button
-          onClick={(e) => { e.stopPropagation(); onBack(); }}
-          aria-label="Close section"
-          className={`rounded-lg p-2 ${muted} hover:bg-slate-100 dark:hover:bg-slate-700 ${focusRing}`}
-        >
-          <X size={16} />
-        </button>
-      </div>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="grid cursor-default grid-cols-1 gap-3 p-5 sm:grid-cols-2"
-      >
-        {children}
       </div>
     </div>
   );
