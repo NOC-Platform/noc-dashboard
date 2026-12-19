@@ -4,6 +4,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Clock, AlertTriangle, MapPin, Plus, Trash2, Package,
   CheckCircle, Search, Loader2, ShieldAlert, FileText, MessageSquare, X,
+  ChevronDown, Phone, Mail, User, Wifi, Lock, Eye, EyeOff, History, Hash,
+  Users, KeyRound, Calendar, Activity,
 } from 'lucide-react';
 import {
   JOB_STATUSES, RESOLUTION_REASONS, CANCEL_REASONS, PENDING_REASONS,
@@ -35,12 +37,67 @@ const SEVERITY = {
 };
 const sevClass = (s) => SEVERITY[(s || '').toLowerCase()] || SEVERITY.warning;
 
+const fmt = (v) => {
+  if (v === null || v === undefined || v === '') return '—';
+  return String(v);
+};
+const fmtDate = (v) => (v ? new Date(v).toLocaleString() : '—');
+
+function Row({ label, value }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <span className={`text-xs ${muted}`}>{label}</span>
+      <span className={`text-right text-sm font-medium ${heading}`}>{fmt(value)}</span>
+    </div>
+  );
+}
+
+function PhoneRow({ label, value }) {
+  if (!value) return <Row label={label} value="—" />;
+  return (
+    <div className="flex items-start justify-between gap-3 py-1.5">
+      <span className={`text-xs ${muted}`}>{label}</span>
+      <a href={`tel:${String(value).replace(/\s+/g, '')}`}
+         className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2 py-1 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-300">
+        <Phone size={13} /> {value}
+      </a>
+    </div>
+  );
+}
+
+function AccordionSection({ id, title, icon: Icon, count, open, onToggle, children, defaultOpen = false }) {
+  const isOpen = open === undefined ? defaultOpen : open;
+  return (
+    <div className={`${card} overflow-hidden`}>
+      <button type="button" onClick={() => onToggle(id)}
+        className={`flex w-full items-center justify-between gap-2 px-4 py-3 text-left ${focusRing}`}>
+        <span className={`flex items-center gap-2 text-sm font-bold ${heading}`}>
+          {Icon && <Icon size={16} className="text-indigo-500" />}
+          {title}
+          {typeof count === 'number' && (
+            <span className={`ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold ${muted} dark:bg-slate-700`}>
+              {count}
+            </span>
+          )}
+        </span>
+        <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+      </button>
+      {isOpen && (
+        <div className="border-t border-slate-100 px-4 pb-4 pt-2 dark:border-slate-700/60">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function EngineerJobDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
 
   const [ticket, setTicket] = useState(null);
-  const [history, setHistory] = useState([]);
+  const [history, setHistory] = useState([]);       // comments (existing)
+  const [timeline, setTimeline] = useState([]);     // event timeline from /history
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -55,6 +112,9 @@ export default function EngineerJobDetail() {
   const [photos, setPhotos] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [originalMaterials, setOriginalMaterials] = useState([]);
+
+  const [openSections, setOpenSections] = useState({ basic: true });
+  const [showPassword, setShowPassword] = useState(false);
 
   const token = localStorage.getItem('token');
   const cached = getCachedShiftActive();
@@ -81,12 +141,14 @@ export default function EngineerJobDetail() {
 
   const loadTicket = async () => {
     try {
-      const res = await axios.get(`${API_URL}/engineer/tickets/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setTicket(res.data.ticket);
-      setHistory(res.data.comments || []);
-      const existingMaterials = res.data.ticket.materials_used || [];
+      const [detailRes, histRes] = await Promise.all([
+        axios.get(`${API_URL}/engineer/tickets/${id}`, { headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`${API_URL}/engineer/tickets/${id}/history`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => ({ data: null })),
+      ]);
+      setTicket(detailRes.data.ticket);
+      setHistory(detailRes.data.comments || []);
+      setTimeline(histRes.data?.history || []);
+      const existingMaterials = detailRes.data.ticket.materials_used || [];
       setMaterials(existingMaterials.map((m) => ({ ...m })));
       setOriginalMaterials(existingMaterials.map((m) => ({ ...m })));
     } catch (err) {
@@ -97,6 +159,9 @@ export default function EngineerJobDetail() {
   };
 
   useEffect(() => { if (id) loadTicket(); /* eslint-disable-next-line */ }, [id]);
+
+  const toggleSection = (key) =>
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const reasonsForPanel = useMemo(() => {
     let list = [];
@@ -215,7 +280,6 @@ export default function EngineerJobDetail() {
     [materials, originalMaterials]
   );
 
-  // Hydration guard
   if (cached === false) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
@@ -268,6 +332,11 @@ export default function EngineerJobDetail() {
   }
 
   const isClosed = ticket.status === 'resolved' || ticket.status === 'closed' || ticket.status === 'cancelled';
+
+  // Telecel fields (fall back to Ticket fields where not stored)
+  const taskNo = ticket.source_alert_id || ticket.id?.slice(0, 8)?.toUpperCase();
+  const jobId = ticket.id;
+  const serviceNo = ticket.customer_id ? String(ticket.customer_id).slice(0, 8).toUpperCase() : '—';
 
   return (
     <div className="mx-auto max-w-4xl pb-24 md:pb-8">
@@ -358,6 +427,117 @@ export default function EngineerJobDetail() {
         </div>
       )}
 
+      {/* ─── ACCORDION: Job Details ─── */}
+      <div className="mb-4 space-y-2.5">
+        {/* Basic */}
+        <AccordionSection id="basic" title="Basic Information" icon={FileText}
+          open={openSections.basic} onToggle={toggleSection}>
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
+            <Row label="Task No" value={taskNo} />
+            <Row label="Job ID" value={jobId} />
+            <Row label="Service No" value={serviceNo} />
+            <Row label="Task Title" value={ticket.title} />
+            <Row label="Product Line" value={ticket.product_line} />
+            <Row label="Priority / Severity" value={ticket.severity} />
+            <Row label="Status" value={(ticket.status || '').replace(/_/g, ' ')} />
+            <Row label="Source" value={ticket.source} />
+            <Row label="Region" value={ticket.region} />
+            <Row label="Escalated" value={ticket.is_escalated ? 'Yes' : 'No'} />
+          </div>
+        </AccordionSection>
+
+        {/* Customer */}
+        <AccordionSection id="customer" title="Customer" icon={User}
+          open={openSections.customer} onToggle={toggleSection}>
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
+            <Row label="Customer / Account Name" value={ticket.customer_name} />
+            <PhoneRow label="Contact Number" value={ticket.customer_phone} />
+            <PhoneRow label="Alternate Contact" value={ticket.customer_alt_phone} />
+            <Row label="Customer No" value={ticket.customer_id ? String(ticket.customer_id).slice(0, 8).toUpperCase() : null} />
+            <Row label="Email" value={ticket.customer_email} />
+            <Row label="Tier / Segment" value={ticket.customer_tier} />
+          </div>
+        </AccordionSection>
+
+        {/* Technical */}
+        <AccordionSection id="technical" title="Technical Details" icon={Wifi}
+          open={openSections.technical} onToggle={toggleSection}>
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
+            <Row label="Exchange" value={ticket.exchange} />
+            <Row label="Area" value={ticket.area} />
+            <Row label="DP" value={ticket.dp} />
+            <Row label="Splitter" value={ticket.splitter} />
+            <Row label="Workarea Code" value={ticket.workarea_code} />
+            <Row label="Workarea Description" value={ticket.workarea_description} />
+            <Row label="Service Point ID" value={ticket.service_point_id} />
+            <Row label="OLT / ONT" value={ticket.olt} />
+          </div>
+          {!ticket.exchange && !ticket.dp && (
+            <p className={`mt-2 text-xs italic ${muted}`}>
+              Technical fields not populated for this ticket yet. They will appear once linked to SDFA / Telecel data.
+            </p>
+          )}
+        </AccordionSection>
+
+        {/* Team */}
+        <AccordionSection id="team" title="Team & Assignment" icon={Users}
+          open={openSections.team} onToggle={toggleSection}>
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
+            <Row label="Assigned Team" value={ticket.assigned_team_name} />
+            <Row label="Team ID" value={ticket.assigned_team_id} />
+            <Row label="Assigned By" value={ticket.assigned_by} />
+            <Row label="Created By" value={ticket.created_by} />
+            <Row label="Created At" value={fmtDate(ticket.created_at)} />
+            <Row label="UNIK Notes" value={ticket.unik_notes} />
+          </div>
+        </AccordionSection>
+
+        {/* SLA & Metadata */}
+        <AccordionSection id="sla" title="SLA & Metadata" icon={Calendar}
+          open={openSections.sla} onToggle={toggleSection}>
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
+            <Row label="SLA Deadline" value={fmtDate(ticket.sla_deadline)} />
+            <Row label="SLA Breached" value={ticket.sla_breached ? 'Yes' : 'No'} />
+            <Row label="Acknowledged At" value={fmtDate(ticket.acknowledged_at)} />
+            <Row label="En Route At" value={fmtDate(ticket.en_route_at)} />
+            <Row label="On Site At" value={fmtDate(ticket.on_job_at)} />
+            <Row label="Resolved At" value={fmtDate(ticket.resolved_at)} />
+            <Row label="Reason" value={ticket.reason_label || ticket.reason_code} />
+            <Row label="Hazard" value={ticket.hazard} />
+            <Row label="Medium" value={ticket.medium} />
+            <Row label="Task Type" value={ticket.task_type} />
+            <Row label="Order Type Code" value={ticket.order_type_code} />
+          </div>
+        </AccordionSection>
+
+        {/* Credentials */}
+        <AccordionSection id="credentials" title="Credentials" icon={KeyRound}
+          open={openSections.credentials} onToggle={toggleSection}>
+          <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
+            <Row label="Username" value={ticket.username} />
+            <div className="flex items-start justify-between gap-3 py-1.5">
+              <span className={`text-xs ${muted}`}>Password</span>
+              <div className="flex items-center gap-2">
+                <span className={`text-sm font-mono font-medium ${heading}`}>
+                  {ticket.password ? (showPassword ? ticket.password : '•'.repeat(ticket.password.length)) : '—'}
+                </span>
+                {ticket.password && (
+                  <button type="button" onClick={() => setShowPassword((v) => !v)}
+                    className={`rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 ${focusRing}`}>
+                    {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+          {!ticket.username && !ticket.password && (
+            <p className={`mt-2 text-xs italic ${muted}`}>
+              No credentials stored. For SDFA services, username/password are shown when the subscriber record is linked.
+            </p>
+          )}
+        </AccordionSection>
+      </div>
+
       {/* Materials */}
       <div className={`${card} mb-4 p-5 md:p-6`}>
         <div className="mb-4 flex items-start justify-between gap-3">
@@ -407,10 +587,71 @@ export default function EngineerJobDetail() {
         )}
       </div>
 
-      {/* History */}
+      {/* ─── JOB HISTORY TIMELINE ─── */}
+      <div className={`${card} mb-4 p-5 md:p-6`}>
+        <h2 className={`mb-4 flex items-center gap-2 text-sm font-bold ${heading} md:text-base`}>
+          <History size={16} className="text-indigo-500" /> Job History Timeline
+          {timeline.length > 0 && (
+            <span className="ml-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+              {timeline.length}
+            </span>
+          )}
+        </h2>
+
+        {timeline.length === 0 ? (
+          <p className={`text-sm italic ${muted}`}>No history events yet.</p>
+        ) : (
+          <ol className="relative space-y-3 border-l-2 border-slate-200 pl-5 dark:border-slate-700">
+            {timeline.map((item) => {
+              const isComment = item.kind === 'comment';
+              return (
+                <li key={item.id} className="relative">
+                  <span className={`absolute -left-[27px] top-1 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white dark:ring-slate-800 ${
+                    isComment ? 'bg-sky-500' : 'bg-indigo-500'
+                  }`}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                  </span>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900">
+                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                      <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        {(item.status || 'UPDATE').replace(/_/g, ' ')}
+                      </span>
+                      <span className={`ml-auto flex items-center gap-1 text-[11px] ${muted}`}>
+                        <Clock size={11} /> {fmtDate(item.changed_at)}
+                      </span>
+                    </div>
+                    {item.notes && (
+                      <p className={`mb-1.5 whitespace-pre-wrap text-sm leading-relaxed ${heading}`}>{item.notes}</p>
+                    )}
+                    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${muted}`}>
+                      {item.changed_by && (
+                        <span className="inline-flex items-center gap-1">
+                          <User size={11} /> {item.changed_by}
+                        </span>
+                      )}
+                      {item.team_name && (
+                        <span className="inline-flex items-center gap-1">
+                          <Users size={11} /> {item.team_name}
+                        </span>
+                      )}
+                      {item.reason_label && (
+                        <span className="inline-flex items-center gap-1">
+                          <Activity size={11} /> {item.reason_label}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+
+      {/* Comments */}
       <div className={`${card} p-5 md:p-6`}>
         <h2 className={`mb-4 flex items-center gap-2 text-sm font-bold ${heading} md:text-base`}>
-          <MessageSquare size={16} className="text-indigo-500" /> History & Comments
+          <MessageSquare size={16} className="text-indigo-500" /> Comments
         </h2>
         {history.length === 0 ? (
           <p className={`text-sm italic ${muted}`}>No comments yet.</p>
